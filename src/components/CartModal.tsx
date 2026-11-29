@@ -11,7 +11,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { ensureFeeMatchesBasket } from "@/lib/feeSync";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
-import { SITE_URL } from "@/lib/site";
+import { WIX_CHECKOUT_RETURN_ORIGIN } from "@/lib/site";
 
 interface CartModalProps {
   onClose: () => void;
@@ -62,8 +62,8 @@ const CartModal = ({ onClose }: CartModalProps) => {
       await wixClient.redirects.createRedirectSession({
         ecomCheckout: { checkoutId: checkout.checkoutId },
         callbacks: {
-          postFlowUrl: SITE_URL,
-          thankYouPageUrl: `${SITE_URL}/success`,
+          postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN,
+          thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success`,
         },
       });
 

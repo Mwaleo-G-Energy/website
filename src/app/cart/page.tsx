@@ -12,7 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { ensureFeeMatchesBasket } from "@/lib/feeSync";
 import { DELIVERY_PREFIX, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
-import { SITE_URL } from "@/lib/site";
+import { WIX_CHECKOUT_RETURN_ORIGIN } from "@/lib/site";
 
 const CartPage = () => {
   const wixClient = useWixClient();
@@ -82,8 +82,8 @@ const CartPage = () => {
       await wixClient.redirects.createRedirectSession({
         ecomCheckout: { checkoutId: checkout.checkoutId },
         callbacks: {
-          postFlowUrl: SITE_URL,
-          thankYouPageUrl: `${SITE_URL}/success`,
+          postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN,
+          thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success`,
         },
       });
 
