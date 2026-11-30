@@ -6,7 +6,6 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(query),
   useRouter: () => ({ push: vi.fn() }),
 }));
-vi.mock("react-confetti", () => ({ default: () => <canvas data-confetti /> }));
 
 import SuccessPage from "@/app/success/page";
 
@@ -26,12 +25,12 @@ describe("success page", () => {
     expect(html).toContain("Order received");
     expect(html).toContain(`/orders/${GUID}`);
     expect(html).not.toMatch(/invoice|e-mail|email/i);
+    expect(html).not.toContain("<canvas");
   });
 
   it("does not claim success when there is no order ID", () => {
     const html = render("");
     expect(html).not.toMatch(/Successful|Order received|invoice/i);
-    expect(html).not.toContain("data-confetti");
     expect(html).toContain("We could not find an order");
   });
 

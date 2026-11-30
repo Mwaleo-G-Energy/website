@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, Suspense } from "react";
-import Confetti from "react-confetti";
 import { WHATSAPP_URL } from "@/lib/contact";
 import { orderIdFromReturn, orderPath } from "@/lib/orderReturn";
 
@@ -50,8 +49,7 @@ const SuccessPageContent = () => {
 
   return (
     <div className="flex flex-col gap-6 items-center justify-center h-[calc(100vh-180px)]">
-      <Confetti width={2000} height={1000} />
-      <h1 className="text-6xl text-green-700">Order received</h1>
+      <h1 className="text-4xl text-green-700 sm:text-6xl">Order received</h1>
       <h3 className="">You are being taken to your order...</h3>
       <Link href={orderPath(orderId)} className={linkClass}>
         View your order now
