@@ -2,6 +2,7 @@ import { MetadataRoute } from "next";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { SITE_URL } from "@/lib/site";
 import { ALL_PRODUCTS_SLUG, categoryHref, loadCategoryPages } from "@/lib/categoryPages";
+import { categoryHasProducts } from "@/lib/storeProducts";
 
 const BASE_URL = SITE_URL;
 
@@ -34,12 +35,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     },
   ];
 
-  // A page for each category the store shows, at its own address. Without them the shop still lists everything else.
+  // A page for each category the store shows and that has products, at its own address. Without them the shop still lists everything else.
   const categoryPages: MetadataRoute.Sitemap = [];
   try {
     const wixClient = await wixClientServer();
-    for (const category of await loadCategoryPages((url, init) => wixClient.fetchWithAuth(url, init))) {
-      if (category.slug === ALL_PRODUCTS_SLUG) continue;
+    const fetchLike = (url: string, init?: RequestInit) => wixClient.fetchWithAuth(url, init);
+    const categories = (await loadCategoryPages(fetchLike)).filter((category) => category.slug !== ALL_PRODUCTS_SLUG);
+    // A category with no products stays out of the sitemap until it has some.
+    const stocked = await Promise.all(categories.map((category) => categoryHasProducts(fetchLike, category.id)));
+    for (const category of categories.filter((_, index) => stocked[index])) {
       categoryPages.push({
         url: `${BASE_URL}${categoryHref(category.slug)}`,
         lastModified: new Date(),

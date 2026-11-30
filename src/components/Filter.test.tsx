@@ -74,8 +74,8 @@ describe("Filter", () => {
 
 describe("nextUrl", () => {
   it("sets a choice and always goes back to the first page, so a filter cannot strand the shopper past the end", () => {
-    expect(nextUrl("/shop", new URLSearchParams("cat=gents&page=2"), { sort: "asc price" })).toBe(
-      "/shop?cat=gents&sort=asc+price"
+    expect(nextUrl("/shop", new URLSearchParams("cat=panels&page=2"), { sort: "asc price" })).toBe(
+      "/shop?cat=panels&sort=asc+price"
     );
   });
 

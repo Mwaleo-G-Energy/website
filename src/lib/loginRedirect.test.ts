@@ -24,14 +24,14 @@ const oauthData = { codeVerifier: "v", codeChallenge: "c", state: "s1", redirect
 describe("callbackUrl", () => {
   it("is the shop's own address plus the callback path", () => {
     expect(CALLBACK_PATH).toBe("/login/callback");
-    expect(callbackUrl("https://www.watchfusionkenya.com")).toBe("https://www.watchfusionkenya.com/login/callback");
+    expect(callbackUrl("https://www.mwaleogreenenergy.co.ke")).toBe("https://www.mwaleogreenenergy.co.ke/login/callback");
   });
 });
 
 describe("safeReturnPath", () => {
   it("keeps a path on this site and refuses anything that could leave it", () => {
     expect(safeReturnPath("/cart")).toBe("/cart");
-    expect(safeReturnPath("/shop?cat=gents")).toBe("/shop?cat=gents");
+    expect(safeReturnPath("/shop?cat=panels")).toBe("/shop?cat=panels");
     for (const bad of ["https://evil.example", "//evil.example", "/\\evil.example", "javascript:alert(1)", "", undefined, "cart"]) {
       expect(safeReturnPath(bad)).toBe("/");
     }

@@ -3,20 +3,24 @@ import { createCategoryLoader, pickCategories } from "@/lib/categories";
 
 const items = [
   { _id: "all", name: "All Products", slug: "all-products" },
-  { _id: "a", name: "Ladies Watches", slug: "ladies-watches" },
-  { _id: "b", name: "Gent's Watches", slug: "gents-watches" },
+  { _id: "a", name: "Solar panels", slug: "solar-panels" },
+  { _id: "b", name: "Off-grid inverters", slug: "off-grid-inverters-1" },
   { _id: "c", name: "", slug: "no-name" },
   { _id: "d", name: "No slug", slug: "" },
-  { _id: "e", name: "Naviforce", slug: "naviforce" },
+  { _id: "e", name: "Cables", slug: "cables" },
 ];
 
 describe("pickCategories", () => {
   it("drops the store's own All Products, nameless and slugless entries", () => {
-    expect(pickCategories(items, 10).map((c) => c.slug)).toEqual(["ladies-watches", "gents-watches", "naviforce"]);
+    expect(pickCategories(items, 10).map((c) => c.slug)).toEqual(["off-grid-inverters-1", "solar-panels", "cables"]);
   });
 
-  it("keeps at most the number asked for, in the shop's order", () => {
-    expect(pickCategories(items, 2).map((c) => c.slug)).toEqual(["ladies-watches", "gents-watches"]);
+  it("puts the launch categories first, in the shop's order, then the others as the store sent them", () => {
+    expect(pickCategories(items, 10).map((c) => c.name)).toEqual(["Off-grid inverters", "Solar panels", "Cables"]);
+  });
+
+  it("keeps at most the number asked for, taken from the front of the shop's order", () => {
+    expect(pickCategories(items, 2).map((c) => c.slug)).toEqual(["off-grid-inverters-1", "solar-panels"]);
   });
 });
 

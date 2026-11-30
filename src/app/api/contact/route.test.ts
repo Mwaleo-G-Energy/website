@@ -37,10 +37,10 @@ vi.mock("@/lib/wixAdmin", () => ({
 
 import { GET, POST } from "@/app/api/contact/route";
 
-const body = { name: "Jane Wanjiru", email: "jane@example.com", message: "Is the green dial watch in stock?", c_ref_check: "" };
+const body = { name: "Jane Wanjiru", email: "jane@example.com", message: "Is the 6 kW inverter in stock?", c_ref_check: "" };
 let ip = 0;
 const req = (data: unknown, headers: Record<string, string> = {}, raw?: string) =>
-  new Request("https://www.watchfusionkenya.com/api/contact", {
+  new Request("https://www.mwaleogreenenergy.co.ke/api/contact", {
     method: "POST",
     headers: { "content-type": "application/json", "x-forwarded-for": `10.0.0.${++ip}`, ...headers },
     body: raw ?? JSON.stringify(data),
@@ -79,7 +79,7 @@ describe("POST /api/contact", () => {
   });
 
   it("accepts a request from the shop's own address", async () => {
-    const res = await POST(req(body, { origin: "https://www.watchfusionkenya.com" }));
+    const res = await POST(req(body, { origin: "https://www.mwaleogreenenergy.co.ke" }));
     expect(res.status).toBe(200);
   });
 

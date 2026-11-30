@@ -62,10 +62,10 @@ const Add = ({
         {stockNote}
       </div>
       <div className="flex items-center gap-4">
-        <div className="flex h-11 w-32 flex-shrink-0 items-center justify-between border border-gray-300 bg-brand-cream px-1 dark:border-gray-600">
+        <div className="flex h-11 w-32 flex-shrink-0 items-center justify-between border border-gray-300 bg-brand-cream px-1">
           <button
             aria-label="Decrease quantity"
-            className="h-10 w-10 cursor-pointer text-xl text-gray-800 transition-colors hover:text-brand-leaf-ink disabled:cursor-not-allowed disabled:opacity-20 dark:text-gray-100"
+            className="h-10 w-10 cursor-pointer text-xl text-gray-800 transition-colors hover:text-brand-leaf-ink disabled:cursor-not-allowed disabled:opacity-20"
             onClick={() => handleQuantity("d")}
             disabled={quantity === 1}
           >
@@ -74,7 +74,7 @@ const Add = ({
           <span className="font-medium" aria-live="polite">{quantity}</span>
           <button
             aria-label="Increase quantity"
-            className="h-10 w-10 cursor-pointer text-xl text-gray-800 transition-colors hover:text-brand-leaf-ink disabled:cursor-not-allowed disabled:opacity-20 dark:text-gray-100"
+            className="h-10 w-10 cursor-pointer text-xl text-gray-800 transition-colors hover:text-brand-leaf-ink disabled:cursor-not-allowed disabled:opacity-20"
             onClick={() => handleQuantity("i")}
             disabled={quantity === stockNumber}
           >

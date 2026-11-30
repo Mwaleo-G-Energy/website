@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import ProductDescription from "@/components/ProductDescription";
 
 const withSpecs =
-  "<p>An analogue quartz men's watch.</p>" +
+  "<p>A 6 kW off-grid inverter.</p>" +
   "<p><b>Key features</b></p><ul><li>Genuine leather band</li></ul>" +
   "<p><b>Specifications</b></p><ul><li>Weight: 52 g</li><li>Glass: mineral glass</li></ul>" +
   "<p>Delivery across Kenya.</p>";
@@ -13,7 +13,7 @@ const render = (html: string) => renderToStaticMarkup(<ProductDescription html={
 describe("ProductDescription", () => {
   it("shows a description that has a spec list as the intro, the features, the spec table and what follows", () => {
     const html = render(withSpecs);
-    expect(html).toContain("An analogue quartz men's watch.");
+    expect(html).toContain("A 6 kW off-grid inverter.");
     expect(html).toContain("Genuine leather band");
     expect(html.match(/<dt\b/g)).toHaveLength(2);
     expect(html.indexOf("An analogue")).toBeLessThan(html.indexOf("Genuine leather band"));
@@ -28,7 +28,7 @@ describe("ProductDescription", () => {
   });
 
   it("shows a description with no spec list exactly as the page always did", () => {
-    expect(render("<p>A lovely watch.</p>")).toBe('<div class="text-gray-600 leading-relaxed"><p>A lovely watch.</p></div>');
+    expect(render("<p>A lovely inverter.</p>")).toBe('<div class="text-gray-600 leading-relaxed"><p>A lovely inverter.</p></div>');
   });
 
   it("strips scripts and event handlers from every part, table or not", () => {

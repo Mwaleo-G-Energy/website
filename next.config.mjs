@@ -2,10 +2,7 @@
 const nextConfig = {
   images: {
     remotePatterns: [
-      { protocol: "https", hostname: "images.pexels.com" },
       { protocol: "https", hostname: "static.wixstatic.com" },
-      { protocol: "https", hostname: "people.pic1.co" },
-      { protocol: "https", hostname: "app-uploads-cdn.fera.ai" },
     ],
   },
 
@@ -14,8 +11,6 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/list", destination: "/shop", permanent: true },
-      { source: "/gift-vouchers", destination: "/shop", permanent: false },
-      { source: "/return-policy", destination: "/contact", permanent: false },
     ];
   },
 

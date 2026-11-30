@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { WHATSAPP_URL } from "@/lib/contact";
+import { fabShouldHide } from "@/lib/fabOverlap";
 import { hideWhileScrolling } from "@/lib/scrollHider";
 
 // The icon itself. `hidden` fades it out and makes it untouchable.
@@ -28,14 +29,32 @@ export const WhatsAppButtonView = ({ hidden }: { hidden: boolean }) => {
   );
 };
 
-// Out of the way while the page scrolls, so it never covers a price or a button the shopper is reading.
+// Where the icon and the page's quote buttons are on screen right now. Without a page (the server), there is nothing to cover.
+const coversQuoteButton = (scrolling: boolean): boolean => {
+  if (typeof document === "undefined") return scrolling;
+  const icon = document.querySelector(".whatsapp-float");
+  const quoteButtons = Array.from(document.querySelectorAll("[data-wa-cta]"), (el) => el.getBoundingClientRect());
+  return fabShouldHide(scrolling, icon ? icon.getBoundingClientRect() : null, quoteButtons);
+};
+
+// Out of the way while the page scrolls, and once it is still, out of the way of any quote button it would sit on.
 const WhatsAppButton = () => {
   const [hidden, setHidden] = useState(false);
   const pathname = usePathname();
   useEffect(() => {
-    if (WHATSAPP_URL && pathname !== "/gift-vouchers") return hideWhileScrolling(window, setHidden);
+    if (!WHATSAPP_URL) return;
+    const settle = (scrolling: boolean) => setHidden(coversQuoteButton(scrolling));
+    const stopListening = hideWhileScrolling(window, settle);
+    // The product cards arrive after the page, and a phone can be turned, so look again then too.
+    const firstLook = setTimeout(() => settle(false), 1500);
+    const onResize = () => settle(false);
+    window.addEventListener("resize", onResize);
+    return () => {
+      clearTimeout(firstLook);
+      window.removeEventListener("resize", onResize);
+      stopListening();
+    };
   }, [pathname]);
-  if (pathname === "/gift-vouchers") return null;
   return <WhatsAppButtonView hidden={hidden} />;
 };
 

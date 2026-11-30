@@ -40,7 +40,7 @@ describe("activeTab", () => {
   });
 
   it("does not mark Cart on a product whose address merely starts with 'cart'", () => {
-    expect(activeTab("/cartier-style-watch")).toBeNull();
-    expect(activeTab("/cartoon-kids-watch")).toBeNull();
+    expect(activeTab("/cartier-style-panel")).toBeNull();
+    expect(activeTab("/cartoon-kids-panel")).toBeNull();
   });
 });

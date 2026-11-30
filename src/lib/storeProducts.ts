@@ -5,6 +5,7 @@
 
 import { positivePrice, QUOTE_PRICE_LABEL } from "./purchasePrice";
 import { roundBounds, type Bounds } from "@/lib/priceRange";
+import { nameMatchesSearch } from "@/lib/modelSearch";
 
 export const PRODUCTS_SEARCH_URL = "https://www.wixapis.com/stores/v3/products/search";
 
@@ -104,8 +105,8 @@ export const buildSearchBody = (params: ProductListParams): SearchBody => {
     });
   }
 
-  const name = asText(params.name)?.trim();
-  if (name) conditions.push({ name: { $startsWith: name } });
+  // The name search is not sent to Wix, which can only match the start of a name. listProducts applies it, so a model code
+  // at the end of a long name is found too.
 
   const typeKey = asText(params.type)?.toLowerCase() ?? "";
   if (has(PRODUCT_TYPES, typeKey)) {
@@ -135,6 +136,51 @@ export const buildSearchBody = (params: ProductListParams): SearchBody => {
   }
 
   return body;
+};
+
+// Whether a category has at least one product. When the store cannot answer, it says yes: a hiccup must never take a page out of search.
+export const categoryHasProducts = async (fetchLike: FetchLike, categoryId: string): Promise<boolean> => {
+  try {
+    const body = buildSearchBody({ categoryId });
+    body.search.cursorPaging.limit = 1;
+    const response = await fetchLike(PRODUCTS_SEARCH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(json?.products)) return true;
+    return json.products.length > 0;
+  } catch {
+    return true;
+  }
+};
+
+// How many products each category has, from one request. The map is keyed by category id and has no entry for an empty category.
+// Null when the store cannot answer, so a caller can show everything instead of hiding categories by mistake.
+export const getCategoryCounts = async (fetchLike: FetchLike): Promise<Map<string, number> | null> => {
+  try {
+    const response = await fetchLike(PRODUCTS_SEARCH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        search: {
+          aggregations: [{ name: "perCategory", type: "VALUE", fieldPath: "allCategoriesInfo.categories.id", value: {} }],
+          cursorPaging: { limit: 0 },
+        },
+      }),
+    });
+    const json = await response.json().catch(() => ({}));
+    const rows = json?.aggregationData?.results?.find((r: { name?: string }) => r?.name === "perCategory")?.values?.results;
+    if (!response.ok || !Array.isArray(rows)) return null;
+    return new Map(
+      rows.flatMap((row: { value?: unknown; count?: unknown }) =>
+        typeof row?.value === "string" && typeof row?.count === "number" ? [[row.value, row.count] as [string, number]] : []
+      )
+    );
+  } catch {
+    return null;
+  }
 };
 
 type WixProduct = {
@@ -234,7 +280,9 @@ export const listProducts = async (
     throw new Error("Wix product search returned an unexpected response");
   }
   const found: WixProduct[] = json.products;
-  const all = params.onSale ? found.filter((product) => saleInfo(product).discountPercent !== null) : found;
+  const search = asText(params.name)?.trim() ?? "";
+  const named = search ? found.filter((product) => nameMatchesSearch(product.name, search)) : found;
+  const all = params.onSale ? named.filter((product) => saleInfo(product).discountPercent !== null) : named;
   const start = page * limit;
   return {
     items: all.slice(start, start + limit).map(toCard),

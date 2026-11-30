@@ -3,18 +3,19 @@ import {
   CATEGORIES_QUERY_URL,
   categoryDescription,
   categoryChips,
+  inLaunchOrder,
+  LAUNCH_CATEGORIES,
   categoryHref,
   categoryTitle,
   findCategory,
   hasFilters,
   legacyCategoryTarget,
-  retiredCategoryTarget,
   storeSlugFor,
   loadCategoryPages,
   type CategoryPage,
 } from "@/lib/categoryPages";
 
-const wix = (over: Record<string, unknown> = {}) => ({ id: "c1", name: "Casio", slug: "casio-watches-kenya", description: "", ...over });
+const wix = (over: Record<string, unknown> = {}) => ({ id: "c1", name: "Solar panels", slug: "solar-panels", description: "", ...over });
 const seo = (title?: string, description?: string, extra: object[] = []) => ({
   seoData: {
     tags: [
@@ -35,8 +36,8 @@ const fetchOf = (categories: unknown[], status = 200) => {
 
 describe("the address of a category", () => {
   it("is /shop/<slug>, one page of its own with no question mark", () => {
-    expect(categoryHref("gift-packages")).toBe("/shop/gift-packages");
-    expect(categoryHref("casio-watches-kenya")).toBe("/shop/casio-watches-kenya");
+    expect(categoryHref("gel-batteries")).toBe("/shop/gel-batteries");
+    expect(categoryHref("solar-panels")).toBe("/shop/solar-panels");
   });
 
   it("is the plain shop for the store's own All Products category", () => {
@@ -46,22 +47,22 @@ describe("the address of a category", () => {
 
 describe("loading the categories", () => {
   it("asks the store's category tree for the visible categories and keeps what a page needs", async () => {
-    const { fetchLike, calls } = fetchOf([wix({ description: "Casio watches." }), wix({ id: "c2", name: "Curren", slug: "curren-watches-kenya" })]);
+    const { fetchLike, calls } = fetchOf([wix({ description: "Solar modules." }), wix({ id: "c2", name: "Gel batteries", slug: "gel-batteries" })]);
     const list = await loadCategoryPages(fetchLike);
     expect(calls[0].url).toBe(CATEGORIES_QUERY_URL);
     expect(calls[0].body).toMatchObject({ treeReference: { appNamespace: "@wix/stores", treeKey: null } });
     // The store sends a category's description only when it is asked for, and sends at most 1,000 categories a request.
     expect(calls[0].body).toMatchObject({ fields: ["DESCRIPTION"], query: { cursorPaging: { limit: 1000 } } });
     expect(JSON.stringify(calls[0].body)).not.toContain("returnNonVisibleCategories\":true");
-    expect(list.map((c) => c.slug)).toEqual(["casio-watches-kenya", "curren-watches-kenya"]);
-    expect(list[0]).toMatchObject({ id: "c1", name: "Casio", description: "Casio watches." });
+    expect(list.map((c) => c.slug)).toEqual(["solar-panels", "gel-batteries"]);
+    expect(list[0]).toMatchObject({ id: "c1", name: "Solar panels", description: "Solar modules." });
   });
 
   it("reads the SEO title and description the shop wrote in the store", async () => {
-    const { fetchLike } = fetchOf([wix(seo("Casio Watches Kenya | Men's & Ladies'", "Shop Casio in Kenya."))]);
-    const [casio] = await loadCategoryPages(fetchLike);
-    expect(casio.seoTitle).toBe("Casio Watches Kenya | Men's & Ladies'");
-    expect(casio.seoDescription).toBe("Shop Casio in Kenya.");
+    const { fetchLike } = fetchOf([wix(seo("Solar panels in Nairobi | Mwaleo Green Energy", "Shop solar panels in Nairobi."))]);
+    const [panels] = await loadCategoryPages(fetchLike);
+    expect(panels.seoTitle).toBe("Solar panels in Nairobi | Mwaleo Green Energy");
+    expect(panels.seoDescription).toBe("Shop solar panels in Nairobi.");
   });
 
   it("ignores a disabled SEO tag and a category with no SEO data", async () => {
@@ -88,19 +89,33 @@ describe("loading the categories", () => {
 });
 
 describe("a category page's title and description", () => {
-  const base: CategoryPage = { id: "c1", name: "Gift Packages", slug: "gift-packages", description: "", seoTitle: null, seoDescription: null };
+  const base: CategoryPage = { id: "c1", name: "Mounting kits", slug: "mounting-kits", description: "", seoTitle: null, seoDescription: null };
 
   it("takes the title the shop wrote for search engines, or else the category's name", () => {
-    expect(categoryTitle({ ...base, seoTitle: "Gift Packages in Nairobi | Watch Fusion Kenya" })).toEqual({ absolute: "Gift Packages in Nairobi | Watch Fusion Kenya" });
-    expect(categoryTitle(base)).toBe("Gift Packages");
+    expect(categoryTitle({ ...base, seoTitle: "Mounting kits in Nairobi | Mwaleo Green Energy" })).toEqual({ absolute: "Mounting kits in Nairobi | Mwaleo Green Energy" });
+    expect(categoryTitle(base)).toBe("Mounting kits");
   });
 
   it("takes the description the shop wrote for search engines, then the category's own description, then a plain one", () => {
     expect(categoryDescription({ ...base, seoDescription: "SEO text.", description: "Own text." })).toBe("SEO text.");
     expect(categoryDescription({ ...base, description: "Own text." })).toBe("Own text.");
-    expect(categoryDescription(base)).toMatch(/Gift Packages/);
+    expect(categoryDescription(base)).toMatch(/Mounting kits/);
     expect(categoryDescription(base)).toMatch(/Mwaleo Green Energy/);
     expect(categoryDescription(base).length).toBeGreaterThan(40);
+  });
+
+  it("describes a launch category in its own words when the shop wrote nothing, at the plain or the numbered address", () => {
+    const plain = categoryDescription({ ...base, name: "Off-grid inverters", slug: "off-grid-inverters" });
+    const numbered = categoryDescription({ ...base, name: "Off-grid inverters", slug: "off-grid-inverters-1" });
+    expect(plain).toContain("Inverter chargers for solar and backup power.");
+    expect(plain).toMatch(/Mwaleo Green Energy/);
+    expect(numbered).toBe(plain);
+    expect(categoryDescription({ ...base, name: "Lithium batteries", slug: "lithium-batteries-1" })).not.toBe(plain);
+  });
+
+  it("keeps the shop's own words ahead of the launch description", () => {
+    expect(categoryDescription({ ...base, slug: "off-grid-inverters-1", description: "Own text." })).toBe("Own text.");
+    expect(categoryDescription({ ...base, slug: "off-grid-inverters-1", seoDescription: "SEO text." })).toBe("SEO text.");
   });
 
   it("finds a category by its slug and by nothing else", () => {
@@ -113,23 +128,23 @@ describe("a category page's title and description", () => {
 
 describe("the old ?cat= address", () => {
   it("goes to the category's own address", () => {
-    expect(legacyCategoryTarget({ cat: "gents-watches" })).toBe("/shop/gents-watches");
+    expect(legacyCategoryTarget({ cat: "solar-panels" })).toBe("/shop/solar-panels");
   });
 
   it("keeps every other option the shopper had", () => {
-    expect(legacyCategoryTarget({ cat: "gents-watches", sort: "asc price", min: "1000", page: "2" })).toBe(
-      "/shop/gents-watches?sort=asc+price&min=1000&page=2"
+    expect(legacyCategoryTarget({ cat: "solar-panels", sort: "asc price", min: "1000", page: "2" })).toBe(
+      "/shop/solar-panels?sort=asc+price&min=1000&page=2"
     );
   });
 
   it("sends the store's All Products category to the plain shop, keeping the options", () => {
     expect(legacyCategoryTarget({ cat: "all-products" })).toBe("/shop");
-    expect(legacyCategoryTarget({ cat: "all-products", name: "casio" })).toBe("/shop?name=casio");
+    expect(legacyCategoryTarget({ cat: "all-products", name: "felicity" })).toBe("/shop?name=felicity");
   });
 
   it("is nothing at all when there is no cat option, so the plain shop is left alone", () => {
     expect(legacyCategoryTarget({})).toBeNull();
-    expect(legacyCategoryTarget({ name: "casio" })).toBeNull();
+    expect(legacyCategoryTarget({ name: "felicity" })).toBeNull();
   });
 
   it("takes the first of a repeated option, and an empty one means the plain shop", () => {
@@ -155,25 +170,9 @@ describe("the old ?cat= address", () => {
   });
 });
 
-describe("categories the shop has taken down", () => {
-  it("send Editor's Picks to the home page, where the customer favourites are, and the gift pages to Customizable Gifts", () => {
-    expect(retiredCategoryTarget("featured")).toBe("/");
-    expect(retiredCategoryTarget("gifts")).toBe("/shop/customizable-gifts");
-    expect(retiredCategoryTarget("gift-packages")).toBe("/shop/customizable-gifts");
-  });
-
-  it("send nothing else: a made-up or a current category is not one of them", () => {
-    expect(retiredCategoryTarget("no-such-thing")).toBeNull();
-    expect(retiredCategoryTarget("casio-men")).toBeNull();
-    expect(retiredCategoryTarget("")).toBeNull();
-    expect(retiredCategoryTarget("constructor")).toBeNull();
-    expect(retiredCategoryTarget("__proto__")).toBeNull();
-  });
-});
-
 describe("a page with filters or a search", () => {
   it("is one that search engines should not list, so the plain category page is the one that ranks", () => {
-    expect(hasFilters({ name: "casio" })).toBe(true);
+    expect(hasFilters({ name: "felicity" })).toBe(true);
     expect(hasFilters({ sort: "asc price" })).toBe(true);
     expect(hasFilters({ min: "1000" })).toBe(true);
     expect(hasFilters({ max: "9000" })).toBe(true);
@@ -208,27 +207,83 @@ describe("the store's own address for a launch category", () => {
   });
 });
 
-describe("the category pills", () => {
-  it("shows each launch category once, at the address the store uses", () => {
-    const chips = categoryChips([store("off-grid-inverters-1", "Off-grid inverters"), store("lithium-batteries-1", "Lithium batteries")]);
-    expect(chips.filter((c) => c.name === "Off-grid inverters")).toEqual([{ name: "Off-grid inverters", slug: "off-grid-inverters-1" }]);
-    expect(chips.filter((c) => c.name === "Lithium batteries")).toEqual([{ name: "Lithium batteries", slug: "lithium-batteries-1" }]);
+describe("the launch list", () => {
+  it("is the seven agreed categories in the shop's order, each with a line of its own", () => {
+    expect(LAUNCH_CATEGORIES.map((c) => c.slug)).toEqual([
+      "off-grid-inverters",
+      "hybrid-inverters",
+      "lithium-batteries",
+      "gel-batteries",
+      "solar-panels",
+      "solar-kits",
+      "combiner-boxes",
+    ]);
+    expect(new Set(LAUNCH_CATEGORIES.map((c) => c.description)).size).toBe(7);
   });
 
-  it("keeps the launch order and adds the store's other categories after them", () => {
-    const chips = categoryChips([store("gel-batteries-1", "Gel batteries"), store("off-grid-inverters-1", "Off-grid inverters"), store("hybrid-inverters", "Hybrid inverters")]);
-    expect(chips.map((c) => c.slug)).toEqual([
-      "off-grid-inverters-1",
-      "lithium-batteries",
-      "solar-kits",
-      "lead-acid-batteries",
-      "solar-panels",
-      "gel-batteries-1",
-      "hybrid-inverters",
-    ]);
+  it("holds nothing from the watch shop", () => {
+    expect(JSON.stringify(LAUNCH_CATEGORIES)).not.toMatch(/watch|casio|gift|lead-acid/i);
+  });
+});
+
+describe("the shop's order of categories", () => {
+  it("puts the launch categories first, in their order, then the rest as the store sent them", () => {
+    const list = [store("mounting-kits"), store("solar-panels"), store("gel-batteries-1"), store("cables"), store("off-grid-inverters")];
+    expect(inLaunchOrder(list).map((c) => c.slug)).toEqual(["off-grid-inverters", "gel-batteries-1", "solar-panels", "mounting-kits", "cables"]);
+  });
+
+  it("copes with items that have no address", () => {
+    expect(inLaunchOrder([{ slug: undefined }, { slug: "solar-panels" }]).map((c) => c.slug)).toEqual(["solar-panels", undefined]);
+  });
+});
+
+describe("the category pills", () => {
+  const all = [
+    store("gel-batteries-1", "Gel batteries"),
+    store("off-grid-inverters-1", "Off-grid inverters"),
+    store("hybrid-inverters", "Hybrid inverters"),
+    store("solar-kits", "Solar kits"),
+  ];
+
+  it("shows each category the store has once, at the address the store uses, in the shop's order", () => {
+    expect(categoryChips(all).map((c) => c.slug)).toEqual(["off-grid-inverters-1", "hybrid-inverters", "gel-batteries-1", "solar-kits"]);
+  });
+
+  it("does not make up a launch category the store does not have", () => {
+    const slugs = categoryChips([store("solar-panels", "Solar panels")]).map((c) => c.slug);
+    expect(slugs).toEqual(["solar-panels"]);
+  });
+
+  it("adds any other category the store has after the launch ones", () => {
+    expect(categoryChips([store("cables", "Cables"), store("solar-panels", "Solar panels")]).map((c) => c.slug)).toEqual(["solar-panels", "cables"]);
   });
 
   it("leaves out the whole-shop category", () => {
     expect(categoryChips([store("all-products", "All Products")]).some((c) => c.slug === "all-products")).toBe(false);
+  });
+
+  describe("with the store's product counts", () => {
+    const counts = new Map([["off-grid-inverters-1", 10], ["gel-batteries-1", 3]]);
+
+    it("leaves out a category with no products, so a menu entry never leads to an empty page", () => {
+      expect(categoryChips(all, { counts }).map((c) => c.slug)).toEqual(["off-grid-inverters-1", "gel-batteries-1"]);
+    });
+
+    it("brings a category back as soon as it has products", () => {
+      const more = new Map(counts).set("solar-kits", 1);
+      expect(categoryChips(all, { counts: more }).map((c) => c.slug)).toContain("solar-kits");
+    });
+
+    it("keeps the category being viewed, even when it is empty", () => {
+      expect(categoryChips(all, { counts, keep: "solar-kits" }).map((c) => c.slug)).toContain("solar-kits");
+    });
+
+    it("shows every category when the store could not give the counts", () => {
+      expect(categoryChips(all, { counts: null })).toHaveLength(4);
+    });
+
+    it("shows nothing but the viewed page when the store has no products at all", () => {
+      expect(categoryChips(all, { counts: new Map() })).toEqual([]);
+    });
   });
 });

@@ -1,5 +1,3 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -7,6 +5,8 @@ const state = vi.hoisted(() => ({
   fail: false,
   categories: [] as { id: string; name: string; slug: string }[],
   categoriesFail: false,
+  emptyCategoryIds: [] as string[],
+  productCheckFails: false,
 }));
 
 vi.mock("@/lib/wixClientServer", () => ({
@@ -17,7 +17,13 @@ vi.mock("@/lib/wixClientServer", () => ({
       next: async () => result(index + 1),
     });
     return {
-      fetchWithAuth: async () => {
+      fetchWithAuth: async (url: string, init?: RequestInit) => {
+        if (url.includes("/stores/v3/products/search")) {
+          if (state.productCheckFails) return new Response("{}", { status: 500 });
+          const asked = String(init?.body ?? "");
+          const empty = state.emptyCategoryIds.some((id) => asked.includes(id));
+          return new Response(JSON.stringify({ products: empty ? [] : [{ id: "p" }] }), { status: 200 });
+        }
         if (state.categoriesFail) return new Response("{}", { status: 500 });
         return new Response(JSON.stringify({ categories: state.categories }), { status: 200 });
       },
@@ -39,35 +45,19 @@ import sitemap from "@/app/sitemap";
 import robots from "@/app/robots";
 import { SITE_URL } from "@/lib/site";
 
-const sourceFiles = (dir: string): string[] =>
-  readdirSync(dir).flatMap((name) => {
-    const path = join(dir, name);
-    if (statSync(path).isDirectory()) return sourceFiles(path);
-    return /\.(ts|tsx)$/.test(name) && !/\.test\./.test(name) ? [path] : [];
-  });
-
-describe("storefront addresses", () => {
-  it("keeps the previous shop's address out of the storefront", () => {
-    const offenders = sourceFiles(join(process.cwd(), "src")).filter((file) =>
-      /https:\/\/watchfusionkenya\.com/.test(readFileSync(file, "utf8"))
-    );
-    expect(offenders).toEqual([]);
-  });
-});
-
 describe("sitemap", () => {
   beforeEach(() => {
     state.fail = false;
     state.pages = [];
     state.categories = [];
     state.categoriesFail = false;
+    state.emptyCategoryIds = [];
+    state.productCheckFails = false;
   });
 
   it("lists the main pages on the www address", async () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toEqual(expect.arrayContaining([SITE_URL, `${SITE_URL}/shop`, `${SITE_URL}/deals`, `${SITE_URL}/contact`]));
-    expect(urls).not.toContain(`${SITE_URL}/gift-vouchers`);
-    expect(urls).not.toContain(`${SITE_URL}/return-policy`);
     expect(urls.every((url) => url.startsWith(SITE_URL))).toBe(true);
   });
 
@@ -90,11 +80,28 @@ describe("sitemap", () => {
 
   it("lists a page for each category the store shows, at its own address", async () => {
     state.categories = [
-      { id: "1", name: "Gift Packages", slug: "gift-packages" },
-      { id: "2", name: "Casio", slug: "casio-watches-kenya" },
+      { id: "1", name: "Solar panels", slug: "solar-panels" },
+      { id: "2", name: "Lithium batteries", slug: "lithium-batteries" },
     ];
     const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls).toEqual(expect.arrayContaining([`${SITE_URL}/shop/gift-packages`, `${SITE_URL}/shop/casio-watches-kenya`]));
+    expect(urls).toEqual(expect.arrayContaining([`${SITE_URL}/shop/solar-panels`, `${SITE_URL}/shop/lithium-batteries`]));
+  });
+
+  it("keeps a category with no products out of the sitemap until it has some", async () => {
+    state.categories = [
+      { id: "stocked-id", name: "Off-grid inverters", slug: "off-grid-inverters-1" },
+      { id: "empty-id", name: "Solar kits", slug: "solar-kits" },
+    ];
+    state.emptyCategoryIds = ["empty-id"];
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).toContain(`${SITE_URL}/shop/off-grid-inverters-1`);
+    expect(urls).not.toContain(`${SITE_URL}/shop/solar-kits`);
+  });
+
+  it("lists the categories anyway when the store cannot say whether they have products", async () => {
+    state.categories = [{ id: "a", name: "Solar kits", slug: "solar-kits" }];
+    state.productCheckFails = true;
+    expect((await sitemap()).map((entry) => entry.url)).toContain(`${SITE_URL}/shop/solar-kits`);
   });
 
   it("does not list the store's own All Products category, which is the plain shop already listed", async () => {

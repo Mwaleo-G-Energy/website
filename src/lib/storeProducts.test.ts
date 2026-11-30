@@ -3,6 +3,8 @@ import {
   PRODUCTS_SEARCH_URL,
   getPriceBounds,
   buildSearchBody,
+  categoryHasProducts,
+  getCategoryCounts,
   listProducts,
   type FetchLike,
 } from "@/lib/storeProducts";
@@ -11,8 +13,8 @@ const CATEGORY = "e13a1031-1747-bffd-b847-56c1ee9a1b07";
 
 const wixProduct = (n: number, overrides: Record<string, unknown> = {}) => ({
   id: `id-${n}`,
-  slug: `watch-${n}`,
-  name: `Watch ${n}`,
+  slug: `inverter-${n}`,
+  name: `Inverter ${n}`,
   actualPriceRange: {
     minValue: { amount: "3500.00" },
     maxValue: { amount: "3500.00" },
@@ -90,10 +92,11 @@ describe("buildSearchBody", () => {
     ]);
   });
 
-  it("maps name and product type", () => {
-    const { filter } = buildSearchBody({ name: "Navi", type: "digital" }).search;
-    expect(filter?.$and).toContainEqual({ name: { $startsWith: "Navi" } });
-    expect(filter?.$and).toContainEqual({ productType: { $eq: "DIGITAL" } });
+  it("maps product type, and leaves the name search to the shop", () => {
+    const { filter } = buildSearchBody({ name: "Felicity", type: "digital" }).search;
+    expect(filter?.$and).toEqual([{ productType: { $eq: "DIGITAL" } }]);
+    expect(JSON.stringify(buildSearchBody({ name: "Felicity" }))).not.toContain("startsWith");
+    expect(buildSearchBody({ name: "Felicity" }).search.filter).toBeUndefined();
   });
 
   it("maps the sort choices the filter form offers", () => {
@@ -118,11 +121,10 @@ describe("buildSearchBody", () => {
 
   it("uses the first value when a query key is repeated", () => {
     const { filter } = buildSearchBody({
-      name: ["Navi", "Curren"],
+      name: ["Felicity", "Growatt"],
       type: ["physical", "digital"],
       min: ["1000", "2000"],
     }).search;
-    expect(filter?.$and).toContainEqual({ name: { $startsWith: "Navi" } });
     expect(filter?.$and).toContainEqual({ productType: { $eq: "PHYSICAL" } });
     expect(filter?.$and).toContainEqual({ "actualPriceRange.minValue.amount": { $gte: "1000" } });
     expect(buildSearchBody({ sort: ["asc price", "desc name"] }).search.sort).toHaveLength(1);
@@ -155,8 +157,8 @@ describe("listProducts", () => {
     const page = await listProducts(fetchLike, {});
     expect(page.items[0]).toEqual({
       id: "id-1",
-      slug: "watch-1",
-      name: "Watch 1",
+      slug: "inverter-1",
+      name: "Inverter 1",
       imageUrl: "https://img/1-a.jpg",
       hoverImageUrl: "https://img/1-b.jpg",
       priceLabel: "KES 3,500",
@@ -334,3 +336,103 @@ describe("getPriceBounds", () => {
     expect(await getPriceBounds(async () => { throw new Error("down"); })).toBeNull();
   });
 });
+
+describe("categoryHasProducts", () => {
+  it("asks Wix for a single product of the category", async () => {
+    const { fetchLike, calls } = fakeFetch([wixProduct(1)]);
+    expect(await categoryHasProducts(fetchLike, CATEGORY)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(PRODUCTS_SEARCH_URL);
+    expect(calls[0].body.search.cursorPaging).toEqual({ limit: 1 });
+    expect(JSON.stringify(calls[0].body.search.filter)).toContain(CATEGORY);
+  });
+
+  it("is false when the category has no products", async () => {
+    expect(await categoryHasProducts(fakeFetch([]).fetchLike, CATEGORY)).toBe(false);
+  });
+
+  it("says yes when the store cannot answer, so a hiccup never takes a page out of search", async () => {
+    expect(await categoryHasProducts(fakeFetch([], 500).fetchLike, CATEGORY)).toBe(true);
+    expect(await categoryHasProducts(fakeFetch([], 200, { unexpected: true }).fetchLike, CATEGORY)).toBe(true);
+    const down: FetchLike = async () => {
+      throw new Error("network");
+    };
+    expect(await categoryHasProducts(down, CATEGORY)).toBe(true);
+  });
+});
+
+describe("searching by name", () => {
+  const named = (n: number, name: string) => wixProduct(n, { name, slug: `p-${n}` });
+  const catalogue = [
+    named(1, "6kW Off-Grid Solar Inverter for Home and Business (IVEM6048-II)"),
+    named(2, "3kW Off-Grid Inverter (IVCM3024)"),
+    named(3, "12V 200Ah Deep-Cycle Gel Battery (GEL200)"),
+  ];
+
+  it("finds a model code anywhere in the name, not just at the start", async () => {
+    const page = await listProducts(fakeFetch(catalogue).fetchLike, { name: "IVEM6048-II" });
+    expect(page.items.map((i) => i.slug)).toEqual(["p-1"]);
+  });
+
+  it("finds by part of a code, ignoring case, spaces and hyphens", async () => {
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "ivem 6048" })).items.map((i) => i.slug)).toEqual(["p-1"]);
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "gel 200" })).items.map((i) => i.slug)).toEqual(["p-3"]);
+  });
+
+  it("keeps every product when the search is empty, and gives an empty page when nothing matches", async () => {
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "  " })).items).toHaveLength(3);
+    const none = await listProducts(fakeFetch(catalogue).fetchLike, { name: "zzz" });
+    expect(none).toMatchObject({ items: [], hasNext: false, hasPrev: false });
+  });
+
+  it("pages over the matches, not over the whole catalogue", async () => {
+    const many = Array.from({ length: 5 }, (_, i) => named(i + 10, `Felicity Inverter ${i}`));
+    const first = await listProducts(fakeFetch([...many, ...catalogue]).fetchLike, { name: "felicity", limit: 2 });
+    expect(first.items).toHaveLength(2);
+    expect(first.hasNext).toBe(true);
+    const last = await listProducts(fakeFetch([...many, ...catalogue]).fetchLike, { name: "felicity", limit: 2, page: 2 });
+    expect(last.items).toHaveLength(1);
+    expect(last.hasNext).toBe(false);
+  });
+});
+
+describe("getCategoryCounts", () => {
+  const countsBody = (results: unknown) => ({ aggregationData: { results: [{ name: "perCategory", type: "VALUE", values: { results } }] } });
+
+  it("asks for the counts of every category in one request, without fetching any product", async () => {
+    const { fetchLike, calls } = fakeFetch([], 200, countsBody([]));
+    await getCategoryCounts(fetchLike);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(PRODUCTS_SEARCH_URL);
+    expect(calls[0].body.search.cursorPaging).toEqual({ limit: 0 });
+    expect(calls[0].body.search.aggregations).toEqual([
+      { name: "perCategory", type: "VALUE", fieldPath: "allCategoriesInfo.categories.id", value: {} },
+    ]);
+  });
+
+  it("gives the count for each category id, and nothing for a category with no products", async () => {
+    const counts = await getCategoryCounts(fakeFetch([], 200, countsBody([{ value: "a", count: 10 }, { value: "b", count: 3 }])).fetchLike);
+    expect(counts?.get("a")).toBe(10);
+    expect(counts?.get("b")).toBe(3);
+    expect(counts?.get("empty")).toBeUndefined();
+  });
+
+  it("is an empty map for a store with no products, not a failure", async () => {
+    expect((await getCategoryCounts(fakeFetch([], 200, countsBody([])).fetchLike))?.size).toBe(0);
+  });
+
+  it("is null when the store cannot answer, so nothing is hidden by mistake", async () => {
+    expect(await getCategoryCounts(fakeFetch([], 500, countsBody([])).fetchLike)).toBeNull();
+    expect(await getCategoryCounts(fakeFetch([], 200, { unexpected: true }).fetchLike)).toBeNull();
+    const down: FetchLike = async () => {
+      throw new Error("network");
+    };
+    expect(await getCategoryCounts(down)).toBeNull();
+  });
+
+  it("ignores rows that are not a category id with a number", async () => {
+    const counts = await getCategoryCounts(fakeFetch([], 200, countsBody([{ value: "a", count: 2 }, { value: 5, count: 1 }, { value: "c" }, null])).fetchLike);
+    expect(Array.from((counts ?? new Map<string, number>()).keys())).toEqual(["a"]);
+  });
+});
+

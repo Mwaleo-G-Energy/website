@@ -5,8 +5,8 @@ import type { ProductCard } from "@/lib/storeProducts";
 
 const card = (extra: Partial<ProductCard> = {}): ProductCard => ({
   id: "1",
-  slug: "naviforce-nf9269",
-  name: "Naviforce NF9269 Men's Silver Dial Blue Leather Watch",
+  slug: "felicity-ivem6048-ii",
+  name: "Felicity IVEM6048-II 6 kW Off-Grid Inverter for Home Backup",
   imageUrl: "https://img/a.jpg",
   hoverImageUrl: "https://img/b.jpg",
   priceLabel: "KES 3,500",
@@ -19,7 +19,14 @@ const render = (c: ProductCard) => renderToStaticMarkup(<ProductCardView product
 
 describe("ProductCardView", () => {
   it("links the whole card to the product page", () => {
-    expect(render(card())).toContain('href="/naviforce-nf9269"');
+    expect(render(card())).toContain('href="/felicity-ivem6048-ii"');
+  });
+
+  it("sizes the name box to exactly two lines at any font size, so no sliver of a third line shows", () => {
+    const nameTag = render(card()).match(/<h3[^>]*>/)?.[0] ?? "";
+    expect(nameTag).toContain("min-h-[2.75em]");
+    expect(nameTag).not.toMatch(/min-h-\[[\d.]+rem\]/);
+    expect(nameTag).toContain("leading-snug");
   });
 
   it("shows the name over at most two lines and the price on a line of its own", () => {

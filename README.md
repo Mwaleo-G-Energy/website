@@ -1,36 +1,20 @@
-This is a [Next.js](https://nextjs.org/) project bootstrapped with [`create-next-app`](https://github.com/vercel/next.js/tree/canary/packages/create-next-app).
+# Mwaleo Green Energy website
 
-## Getting Started
+Storefront for Mwaleo Green Energy, an authorised Felicity Solar dealer in Nairobi. Next.js 14 with a Wix headless store, hosted on Vercel.
 
-First, run the development server:
+`AGENTS.md` is the project guide: the business facts, design direction, environment variables and the rules for working in this repo. Read it before changing anything.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
-```
+## Commands
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Install with `npm ci --ignore-scripts`, then:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+- `npm run dev` starts the site locally.
+- `npm test` runs the tests.
+- `npm run lint` and `npm run typecheck` check the code.
+- `npm run build` makes the production build.
 
-This project uses [`next/font`](https://nextjs.org/docs/basic-features/font-optimization) to automatically optimize and load Inter, a custom Google Font.
+Wix settings live in Vercel and in `.env.local`, never in the repository. `.env.example` lists the names.
 
-## Learn More
+## Branches
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js/) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/deployment) for more details.
+Work on a branch from `develop` and open a pull request into `develop`. `main` is the live site.
