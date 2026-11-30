@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   fail: false,
   categories: [] as { id: string; name: string; slug: string }[],
   categoriesFail: false,
+  emptyCategoryIds: [] as string[],
+  productCheckFails: false,
 }));
 
 vi.mock("@/lib/wixClientServer", () => ({
@@ -17,7 +19,13 @@ vi.mock("@/lib/wixClientServer", () => ({
       next: async () => result(index + 1),
     });
     return {
-      fetchWithAuth: async () => {
+      fetchWithAuth: async (url: string, init?: RequestInit) => {
+        if (url.includes("/stores/v3/products/search")) {
+          if (state.productCheckFails) return new Response("{}", { status: 500 });
+          const asked = String(init?.body ?? "");
+          const empty = state.emptyCategoryIds.some((id) => asked.includes(id));
+          return new Response(JSON.stringify({ products: empty ? [] : [{ id: "p" }] }), { status: 200 });
+        }
         if (state.categoriesFail) return new Response("{}", { status: 500 });
         return new Response(JSON.stringify({ categories: state.categories }), { status: 200 });
       },
@@ -61,6 +69,8 @@ describe("sitemap", () => {
     state.pages = [];
     state.categories = [];
     state.categoriesFail = false;
+    state.emptyCategoryIds = [];
+    state.productCheckFails = false;
   });
 
   it("lists the main pages on the www address", async () => {
@@ -95,6 +105,23 @@ describe("sitemap", () => {
     ];
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toEqual(expect.arrayContaining([`${SITE_URL}/shop/gift-packages`, `${SITE_URL}/shop/casio-watches-kenya`]));
+  });
+
+  it("keeps a category with no products out of the sitemap until it has some", async () => {
+    state.categories = [
+      { id: "stocked-id", name: "Off-grid inverters", slug: "off-grid-inverters-1" },
+      { id: "empty-id", name: "Solar kits", slug: "solar-kits" },
+    ];
+    state.emptyCategoryIds = ["empty-id"];
+    const urls = (await sitemap()).map((entry) => entry.url);
+    expect(urls).toContain(`${SITE_URL}/shop/off-grid-inverters-1`);
+    expect(urls).not.toContain(`${SITE_URL}/shop/solar-kits`);
+  });
+
+  it("lists the categories anyway when the store cannot say whether they have products", async () => {
+    state.categories = [{ id: "a", name: "Solar kits", slug: "solar-kits" }];
+    state.productCheckFails = true;
+    expect((await sitemap()).map((entry) => entry.url)).toContain(`${SITE_URL}/shop/solar-kits`);
   });
 
   it("does not list the store's own All Products category, which is the plain shop already listed", async () => {

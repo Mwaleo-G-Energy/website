@@ -103,6 +103,20 @@ describe("a category page's title and description", () => {
     expect(categoryDescription(base).length).toBeGreaterThan(40);
   });
 
+  it("describes a launch category in its own words when the shop wrote nothing, at the plain or the numbered address", () => {
+    const plain = categoryDescription({ ...base, name: "Off-grid inverters", slug: "off-grid-inverters" });
+    const numbered = categoryDescription({ ...base, name: "Off-grid inverters", slug: "off-grid-inverters-1" });
+    expect(plain).toContain("Inverter chargers for solar and backup power.");
+    expect(plain).toMatch(/Mwaleo Green Energy/);
+    expect(numbered).toBe(plain);
+    expect(categoryDescription({ ...base, name: "Lithium batteries", slug: "lithium-batteries-1" })).not.toBe(plain);
+  });
+
+  it("keeps the shop's own words ahead of the launch description", () => {
+    expect(categoryDescription({ ...base, slug: "off-grid-inverters-1", description: "Own text." })).toBe("Own text.");
+    expect(categoryDescription({ ...base, slug: "off-grid-inverters-1", seoDescription: "SEO text." })).toBe("SEO text.");
+  });
+
   it("finds a category by its slug and by nothing else", () => {
     const list = [base, { ...base, id: "c2", slug: "other", name: "Other" }];
     expect(findCategory(list, "other")?.id).toBe("c2");

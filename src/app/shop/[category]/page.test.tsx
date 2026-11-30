@@ -10,7 +10,7 @@ vi.mock("@/components/ProductList", () => ({
 }));
 vi.mock("@/components/Filter", () => ({ default: () => <div data-testid="filter" /> }));
 
-const store = vi.hoisted(() => ({ fail: false }));
+const store = vi.hoisted(() => ({ fail: false, emptyCategoryIds: [] as string[] }));
 const categoriesList = [
   { id: "all", name: "All Products", slug: "all-products", description: "" },
   { id: "g", name: "Gent's Watches", slug: "gents-watches", description: "Watches for men." },
@@ -36,7 +36,7 @@ vi.mock("@/lib/wixClientServer", () => ({
       const asked = String(init?.body ?? "").includes("DESCRIPTION");
       return url.includes("/categories/")
         ? new Response(JSON.stringify({ categories: categoriesList.map((c) => (asked ? c : { ...c, description: undefined })) }), { status: 200 })
-        : new Response(JSON.stringify({ products: [{ actualPriceRange: { minValue: { amount: "10" } } }, { actualPriceRange: { minValue: { amount: "6450" } } }] }), { status: 200 });
+        : new Response(JSON.stringify({ products: store.emptyCategoryIds.some((id) => String(init?.body ?? "").includes(id)) ? [] : [{ actualPriceRange: { minValue: { amount: "10" } } }, { actualPriceRange: { minValue: { amount: "6450" } } }] }), { status: 200 });
     },
   }),
 }));
@@ -220,5 +220,39 @@ describe("a launch category the store addresses with a number", () => {
       expect(html).not.toContain('href="/shop/lithium-batteries"');
       expect(productList).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "o" }));
     });
+  });
+});
+
+describe("a category page with no products", () => {
+  const emptyCategory = { id: "empty-id", name: "Solar kits", slug: "solar-kits-1", description: "" };
+
+  it("is kept out of search results until it has products", async () => {
+    categoriesList.push(emptyCategory);
+    store.emptyCategoryIds = ["empty-id"];
+    try {
+      expect(await generateMetadata(props("solar-kits-1"))).toMatchObject({ robots: { index: false, follow: true } });
+    } finally {
+      store.emptyCategoryIds = [];
+      categoriesList.splice(categoriesList.indexOf(emptyCategory), 1);
+    }
+  });
+
+  it("is searchable once it has products", async () => {
+    categoriesList.push(emptyCategory);
+    try {
+      const metadata = await generateMetadata(props("solar-kits-1"));
+      expect(metadata.robots).toBeUndefined();
+    } finally {
+      categoriesList.splice(categoriesList.indexOf(emptyCategory), 1);
+    }
+  });
+
+  it("stays searchable when the store cannot say whether it has products", async () => {
+    store.fail = true;
+    try {
+      expect((await generateMetadata(props("gents-watches"))).robots).toBeUndefined();
+    } finally {
+      store.fail = false;
+    }
   });
 });

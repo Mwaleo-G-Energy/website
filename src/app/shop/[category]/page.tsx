@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { SITE_NAME } from "@/lib/site";
 import ShopListing from "@/components/ShopListing";
-import { getCategoryPages } from "@/lib/categoryData";
+import { getCategoryHasProducts, getCategoryPages } from "@/lib/categoryData";
 import {
   ALL_PRODUCTS_SLUG,
   categoryDescription,
@@ -32,7 +32,7 @@ const slugOf = (raw: string): string => {
 // A search or filter on it is not a page to rank, so those are kept out of search results.
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const slug = slugOf((await params).category);
-  const robots = hasFilters(await searchParams) ? { robots: { index: false, follow: true } } : {};
+  const robots: { robots?: { index: boolean; follow: boolean } } = hasFilters(await searchParams) ? { robots: { index: false, follow: true } } : {};
 
   let category: CategoryPage | undefined;
   try {
@@ -45,6 +45,11 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
     return pending
       ? { title: pending.name, alternates: { canonical: categoryHref(slug) }, robots: { index: false, follow: true } }
       : { title: "Category not found", robots: { index: false, follow: false } };
+  }
+
+  // A category with no products yet is not a page to rank. It is searchable again as soon as it has some.
+  if (!hasFilters(await searchParams) && !(await getCategoryHasProducts(category.id))) {
+    robots.robots = { index: false, follow: true };
   }
 
   const href = categoryHref(category.slug);

@@ -25,6 +25,10 @@ export const LAUNCH_CATEGORIES = [
   { slug: "solar-panels", name: "Solar panels", description: "Solar modules for home and business power systems." },
 ] as const;
 
+// True when `slug` is the launch category's own address, or the numbered one Wix gives it when the plain address was taken.
+const isAddressOf = (slug: string, launchSlug: string): boolean =>
+  slug === launchSlug || (slug.startsWith(`${launchSlug}-`) && /^\d+$/.test(slug.slice(launchSlug.length + 1)));
+
 export const pendingLaunchCategory = (slug: string): CategoryPage | undefined => {
   const category = LAUNCH_CATEGORIES.find((item) => item.slug === slug);
   return category && { ...category, id: "", seoTitle: null, seoDescription: null };
@@ -35,8 +39,7 @@ export const pendingLaunchCategory = (slug: string): CategoryPage | undefined =>
 // otherwise the same address with a number added. Null when the store has no such category yet.
 export const storeSlugFor = (categories: CategoryPage[], slug: string): string | null => {
   if (categories.some((c) => c.slug === slug)) return slug;
-  const numbered = categories.find((c) => c.slug.startsWith(`${slug}-`) && /^\d+$/.test(c.slug.slice(slug.length + 1)));
-  return numbered?.slug ?? null;
+  return categories.find((c) => isAddressOf(c.slug, slug))?.slug ?? null;
 };
 
 // The pills above a listing: the launch categories in their order, each once at the store's address, then any other category the store has.
@@ -90,8 +93,15 @@ export const categoryHref = (slug: string): string => (slug === ALL_PRODUCTS_SLU
 export const categoryTitle = (category: CategoryPage): string | { absolute: string } =>
   category.seoTitle ? { absolute: category.seoTitle } : category.name;
 
-export const categoryDescription = (category: CategoryPage): string =>
-  category.seoDescription || category.description || `Shop ${category.name} from Mwaleo Green Energy in Nairobi.`;
+// With nothing written for a launch category, its own line in the launch list is used, so each category has a description of its own.
+export const categoryDescription = (category: CategoryPage): string => {
+  const launch = LAUNCH_CATEGORIES.find((item) => isAddressOf(category.slug, item.slug));
+  return (
+    category.seoDescription ||
+    category.description ||
+    (launch ? `${launch.description} From Mwaleo Green Energy in Nairobi.` : `Shop ${category.name} from Mwaleo Green Energy in Nairobi.`)
+  );
+};
 
 // Categories the shop has taken down, and where an old link to each now goes. Google still lists some of these pages, so a visitor who
 // follows one lands somewhere useful, not on "not found". A category the store shows again is shown, not redirected.
