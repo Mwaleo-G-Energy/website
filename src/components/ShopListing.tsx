@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import ProductList from "@/components/ProductList";
 import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
+import ShopPlaceKeeper from "@/components/ShopPlaceKeeper";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { getPriceBounds } from "@/lib/storeProducts";
 import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
@@ -23,6 +24,7 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">
+      <ShopPlaceKeeper />
       {!embedded && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
