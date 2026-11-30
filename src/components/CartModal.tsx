@@ -36,6 +36,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
   const feeAmount = fee ? Number(fee.price?.amount) : NaN;
   const total = Number(cart.subtotal?.amount);
   const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
+  const displayedFee = delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
 
   const handleCheckout = async () => {
     setCheckoutError(null);
@@ -53,6 +54,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
           loadOptions: () => loadDeliveryOptions(fetch, true),
           choose: delivery.choose,
           unavailable: delivery.unavailable,
+          displayedFee,
           remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
         }
       );
@@ -199,9 +201,22 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 <span>Subtotal</span>
                 <span>{pricedCart ? subtotalLabel ?? "KES 0.00" : "Awaiting quote"}</span>
               </div>
-              <p className="text-xs text-gray-400">
-                {delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
-              </p>
+              {displayedFee !== null && pricedCart ? (
+                <>
+                  <div className="flex items-center justify-between text-sm text-gray-600">
+                    <span>Delivery</span>
+                    <span>{displayedFee === 0 ? "Free" : fee?.price?.formattedAmount ?? formatKes(displayedFee)}</span>
+                  </div>
+                  <div className="flex items-center justify-between font-semibold text-gray-900">
+                    <span>Total</span>
+                    <span>{cart.subtotal?.formattedAmount ?? (Number.isFinite(total) ? formatKes(total) : "See cart")}</span>
+                  </div>
+                </>
+              ) : (
+                <p className="text-xs text-gray-400">
+                  {delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
+                </p>
+              )}
 
               {/* Checkout error */}
               {(checkoutError || !pricedCart) && (

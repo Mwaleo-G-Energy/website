@@ -77,6 +77,7 @@ const CartPage = () => {
           loadOptions: () => loadDeliveryOptions(fetch, true),
           choose: delivery.choose,
           unavailable: delivery.unavailable,
+          displayedFee: delivery.enabled && !retiredArea ? deliveryFee : null,
           remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
         }
       );

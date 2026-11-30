@@ -38,11 +38,11 @@ describe("CartModal", () => {
     expect(html).not.toContain("Delivery: Gigiri");
   });
 
-  it("shows the subtotal of the products alone, since the fee is added on the cart page", () => {
+  it("shows the merchandise subtotal, saved delivery fee, and total as separate amounts", () => {
     const html = render();
-    expect(html).toContain("KES 3,500");
-    expect(html).not.toContain("KES 3,950");
-    expect(html).toContain("Delivery fee is added on the cart page.");
+    expect(html).toMatch(/Subtotal<\/span><span>KES 3,500/);
+    expect(html).toMatch(/Delivery<\/span><span>KES 450/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,950/);
   });
 
   it("is empty when the cart holds only a delivery fee", () => {
