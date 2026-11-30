@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import DeliveryPicker, { DeliveryPickerView } from "@/components/DeliveryPicker";
 import { areasFromRates, type DeliveryRate } from "@/lib/delivery";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const rates: DeliveryRate[] = [
   { id: "r1", places: "UNEP / GIGIRI", road: "Limuru Road", price: 450 },

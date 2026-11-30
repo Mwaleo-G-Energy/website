@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const categories = vi.hoisted(() => ({ list: [] as { name: string; slug: string }[] }));
 vi.mock("@/hooks/useCategories", () => ({ default: () => categories.list }));
