@@ -11,7 +11,7 @@ import DeliveryPicker from "@/components/DeliveryPicker";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
-import { WIX_CHECKOUT_RETURN_ORIGIN } from "@/lib/site";
+import { SITE_URL } from "@/lib/site";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
@@ -89,7 +89,7 @@ const CartPage = () => {
       const { redirectSession } =
         await wixClient.redirects.createRedirectSession({
           ecomCheckout: { checkoutId: checkout.checkoutId },
-          callbacks: { postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN, thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success` },
+          callbacks: { postFlowUrl: SITE_URL, thankYouPageUrl: `${SITE_URL}/success` },
         });
       if (redirectSession?.fullUrl) {
         window.location.href = redirectSession.fullUrl;
