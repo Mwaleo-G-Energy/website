@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import ContactForm from "@/components/ContactForm";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const html = renderToStaticMarkup(<ContactForm initialAvailable />);
 
@@ -43,11 +44,12 @@ describe("ContactForm", () => {
     expect(waiting).not.toContain("<textarea");
   });
 
-  it("shows an unavailable state without unconfigured fallback links", () => {
+  it("shows the WhatsApp and phone fallbacks when the form is unavailable", () => {
     const off = renderToStaticMarkup(<ContactForm initialAvailable={false} />);
     expect(off).not.toContain("<form");
     expect(off).toContain("The message form is unavailable");
-    expect(off).not.toMatch(/wa\.me|tel:|mailto:/);
+    expect(off).toContain('href="https://wa.me/254717338060"');
+    expect(off).toContain('href="tel:+254717338060"');
   });
 
   it("names the trap box something no password manager or browser fills in", () => {

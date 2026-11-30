@@ -1,6 +1,6 @@
 import { pageShare } from "@/lib/seo";
 import ContactForm from "@/components/ContactForm";
-import { SHOP_LOCALITY, WHATSAPP_URL } from "@/lib/contact";
+import { PHONE_URL, SHOP_LOCALITY, WHATSAPP_URL } from "@/lib/contact";
 
 export const metadata = {
   title: "Contact",
@@ -17,6 +17,11 @@ export default function ContactPage() {
       {WHATSAPP_URL && (
         <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center rounded bg-brand-gold px-5 py-3 font-medium text-brand-black hover:bg-brand-gold-dark">
           Chat on WhatsApp
+        </a>
+      )}
+      {PHONE_URL && (
+        <a href={PHONE_URL} className="mt-3 inline-flex min-h-11 items-center rounded border border-gray-300 px-5 py-3 font-medium text-gray-900 underline-offset-4 hover:underline">
+          Call Mwaleo
         </a>
       )}
       <section className="mt-10 rounded bg-brand-cream p-6" aria-labelledby="send-message">

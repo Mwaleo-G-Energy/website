@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const listProducts = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/storeProducts", () => ({ listProducts }));
@@ -30,6 +31,14 @@ describe("ProductList", () => {
     expect(listProducts).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ onSale: true }));
     await render({});
     expect(listProducts).toHaveBeenLastCalledWith(expect.any(Function), expect.objectContaining({ onSale: undefined }));
+  });
+
+  it("puts a product-specific quote and call link under each listing card", async () => {
+    listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
+    const html = await render({});
+    expect(html).toContain("Get a WhatsApp quote");
+    expect(html).toContain("https%3A%2F%2Fmwaleogreenenergy.co.ke%2Fa");
+    expect(html).toContain('href="tel:+254717338060"');
   });
 
   it("says so when the list is empty, using the page's own message when it has one", async () => {
