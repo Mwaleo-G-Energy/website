@@ -131,11 +131,12 @@ describe("Cart page when delivery fees are on", () => {
     }
   });
 
-  it("keeps Wix checkout return URLs on the configured host in both cart entry points", () => {
+  it("returns visitors from Wix checkout to the public www address in both cart entry points", () => {
     for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
       const source = readFileSync(path, "utf8");
-      expect(source).toContain("postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN");
-      expect(source).toContain("thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success`");
+      expect(source).toContain("postFlowUrl: SITE_URL");
+      expect(source).toContain("thankYouPageUrl: `${SITE_URL}/success`");
+      expect(source).not.toContain("WIX_CHECKOUT_RETURN_ORIGIN");
     }
   });
 });
