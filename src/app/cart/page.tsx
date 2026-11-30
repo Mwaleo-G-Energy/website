@@ -12,6 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { DELIVERY_PREFIX, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
+import { loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
 const CartPage = () => {
@@ -68,7 +69,12 @@ const CartPage = () => {
     const checkout = await createPricedCheckout(
       (url, init) => wixClient.fetchWithAuth(url, init),
       () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
-      delivery.enabled ? delivery : undefined
+      {
+        loadOptions: () => loadDeliveryOptions(fetch, true),
+        choose: delivery.choose,
+        unavailable: delivery.unavailable,
+        remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
+      }
     );
     if (!checkout) {
       await getCart(wixClient);

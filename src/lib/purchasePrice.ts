@@ -1,4 +1,5 @@
 import { deliveryLineName, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
+import { DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
@@ -28,6 +29,7 @@ export function variantPrice(data: WixPrice | undefined, managed: boolean, baseP
 
 type CartLine = {
   productName?: { original?: string | null };
+  customLineItem?: boolean;
   catalogReference?: { catalogItemId?: string | null };
   price?: { amount?: string | null; formattedAmount?: string | null };
   priceUndetermined?: boolean | null;
@@ -42,11 +44,12 @@ export function cartLinePrice(line: CartLine): string {
 }
 
 export function cartHasPrices(lines: CartLine[]): boolean {
-  const products = lines.filter(line => line.catalogReference?.catalogItemId || !isDeliveryLine(line));
+  const products = lines.filter(line => !isDeliveryLine(line));
   return products.length > 0 && products.every(line => cartAmount(line) !== null);
 }
 
 type PricedCartItem = CartV2DeliveryLine & {
+  id?: string;
   pricing?: {
     priceUndetermined?: boolean;
     unitPrice?: { amount?: string | null };
@@ -57,8 +60,9 @@ type PricedCartItem = CartV2DeliveryLine & {
 type PricedCart = { id?: string; lineItems: PricedCartItem[] };
 
 type CheckoutDelivery = {
-  areas: DeliveryArea[];
+  loadOptions: () => Promise<DeliveryOptions>;
   choose: (area: DeliveryArea) => Promise<void>;
+  remove: (ids: string[]) => Promise<unknown>;
   unavailable: boolean;
 };
 
@@ -69,15 +73,16 @@ function hasProductPrices(lines: PricedCartItem[]): boolean {
   );
 }
 
-function cartDelivery(lines: PricedCartItem[], delivery?: CheckoutDelivery) {
+function cartDelivery(lines: PricedCartItem[], areas: DeliveryArea[] | undefined, required: boolean) {
   const fees = lines.filter(isCartV2DeliveryLine);
   if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
   const fee = fees[0];
   if (!fee) {
-    if (delivery && !delivery.unavailable) throw new Error("Choose a delivery area before checking out.");
+    if (required) throw new Error("Choose a delivery area before checking out.");
     return null;
   }
-  const area = delivery?.areas.find(area => deliveryLineName(area) === fee.name?.original);
+  if (!areas) throw new Error("The delivery fee could not be cleared.");
+  const area = areas.find(area => deliveryLineName(area) === fee.name?.original);
   if (!area) throw new Error("Choose a current delivery area before checking out.");
   const expected = hasFreeCartV2Delivery(lines) ? 0 : area.price;
   const valid = !fee.pricing?.priceUndetermined && moneyAmount(fee.pricing?.unitPrice?.amount) === expected
@@ -107,23 +112,53 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
     body: "{}",
   });
   if (!hasProductPrices(refreshed.lineItems)) return null;
-  let fee = cartDelivery(refreshed.lineItems, delivery);
+
+  const readSameCart = async () => {
+    const cart = await readCart(currentCart, { method: "GET" });
+    if (cart.id !== refreshed.id) throw new Error("Cart changed before checkout.");
+    return cart;
+  };
+
+  const options = await delivery?.loadOptions();
+  let areas = options?.enabled ? options.areas : undefined;
+  let required = Boolean(areas && !delivery?.unavailable);
+  let fee = areas ? cartDelivery(refreshed.lineItems, areas, required) : null;
+  let cart = refreshed;
   if (delivery && fee && !fee.valid) {
-    await delivery.choose(fee.area);
-    const updated = await readCart(currentCart, { method: "GET" });
-    if (updated.id !== refreshed.id) throw new Error("Cart changed before checkout.");
-    if (!hasProductPrices(updated.lineItems)) return null;
-    const updatedFee = cartDelivery(updated.lineItems, delivery);
-    if (!updatedFee?.valid || updatedFee.area.id !== fee.area.id) throw new Error("Delivery fee changed before checkout.");
-    fee = updatedFee;
+    try {
+      await delivery.choose(fee.area);
+    } catch (error) {
+      if (!(error instanceof DeliveryUnavailableError)) throw error;
+      areas = undefined;
+      required = false;
+    }
+    // The delivery endpoint can change the cart even if it reports failure.
+    cart = await readSameCart();
+    if (!hasProductPrices(cart.lineItems)) return null;
+    if (areas) {
+      const updatedFee = cartDelivery(cart.lineItems, areas, false);
+      if (!updatedFee?.valid || updatedFee.area.id !== fee.area.id) throw new Error("Delivery fee changed before checkout.");
+      fee = updatedFee;
+    }
+  }
+  if (!areas) {
+    const fees = cart.lineItems.filter(isCartV2DeliveryLine);
+    if (fees.length > 0) {
+      const ids = fees.map(line => line.id).filter((id): id is string => Boolean(id));
+      if (!delivery || ids.length !== fees.length) throw new Error("The delivery fee could not be cleared.");
+      await delivery.remove(ids);
+      cart = await readSameCart();
+    }
+    if (!hasProductPrices(cart.lineItems)) return null;
+    fee = cartDelivery(cart.lineItems, undefined, false);
   }
 
   const created = await createCheckout();
-  // Recheck the visitor's cart for changes during creation. Reading the checkout itself requires app permissions.
-  const latest = await readCart(currentCart, { method: "GET" });
-  if (latest.id !== refreshed.id) throw new Error("Cart changed before checkout.");
+  // The buyer's cart and the hosted checkout are separate Wix records. The buyer can recheck the
+  // cart around checkout creation, but Wix provides no atomic check-and-redirect for that snapshot.
+  const latest = await readSameCart();
   if (!hasProductPrices(latest.lineItems)) return null;
-  const latestFee = cartDelivery(latest.lineItems, delivery);
+  const latestFee = cartDelivery(latest.lineItems, areas, required);
   if (latestFee?.area.id !== fee?.area.id || latestFee?.price !== fee?.price || (latestFee && !latestFee.valid)) {
     throw new Error("Delivery fee changed before checkout.");
   }

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
 import { cartHasPrices, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
 
@@ -21,7 +22,7 @@ describe("prices for checkout", () => {
   });
 
   it("requires a merchandise line and permits a free delivery fee", () => {
-    const fee = { productName: { original: "Delivery: CBD" }, price: { amount: "0" } };
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "0" } };
     const paid = { price: { amount: "25000.00" } };
     expect(cartHasPrices([fee])).toBe(false);
     expect(cartHasPrices([paid, fee])).toBe(true);
@@ -36,6 +37,7 @@ describe("checkout from an existing cart", () => {
     pricing: { unitPrice: { amount: "5000" }, totalPrice: { amount: "10000" } },
   };
   const fee = {
+    id: "fee",
     customLineItem: true,
     name: { original: "Delivery: CBD" },
     pricing: { unitPrice: { amount: "0" } },
@@ -43,6 +45,12 @@ describe("checkout from an existing cart", () => {
   };
   const created = { checkoutId: "checkout" };
   const area = { id: "cbd", place: "CBD", road: "", price: 450 };
+  const delivery = (choose = vi.fn(async (_area: typeof area) => {}), unavailable = false) => ({
+    loadOptions: vi.fn(async () => ({ enabled: true, areas: [area] })),
+    choose,
+    remove: vi.fn(async (_ids: string[]) => {}),
+    unavailable,
+  });
   const currentCart = "https://www.wixapis.com/ecom/v2/carts/current";
 
   // Wix REST Cart V2 returns the current buyer's cart, with line totals in pricing.
@@ -106,7 +114,7 @@ describe("checkout from an existing cart", () => {
     const fetch = wix(staleCart, fixed, fixed);
     const choose = vi.fn(async () => {});
     const create = vi.fn(async () => created);
-    expect(await createPricedCheckout(fetch, create, { areas: [area], choose, unavailable: false })).toEqual(created);
+    expect(await createPricedCheckout(fetch, create, delivery(choose))).toEqual(created);
     expect(choose).toHaveBeenCalledExactlyOnceWith(area);
     expect(fetch.mock.invocationCallOrder[0]).toBeLessThan(choose.mock.invocationCallOrder[0]);
     expect(choose.mock.invocationCallOrder[0]).toBeLessThan(fetch.mock.invocationCallOrder[1]);
@@ -122,7 +130,7 @@ describe("checkout from an existing cart", () => {
     const fetch = wix(cart([paid, fee]), cart(items));
     const create = vi.fn(async () => created);
     const choose = vi.fn(async () => {});
-    await expect(createPricedCheckout(fetch, create, { areas: [area], choose, unavailable: true }))
+    await expect(createPricedCheckout(fetch, create, delivery(choose, true)))
       .rejects.toThrow("Delivery fee changed");
     expect(choose).toHaveBeenCalledExactlyOnceWith(area);
     expect(create).not.toHaveBeenCalled();
@@ -135,7 +143,7 @@ describe("checkout from an existing cart", () => {
     const snapshot = cart([paid, fee]);
     const fetch = wix(snapshot, snapshot);
     const choose = vi.fn(async () => {});
-    const pending = createPricedCheckout(fetch, async () => created, { areas: [area], choose, unavailable: false });
+    const pending = createPricedCheckout(fetch, async () => created, delivery(choose));
     expect(fetch).not.toHaveBeenCalled();
     release();
     await updating;
@@ -151,7 +159,7 @@ describe("checkout from an existing cart", () => {
       coupons: [{ id: "coupon", code: "ORDER-DISCOUNT" }],
     });
     const choose = vi.fn();
-    await expect(createPricedCheckout(wix(before, withCoupon), async () => created, { areas: [area], choose, unavailable: false }))
+    await expect(createPricedCheckout(wix(before, withCoupon), async () => created, delivery(choose)))
       .resolves.toEqual(created);
     expect(choose).not.toHaveBeenCalled();
   });
@@ -161,7 +169,7 @@ describe("checkout from an existing cart", () => {
     const changed = { pricing: { ...paid.pricing, totalPrice: { amount: "9999.99" } } };
     const fetch = wix(cart([paid, fee]), cart([changed, { ...fee, pricing: { unitPrice: { amount } } }]));
     const choose = vi.fn();
-    await expect(createPricedCheckout(fetch, async () => created, { areas: [area], choose, unavailable: false }))
+    await expect(createPricedCheckout(fetch, async () => created, delivery(choose)))
       .rejects.toThrow("Delivery fee changed");
     expect(choose).not.toHaveBeenCalled();
   });
@@ -170,38 +178,92 @@ describe("checkout from an existing cart", () => {
     const fetch = wix(cart([paid, { ...fee, name: { original: "Delivery: Retired area" } }]));
     const choose = vi.fn();
     const create = vi.fn(async () => created);
-    await expect(createPricedCheckout(fetch, create, { areas: [area], choose, unavailable }))
+    await expect(createPricedCheckout(fetch, create, delivery(choose, unavailable)))
       .rejects.toThrow("Choose a current delivery area");
     expect(choose).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
   });
 
-  it("rejects a saved delivery fee when rates could not be loaded", async () => {
+  it("blocks a saved delivery fee when no removal action is available", async () => {
     const create = vi.fn(async () => created);
-    await expect(createPricedCheckout(wix(cart([paid, fee])), create)).rejects.toThrow("Choose a current delivery area");
+    await expect(createPricedCheckout(wix(cart([paid, fee])), create)).rejects.toThrow("could not be cleared");
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it("removes saved delivery fees when the checkout rate lookup reports fees off", async () => {
+    const product = { ...paid, id: "p2", name: { original: "Delivery: Portable inverter" } };
+    const cleared = cart([paid, product]);
+    const fetch = wix(cart([paid, product, fee, { ...fee, id: "another-fee" }]), cleared, cleared);
+    const create = vi.fn(async () => created);
+    const options = delivery();
+    options.loadOptions.mockResolvedValue({ enabled: false, areas: [] });
+
+    await expect(createPricedCheckout(fetch, create, options)).resolves.toEqual(created);
+    expect(options.loadOptions).toHaveBeenCalledOnce();
+    expect(options.choose).not.toHaveBeenCalled();
+    expect(options.remove).toHaveBeenCalledExactlyOnceWith(["fee", "another-fee"]);
+    expect(options.remove.mock.invocationCallOrder[0]).toBeLessThan(fetch.mock.invocationCallOrder[1]);
+    expect(fetch.mock.invocationCallOrder[1]).toBeLessThan(create.mock.invocationCallOrder[0]);
+  });
+
+  it("clears the stale delivery line if repricing reports that delivery is unavailable", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
+    const stale = cart([paid, fee]);
+    const cleared = cart([paid]);
+    const options = delivery();
+    options.choose.mockRejectedValueOnce(new DeliveryUnavailableError("Delivery unavailable"));
+
+    await expect(createPricedCheckout(wix(stale, stale, cleared, cleared), async () => created, options))
+      .resolves.toEqual(created);
+    expect(options.choose).toHaveBeenCalledExactlyOnceWith(area);
+    expect(options.remove).toHaveBeenCalledExactlyOnceWith(["fee"]);
+  });
+
+  it("stops before checkout if an old fee remains after removal", async () => {
+    const stale = cart([paid, fee]);
+    const options = delivery();
+    options.loadOptions.mockResolvedValue({ enabled: false, areas: [] });
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(wix(stale, stale), create, options)).rejects.toThrow("could not be cleared");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("holds the redirect if a delivery fee reappears after removal", async () => {
+    const stale = cart([paid, fee]);
+    const options = delivery();
+    options.loadOptions.mockResolvedValue({ enabled: false, areas: [] });
+
+    await expect(createPricedCheckout(wix(stale, cart([paid]), stale), async () => created, options))
+      .rejects.toThrow("could not be cleared");
+  });
+
+  it("reprices a still-listed area using the rate returned at checkout", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
+    const stale = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const current = cart([paid, { ...fee, pricing: { unitPrice: { amount: "600" } } }]);
+    const changedArea = { ...area, price: 600 };
+    const options = delivery();
+    options.loadOptions.mockResolvedValue({ enabled: true, areas: [changedArea] });
+
+    await expect(createPricedCheckout(wix(stale, current, current), async () => created, options)).resolves.toEqual(created);
+    expect(options.choose).toHaveBeenCalledExactlyOnceWith(changedArea);
   });
 
   it("keeps checkout available when delivery is unavailable and the cart has no delivery fee", async () => {
     const snapshot = cart([paid]);
-    expect(await createPricedCheckout(wix(snapshot, snapshot), async () => created, {
-      areas: [area], choose: vi.fn(), unavailable: true,
-    })).toEqual(created);
+    expect(await createPricedCheckout(wix(snapshot, snapshot), async () => created, delivery(undefined, true))).toEqual(created);
   });
 
   it("holds the redirect if the fee disappears while checkout is created, even with delivery unavailable", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
-    await expect(createPricedCheckout(wix(cart([paid, fee]), cart([paid])), async () => created, {
-      areas: [area], choose: vi.fn(), unavailable: true,
-    })).rejects.toThrow("Delivery fee changed");
+    await expect(createPricedCheckout(wix(cart([paid, fee]), cart([paid])), async () => created, delivery(undefined, true))).rejects.toThrow("Delivery fee changed");
   });
 
   it("holds the redirect if the confirmed delivery quantity is wrong", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
     const duplicateQuantity = { ...fee, quantityInfo: { requestedQuantity: 2, confirmedQuantity: 2 } };
-    await expect(createPricedCheckout(wix(cart([paid, fee]), cart([paid, duplicateQuantity])), async () => created, {
-      areas: [area], choose: vi.fn(), unavailable: false,
-    })).rejects.toThrow("Delivery fee changed");
+    await expect(createPricedCheckout(wix(cart([paid, fee]), cart([paid, duplicateQuantity])), async () => created, delivery())).rejects.toThrow("Delivery fee changed");
   });
 
   it("holds the redirect if the current cart changed during checkout creation", async () => {

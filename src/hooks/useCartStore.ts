@@ -7,7 +7,7 @@ import { STORES_APP_ID } from "@/lib/wixApps";
 type ProductOptions = { variantId: string } | { options: Record<string, string> };
 
 // The number shown on the cart badge: products only, not the delivery fee line.
-const productCount = (cart?: { lineItems?: { productName?: { original?: string | null } | null }[] } | null) =>
+const productCount = (cart?: Pick<currentCart.Cart, "lineItems"> | null) =>
   (cart?.lineItems ?? []).filter((item) => !isDeliveryLine(item)).length;
 
 type CartState = {

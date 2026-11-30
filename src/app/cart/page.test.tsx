@@ -19,7 +19,7 @@ import CartPage from "@/app/cart/page";
 import { areasFromRates } from "@/lib/delivery";
 
 const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
-const delivery = { _id: "d1", productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
+const delivery = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
 const areas = areasFromRates([{ id: "r1", places: "GIGIRI", road: "Limuru Road", price: 450 }]);
 
 const render = () => renderToStaticMarkup(<CartPage />);
@@ -85,6 +85,15 @@ describe("Cart page when delivery fees are on", () => {
     expect((html.match(/Qty:/g) ?? []).length).toBe(1);
   });
 
+  it("lists a catalogue product whose name starts with the delivery prefix", () => {
+    const namedProduct = { ...product, productName: { original: "Delivery: Portable inverter" }, catalogReference: { catalogItemId: "product" } };
+    store.cart = { lineItems: [namedProduct], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
+    const html = render();
+    expect(html).toContain("Delivery: Portable inverter");
+    expect(html).toContain("Remove");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
   it("no longer says shipping is calculated at checkout, since the fee is already in the total", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     expect(render()).not.toMatch(/Shipping<\/span><span[^>]*>Calculated at checkout/);
@@ -106,7 +115,7 @@ describe("Cart page when delivery fees are on", () => {
 
   it("uses the shared price and delivery verification on the cart page and in the pop-up", () => {
     for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
-      expect(readFileSync(path, "utf8")).toMatch(/await createPricedCheckout\([\s\S]+?delivery\.enabled \? delivery : undefined/);
+      expect(readFileSync(path, "utf8")).toMatch(/await createPricedCheckout\([\s\S]+?loadDeliveryOptions\(fetch, true\)/);
     }
   });
 });

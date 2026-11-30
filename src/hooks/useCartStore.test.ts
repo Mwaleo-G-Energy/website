@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCartStore } from "@/hooks/useCartStore";
 
 const line = (id: string, name: string) => ({ _id: id, productName: { original: name } });
+const fee = { ...line("3", "Delivery: Gigiri, Limuru Road"), customLineItem: true };
 const clientWith = (lineItems: unknown[]) =>
   ({ currentCart: { getCurrentCart: async () => ({ lineItems }) } }) as never;
 
@@ -9,12 +10,12 @@ beforeEach(() => useCartStore.setState({ cart: {} as never, counter: 0, isLoadin
 
 describe("cart counter", () => {
   it("counts the products, not the delivery fee line", async () => {
-    await useCartStore.getState().getCart(clientWith([line("1", "Watch"), line("2", "Mug"), line("3", "Delivery: Gigiri, Limuru Road")]));
+    await useCartStore.getState().getCart(clientWith([line("1", "Watch"), { ...line("2", "Delivery: Portable inverter"), catalogReference: { catalogItemId: "2" } }, fee]));
     expect(useCartStore.getState().counter).toBe(2);
   });
 
   it("is zero for a cart that holds only a delivery fee", async () => {
-    await useCartStore.getState().getCart(clientWith([line("3", "Delivery: Gigiri, Limuru Road")]));
+    await useCartStore.getState().getCart(clientWith([fee]));
     expect(useCartStore.getState().counter).toBe(0);
   });
 

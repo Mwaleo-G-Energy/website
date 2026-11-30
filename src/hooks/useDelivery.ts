@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { DeliveryArea } from "@/lib/delivery";
-import { loadDeliveryOptions } from "@/lib/deliveryClient";
+import { DeliveryUnavailableError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 type State = { enabled: boolean; areas: DeliveryArea[]; loaded: boolean; unavailable: boolean };
 
@@ -31,11 +31,14 @@ const useDelivery = () => {
       });
     } catch {
       setState((s) => ({ ...s, unavailable: true }));
-      throw new Error("We could not reach the shop to add the delivery fee.");
+      throw new DeliveryUnavailableError("We could not reach the shop to add the delivery fee.");
     }
     if (!response.ok) {
       const json = await response.json().catch(() => ({}));
-      if (json.unavailable || response.status >= 500) setState((s) => ({ ...s, unavailable: true }));
+      if (json.unavailable || response.status >= 500) {
+        setState((s) => ({ ...s, unavailable: true }));
+        throw new DeliveryUnavailableError(json.error ?? "We could not save that. Please try again.");
+      }
       throw new Error(json.error ?? "We could not save that. Please try again.");
     }
     setState((s) => ({ ...s, unavailable: false }));

@@ -38,18 +38,23 @@ beforeEach(() => {
 
 describe("GET /api/delivery", () => {
   it("lists the areas with their fees and says delivery is on", async () => {
-    const json = await (await GET()).json();
+    const json = await (await GET(req("GET"))).json();
     expect(json.enabled).toBe(true);
     expect(json.areas.map((a: { place: string }) => a.place)).toEqual(["Unep", "Gigiri"]);
   });
 
   it("says delivery is off, with no areas, when the server has no secret", async () => {
     state.configured = false;
-    expect(await (await GET()).json()).toEqual({ enabled: false, areas: [] });
+    expect(await (await GET(req("GET"))).json()).toEqual({ enabled: false, areas: [] });
+  });
+
+  it("bypasses the public cache for checkout rates", async () => {
+    const request = new Request("https://www.watchfusionkenya.com/api/delivery?checkout=1");
+    expect((await GET(request)).headers.get("cache-control")).toBe("no-store");
   });
 
   it("lets the answer be kept for a minute, so a price change shows soon without a call per visitor", async () => {
-    expect((await GET()).headers.get("cache-control")).toMatch(/s-maxage=60/);
+    expect((await GET(req("GET"))).headers.get("cache-control")).toMatch(/s-maxage=60/);
   });
 });
 

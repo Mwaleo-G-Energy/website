@@ -5,14 +5,21 @@
 export type DeliveryRate = { id: string; places: string; road: string; price: number };
 export type DeliveryArea = { id: string; place: string; road: string; price: number };
 
-// Every delivery line in a cart is named "Delivery: place, road", which is how the site recognises it.
+// The name distinguishes the delivery fee from other custom items.
 export const DELIVERY_PREFIX = "Delivery: ";
 
 export const deliveryLineName = (area: Pick<DeliveryArea, "place" | "road">): string =>
   `${DELIVERY_PREFIX}${area.place}${area.road ? `, ${area.road}` : ""}`;
 
-export const isDeliveryLine = (item: { productName?: { original?: string | null } | null }): boolean =>
-  (item.productName?.original ?? "").startsWith(DELIVERY_PREFIX);
+type DeliveryLine = {
+  customLineItem?: boolean;
+  catalogReference?: { catalogItemId?: string | null };
+  productName?: { original?: string | null } | null;
+};
+
+export const isDeliveryLine = (item: DeliveryLine): boolean =>
+  item.customLineItem === true && !item.catalogReference?.catalogItemId
+  && (item.productName?.original ?? "").startsWith(DELIVERY_PREFIX);
 
 // Compare in whole cents. A missing threshold leaves the configured Wix rate in effect.
 export const isFreeDelivery = (goods: number): boolean => {
@@ -40,7 +47,11 @@ export type CartV2DeliveryLine = {
 };
 
 export const isCartV2DeliveryLine = (line: CartV2DeliveryLine): boolean =>
-  line.customLineItem === true && !line.source?.catalogReference?.catalogItemId && isDeliveryLine({ productName: line.name });
+  isDeliveryLine({
+    customLineItem: line.customLineItem,
+    catalogReference: line.source?.catalogReference,
+    productName: line.name,
+  });
 
 // Wix's Cart V2 line total includes quantity, line discounts and VAT when Wix includes it in prices.
 // Cart-wide adjustments are separate from the merchandise amount used for delivery.
@@ -68,14 +79,14 @@ export const goodsTotal = (lines: PricedLine[]): number =>
 // If the shop could not add the fee (`unavailable`), checkout is let through so a fault never stops a sale.
 export const needsDeliveryArea = (
   enabled: boolean,
-  lines: { productName?: { original?: string | null } | null }[],
+  lines: DeliveryLine[],
   unavailable = false
 ): boolean => enabled && !unavailable && !lines.some(isDeliveryLine);
 
 // The delivery area to price again, when the fee in the cart no longer matches the basket: charged although the goods now qualify,
 // or free although they no longer do. Nothing when there is nothing to fix, or when the shop cannot tell which area the line is for.
 export const feeToRefresh = (
-  lines: (PricedLine & { productName?: { original?: string | null } | null })[],
+  lines: (PricedLine & DeliveryLine)[],
   areas: DeliveryArea[]
 ): DeliveryArea | null => {
   const line = lines.find(isDeliveryLine);

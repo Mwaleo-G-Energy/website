@@ -53,9 +53,11 @@ const fromAnotherSite = (request: Request): boolean => {
 };
 
 // The delivery areas and fees, for the picker on the cart page. Kept for a minute so a price change shows soon.
-export async function GET() {
+export async function GET(request: Request) {
   const result = await listDelivery(await deps(), adminConfigured());
-  return NextResponse.json(result, { headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" } });
+  const checkout = new URL(request.url).searchParams.get("checkout") === "1";
+  const cacheControl = checkout ? "no-store" : "public, s-maxage=60, stale-while-revalidate=300";
+  return NextResponse.json(result, { headers: { "cache-control": cacheControl } });
 }
 
 // Puts the chosen area's fee into the shopper's cart. The shopper sends an area id and never a price.
