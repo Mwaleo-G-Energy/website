@@ -57,10 +57,11 @@ describe("ProductImages", () => {
     for (const tag of arrows) expect(tag).toMatch(/h-(10|11|12)\b/);
   });
 
-  it("has a button to pause and resume the photos moving by themselves", () => {
+  it("starts on the lead photo and offers a button to play the photos", () => {
     const html = render(5);
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>[^<]*Pause/);
-    expect(render(1)).not.toContain("Pause");
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>[^<]*Play photos/);
+    expect(html).not.toContain("Pause photos");
+    expect(render(1)).not.toContain("Play photos");
   });
 
   it("shows no strip or arrows for a single photo", () => {
