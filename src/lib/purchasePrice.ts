@@ -137,6 +137,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
     body: "{}",
   });
   if (!hasProductPrices(refreshed.lineItems)) return null;
+  const refreshedMerchandise = merchandiseSignature(refreshed.lineItems);
 
   const readSameCart = async () => {
     const cart = await readCart(currentCart, { method: "GET" });
@@ -161,6 +162,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
     // The delivery endpoint can change the cart even if it reports failure.
     cart = await readSameCart();
     if (!hasProductPrices(cart.lineItems)) return null;
+    if (merchandiseSignature(cart.lineItems) !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
     if (areas) {
       const updatedFee = cartDelivery(cart.lineItems, areas, false);
       if (!updatedFee?.valid || updatedFee.area.id !== fee.area.id) throw new Error("Delivery fee changed before checkout.");
@@ -174,6 +176,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
       if (!delivery || ids.length !== fees.length) throw new Error("The delivery fee could not be cleared.");
       await delivery.remove(ids);
       cart = await readSameCart();
+      if (merchandiseSignature(cart.lineItems) !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
     }
     if (!hasProductPrices(cart.lineItems)) return null;
     fee = cartDelivery(cart.lineItems, undefined, false);
@@ -184,6 +187,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
   }
 
   const merchandise = merchandiseSignature(cart.lineItems);
+  if (merchandise !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
   const created = await createCheckout();
   // The buyer's cart and the hosted checkout are separate Wix records. The buyer can recheck the
   // cart around checkout creation, but Wix provides no atomic check-and-redirect for that snapshot.

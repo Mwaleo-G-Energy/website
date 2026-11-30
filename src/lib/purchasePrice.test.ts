@@ -307,6 +307,28 @@ describe("checkout from an existing cart", () => {
       .rejects.toThrow("could not be cleared");
   });
 
+  it("stops if merchandise changes while the delivery fee is being repriced", async () => {
+    const stale = cart([paid, fee]);
+    const changedProduct = { ...paid, quantityInfo: { requestedQuantity: 3, confirmedQuantity: 3 } };
+    const changed = cart([changedProduct, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(stale, changed), create, delivery()))
+      .rejects.toThrow("Cart changed before checkout.");
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("stops if merchandise changes while a stale delivery fee is removed", async () => {
+    const stale = cart([paid, fee]);
+    const changedProduct = { ...paid, pricing: { ...paid.pricing, totalPrice: { amount: "15000" } } };
+    const changed = cart([changedProduct]);
+    const options = delivery();
+    options.loadOptions.mockResolvedValue({ enabled: false, areas: [] });
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(stale, changed), create, options))
+      .rejects.toThrow("Cart changed before checkout.");
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("saves a higher delivery rate and waits for the shopper to confirm the new total", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
     const stale = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
