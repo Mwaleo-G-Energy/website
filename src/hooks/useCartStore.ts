@@ -4,6 +4,8 @@ import { WixClient } from "@/context/wixContext";
 import { isDeliveryLine } from "@/lib/delivery";
 import { STORES_APP_ID } from "@/lib/wixApps";
 
+type ProductOptions = { variantId: string } | { options: Record<string, string> };
+
 // The number shown on the cart badge: products only, not the delivery fee line.
 const productCount = (cart?: { lineItems?: { productName?: { original?: string | null } | null }[] } | null) =>
   (cart?.lineItems ?? []).filter((item) => !isDeliveryLine(item)).length;
@@ -19,8 +21,8 @@ type CartState = {
   addItem: (
     wixClient: WixClient,
     productId: string,
-    variantId: string,
-    quantity: number
+    quantity: number,
+    options?: ProductOptions
   ) => void;
   removeItem: (wixClient: WixClient, itemId: string) => void;
 };
@@ -41,7 +43,7 @@ export const useCartStore = create<CartState>((set) => ({
       set((prev) => ({ ...prev, isLoading: false }));
     }
   },
-  addItem: async (wixClient, productId, variantId, quantity) => {
+  addItem: async (wixClient, productId, quantity, options) => {
     set((state) => ({ ...state, isLoading: true }));
     try {
       const response = await wixClient.currentCart.addToCurrentCart({
@@ -50,10 +52,7 @@ export const useCartStore = create<CartState>((set) => ({
             catalogReference: {
               appId: STORES_APP_ID,
               catalogItemId: productId,
-              ...(variantId &&
-                variantId !== "00000000-0000-0000-0000-000000000000" && {
-                  options: { variantId },
-                }),
+              ...(options && { options }),
             },
             quantity: quantity,
           },

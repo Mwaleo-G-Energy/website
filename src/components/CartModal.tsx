@@ -9,6 +9,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
+import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { ensureFeeMatchesBasket } from "@/lib/feeSync";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
@@ -26,6 +27,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
 
   // The delivery fee is a line in the cart, shown on the cart page and not here as a product.
   const allLines = cart.lineItems ?? [];
+  const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
   const fee = allLines.find(isDeliveryLine);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
@@ -53,10 +55,15 @@ const CartModal = ({ onClose }: CartModalProps) => {
         getCart: () => getCart(wixClient),
       });
     }
-    const checkout =
-      await wixClient.currentCart.createCheckoutFromCurrentCart({
-        channelType: currentCart.ChannelType.WEB,
-      });
+    const checkout = await createPricedCheckout(
+      (url, init) => wixClient.fetchWithAuth(url, init),
+      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB })
+    );
+    if (!checkout) {
+      await getCart(wixClient);
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
 
     const { redirectSession } =
       await wixClient.redirects.createRedirectSession({
@@ -156,12 +163,12 @@ const CartModal = ({ onClose }: CartModalProps) => {
                           {item.productName?.original}
                         </h3>
                         <span className="text-sm font-semibold text-gray-900 whitespace-nowrap">
-                          {item.price?.formattedAmount ?? `KES ${item.price?.amount}`}
+                          {cartLinePrice(item)}
                         </span>
                       </div>
                       {item.quantity && item.quantity > 1 && (
                         <p className="text-xs text-green-600 mt-0.5">
-                          {item.quantity} × {item.price?.formattedAmount ?? `KES ${item.price?.amount}`}
+                          {item.quantity} × {cartLinePrice(item)}
                         </p>
                       )}
                       <div className="text-xs text-gray-400 mt-0.5">
@@ -190,16 +197,16 @@ const CartModal = ({ onClose }: CartModalProps) => {
             <div className="border-t border-gray-100 pt-4 flex flex-col gap-3">
               <div className="flex items-center justify-between font-semibold text-gray-900">
                 <span>Subtotal</span>
-                <span>{subtotalLabel ?? "KES 0.00"}</span>
+                <span>{pricedCart ? subtotalLabel ?? "KES 0.00" : "Awaiting quote"}</span>
               </div>
               <p className="text-xs text-gray-400">
                 {delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
               </p>
 
               {/* Checkout error */}
-              {checkoutError && (
+              {(checkoutError || !pricedCart) && (
                 <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
-                  {checkoutError}
+                  {checkoutError || QUOTE_CART_NOTICE}
                 </p>
               )}
 
@@ -212,7 +219,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 </button>
                 <button
                   className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={isLoading || !delivery.loaded}
+                  disabled={isLoading || !delivery.loaded || !pricedCart}
                   onClick={handleCheckout}
                 >
                   {isLoading ? "Loading..." : "Checkout"}

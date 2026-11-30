@@ -1,48 +1,45 @@
 "use client";
 
 import { products } from "@wix/stores";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import Add from "./Add";
+import { QUOTE_PRICE_LABEL, variantPrice } from "@/lib/purchasePrice";
 
-const CustomizeProducts = ({
-                               productId,
-                               variants,
-                               productOptions,
-                           }: {
+const CustomizeProducts = ({ productId, variants, productOptions, managed, basePrice, stockNumber }: {
     productId: string;
     variants: products.Variant[];
     productOptions: products.ProductOption[];
+    managed: boolean;
+    basePrice: number | null;
+    stockNumber: number;
 }) => {
-    const [selectedOptions, setSelectedOptions] = useState<{
-        [key: string]: string;
-    }>({});
-    const [selectedVariant, setSelectedVariant] = useState<products.Variant>();
-
-    useEffect(() => {
-        const variant = variants.find((v) => {
-            const variantChoices = v.choices;
-            if (!variantChoices) return false;
-            return Object.entries(selectedOptions).every(
-                ([key, value]) => variantChoices[key] === value
-            );
-        });
-        setSelectedVariant(variant);
-    }, [selectedOptions, variants]);
+    const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
+    const completeSelection = productOptions.every(option => option.name && selectedOptions[option.name]);
+    const selectedVariant = managed && completeSelection ? variants.find(variant =>
+        variant.variant?.visible !== false && Object.entries(selectedOptions).every(
+            ([name, choice]) => variant.choices?.[name] === choice
+        )
+    ) : undefined;
+    const hasPrice = managed ? variants.some(variant => variant._id && variant.variant?.visible !== false &&
+        variantPrice(variant.variant?.priceData, true, basePrice) !== null) : basePrice !== null;
+    const amount = variantPrice(selectedVariant?.variant?.priceData, managed, basePrice);
+    const canShowSelection = managed ? Boolean(selectedVariant?._id) : completeSelection;
 
     const handleOptionSelect = (optionType: string, choice: string) => {
         setSelectedOptions((prev) => ({ ...prev, [optionType]: choice }));
     };
 
     const isVariantInStock = (choices: { [key: string]: string }) => {
+        if (!managed) return stockNumber > 0;
         return variants.some((variant) => {
             const variantChoices = variant.choices;
-            if (!variantChoices) return false;
+            if (!variantChoices || variant.variant?.visible === false) return false;
 
             return (
                 Object.entries(choices).every(
                     ([key, value]) => variantChoices[key] === value
                 ) &&
-                variant.stock?.inStock
+                (variant.stock?.quantity ?? (variant.stock?.inStock ? 1 : 0)) > 0
             );
         });
     };
@@ -111,40 +108,25 @@ const CustomizeProducts = ({
                     </ul>
                 </div>
             ))}
-            <Add
-                productId={productId}
-                variantId={
-                    selectedVariant?._id || "00000000-0000-0000-0000-000000000000"
-                }
-                stockNumber={
-                    selectedVariant?.stock?.quantity ??
-                    (selectedVariant?.stock?.inStock ? 9999 : 0)
-                }
-            />
-            {/* COLOR */}
-            {/*
-          <ul className="flex items-center gap-3">
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-pointer relative bg-red-500">
-              <div className="absolute w-10 h-10 rounded-full ring-2 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-            </li>
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-pointer relative bg-blue-500"></li>
-            <li className="w-8 h-8 rounded-full ring-1 ring-gray-300 cursor-not-allowed relative bg-green-500">
-              <div className="absolute w-10 h-[2px] bg-red-400 rotate-45 top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2" />
-            </li>
-          </ul> */}
-            {/* OTHERS */}
-            {/* <h4 className="font-medium">Choose a size</h4>
-      <ul className="flex items-center gap-3">
-        <li className="ring-1 ring-brand-navy text-brand-navy rounded-md py-1 px-4 text-sm cursor-pointer">
-          Small
-        </li>
-        <li className="ring-1 ring-brand-navy text-white bg-brand-navy rounded-md py-1 px-4 text-sm cursor-pointer">
-          Medium
-        </li>
-        <li className="ring-1 ring-gray-200 text-white bg-gray-200 rounded-md py-1 px-4 text-sm cursor-not-allowed">
-          Large
-        </li>
-      </ul> */}
+            {canShowSelection ? (
+                <>
+                    <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
+                        {amount === null ? QUOTE_PRICE_LABEL : `KES ${amount}`}
+                    </p>
+                    <Add
+                        key={selectedVariant?._id ?? JSON.stringify(selectedOptions)}
+                        productId={productId}
+                        variantId={selectedVariant?._id}
+                        choices={managed ? undefined : selectedOptions}
+                        price={amount}
+                        stockNumber={managed
+                            ? selectedVariant?.stock?.quantity ?? (selectedVariant?.stock?.inStock ? 9999 : 0)
+                            : stockNumber}
+                    />
+                </>
+            ) : (
+                <p>{hasPrice ? "Choose options to see the price." : QUOTE_PRICE_LABEL}</p>
+            )}
         </div>
     );
 };

@@ -10,6 +10,7 @@ import { currentCart } from "@wix/ecom";
 import DeliveryPicker from "@/components/DeliveryPicker";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
+import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { ensureFeeMatchesBasket } from "@/lib/feeSync";
 import { DELIVERY_PREFIX, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
@@ -27,6 +28,7 @@ const CartPage = () => {
 
   // The delivery fee is a line in the cart. It is shown as its own row, never as a product.
   const allLines = cart.lineItems ?? [];
+  const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
   const deliveryLine = allLines.find(isDeliveryLine);
   const deliveryFee = deliveryLine ? Number(deliveryLine.price?.amount) : null;
@@ -73,10 +75,15 @@ const CartPage = () => {
         getCart: () => getCart(wixClient),
       });
     }
-    const checkout =
-      await wixClient.currentCart.createCheckoutFromCurrentCart({
-        channelType: currentCart.ChannelType.WEB,
-      });
+    const checkout = await createPricedCheckout(
+      (url, init) => wixClient.fetchWithAuth(url, init),
+      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB })
+    );
+    if (!checkout) {
+      await getCart(wixClient);
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
 
     const { redirectSession } =
       await wixClient.redirects.createRedirectSession({
@@ -178,7 +185,7 @@ const CartPage = () => {
                 <div>
                   <h3 className="line-clamp-3 break-words font-semibold leading-snug text-gray-900">{item.productName?.original}</h3>
                   <p className="mt-1 whitespace-nowrap font-bold text-gray-900">
-                    {item.price?.formattedAmount ?? `KES ${item.price?.amount}`}
+                    {cartLinePrice(item)}
                   </p>
                   <p className="mt-0.5 text-xs text-gray-400">{item.availability?.status}</p>
                 </div>
@@ -208,7 +215,7 @@ const CartPage = () => {
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between text-gray-600">
                 <span>Subtotal ({products.length} {products.length === 1 ? "item" : "items"})</span>
-                <span className="font-semibold text-gray-900">{productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00"}</span>
+                <span className="font-semibold text-gray-900">{pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
               </div>
               {delivery.enabled ? (
                 <div className="flex justify-between text-gray-600">
@@ -231,7 +238,7 @@ const CartPage = () => {
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{cart.subtotal?.formattedAmount ?? "KES 0.00"}</span>
+              <span>{pricedCart ? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
             </div>
 
             {delivery.enabled && (
@@ -264,13 +271,13 @@ const CartPage = () => {
               </p>
             )}
 
-            {checkoutError && (
-              <p className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError}</p>
+            {(checkoutError || !pricedCart) && (
+              <p className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
             )}
 
             <button
               onClick={handleCheckout}
-              disabled={isLoading || holdCheckout}
+              disabled={isLoading || holdCheckout || !pricedCart}
               className="w-full mt-5 bg-brand-navy text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
             >
               Proceed to Checkout

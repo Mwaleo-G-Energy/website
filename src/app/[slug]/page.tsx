@@ -5,7 +5,7 @@ import OrderOnWhatsApp from "@/components/OrderOnWhatsApp";
 import ProductDescription from "@/components/ProductDescription";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
-import { Suspense } from "react";
+import { productPrice, QUOTE_PRICE_LABEL } from "@/lib/purchasePrice";
 import DOMPurify from "isomorphic-dompurify";
 import { Metadata } from "next";
 import { breadcrumbJsonLd, jsonLdScript, productJsonLd, productMetadata } from "@/lib/seo";
@@ -21,6 +21,12 @@ type Props = {
 // the shop wrote for the product in the store when there are some, a clean one made from its own text when there are not.
 const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) => {
     const photos = (product?.media?.items ?? []).flatMap((item) => (item?.image?.url ? [item.image.url] : []));
+    const price = productPrice(product?.priceData ?? product?.price);
+    const hasManagedOptions = Boolean(product?.productOptions?.length) && product?.manageVariants !== false;
+    const variants = product?.variants?.filter(variant => variant.variant?.visible !== false) ?? [];
+    const singlePrice = !hasManagedOptions || (
+        variants.length > 0 && variants.every(variant => productPrice(variant.variant?.priceData) === price)
+    );
     return {
         name: product?.name ?? "",
         slug,
@@ -30,7 +36,7 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
         imageUrls: photos,
         sku: product?.sku,
         brand: product?.brand,
-        price: product?.price?.discountedPrice || product?.price?.price || null,
+        price: singlePrice ? price : null,
         inStock: Boolean(product?.stock?.inStock),
     };
 };
@@ -38,7 +44,18 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
 const findProduct = async (slug: string) => {
     const wixClient = await wixClientServer();
     const products = await wixClient.products.queryProducts().eq("slug", slug).find();
-    return products.items[0];
+    const product = products.items[0];
+    if (!product?._id || !product.productOptions?.length || product.manageVariants === false || product.variants?.length) {
+        return product;
+    }
+
+    try {
+        const { variants } = await wixClient.products.queryProductVariants(product._id);
+        return { ...product, variants };
+    } catch (err) {
+        console.error("Could not load product variant prices:", err);
+        return product;
+    }
 };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
@@ -57,6 +74,10 @@ const SinglePage = async ({ params }: Props) => {
         return notFound();
     }
 
+    const data = product.priceData ?? product.price;
+    const price = productPrice(data);
+    const hasOptions = Boolean(product.productOptions?.length);
+    const stockNumber = product.stock?.quantity ?? (product.stock?.inStock ? 9999 : 0);
     return (
         <main className="mx-auto max-w-[1440px] px-4 pb-10 pt-5 md:px-8 md:pt-8 lg:px-16 lg:pb-20 xl:px-24">
             {/* What search engines are told about the product, and where it sits in the shop */}
@@ -96,16 +117,14 @@ const SinglePage = async ({ params }: Props) => {
                 </div>
 
                 {/* Price */}
-                {product.price?.price === product.price?.discountedPrice ? (
-                    <h2 className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">KES {product.price?.price}</h2>
-                ) : (
-                    <div className="flex items-center gap-4">
-                        <h3 className="text-base text-gray-500 line-through">
-                            KES {product.price?.price}
-                        </h3>
-                        <h2 className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
-                            KES {product.price?.discountedPrice}
-                        </h2>
+                {!hasOptions && (
+                    <div className="flex items-baseline gap-4">
+                        {price !== null && data?.price != null && data.price > price && (
+                            <s className="text-base text-gray-500">KES {data.price}</s>
+                        )}
+                        <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
+                            {price === null ? QUOTE_PRICE_LABEL : `KES ${price}`}
+                        </p>
                     </div>
                 )}
 
@@ -113,26 +132,27 @@ const SinglePage = async ({ params }: Props) => {
 
                 {/* Add to Cart / Customize, with Order on WhatsApp right under it */}
                 <div className="flex flex-col gap-3">
-                    {product.variants && product.productOptions && product.productOptions.length > 0 ? (
+                    {hasOptions && product.productOptions ? (
                         <CustomizeProducts
                             productId={product._id!}
-                            variants={product.variants}
+                            basePrice={price}
+                            stockNumber={stockNumber}
+                            managed={product.manageVariants !== false}
+                            variants={product.variants ?? []}
                             productOptions={product.productOptions}
                         />
                     ) : (
                         <Add
+                            price={price}
                             productId={product._id!}
-                            variantId="00000000-0000-0000-0000-000000000000"
-                            stockNumber={
-                              product.stock?.quantity ?? (product.stock?.inStock ? 9999 : 0)
-                            }
+                            stockNumber={stockNumber}
                         />
                     )}
 
                     <OrderOnWhatsApp
                         name={product.name ?? "this product"}
-                        price={product.price?.discountedPrice ?? product.price?.price ?? undefined}
-                        hasOptions={Boolean(product.productOptions && product.productOptions.length > 0)}
+                        price={hasOptions ? undefined : price ?? undefined}
+                        hasOptions={hasOptions}
                         url={`${SITE_URL}/${slug}`}
                     />
                 </div>

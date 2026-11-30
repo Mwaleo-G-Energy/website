@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { useCartStore } from "@/hooks/useCartStore";
 
 const line = (id: string, name: string) => ({ _id: id, productName: { original: name } });
@@ -21,5 +21,27 @@ describe("cart counter", () => {
   it("still counts every product when there is no delivery line", async () => {
     await useCartStore.getState().getCart(clientWith([line("1", "Watch")]));
     expect(useCartStore.getState().counter).toBe(1);
+  });
+});
+
+it.each([
+  undefined,
+  { variantId: "v1" },
+  { options: { Voltage: "48V" } },
+])("passes the product's catalogue options %j to Wix", async (options) => {
+  const addToCurrentCart = vi.fn(async () => ({ cart: {} }));
+  const client = { currentCart: { addToCurrentCart } } as never;
+
+  await useCartStore.getState().addItem(client, "p1", 2, options);
+
+  expect(addToCurrentCart).toHaveBeenCalledWith({
+    lineItems: [{
+      catalogReference: {
+        appId: "215238eb-22a5-4c36-9e7b-e7c08025e04e",
+        catalogItemId: "p1",
+        ...(options && { options }),
+      },
+      quantity: 2,
+    }],
   });
 });

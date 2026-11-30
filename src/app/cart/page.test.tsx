@@ -109,3 +109,11 @@ describe("Cart page when delivery fees are on", () => {
     expect(readFileSync("src/components/CartModal.tsx", "utf8")).toContain("ensureFeeMatchesBasket");
   });
 });
+
+it("keeps a saved quote-only item removable and blocks checkout", () => {
+  store.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
+  const html = render();
+  expect(html).toContain("Price on request");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  expect(html).toContain("Remove");
+});
