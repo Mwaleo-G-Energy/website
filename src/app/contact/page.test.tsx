@@ -5,10 +5,12 @@ import ContactPage from "@/app/contact/page";
 const html = renderToStaticMarkup(<ContactPage />);
 
 describe("Contact page", () => {
-  it("shows Mwaleo and the confirmed locality without inherited contact details", () => {
+  it("shows the confirmed locality and links to the confirmed shop contacts", () => {
     expect(html).toContain("Contact Mwaleo Green Energy");
     expect(html).toContain("Nairobi CBD");
-    expect(html).not.toMatch(/Stanbank House|watchfusion|mailto:|tel:|wa\.me/i);
+    expect(html).toContain('href="https://wa.me/254717338060"');
+    expect(html).toContain('href="tel:+254717338060"');
+    expect(html).not.toMatch(/Stanbank House|watchfusion/i);
   });
 
   it("checks whether the Wix form is available before claiming it can send messages", () => {

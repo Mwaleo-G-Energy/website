@@ -15,7 +15,7 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
 - **Kits: yes.** The owner will send his kit list with prices (TBC). Each kit is one Wix product linking to its component products.
 - **Brand design (logo, colours, type) comes later, as a separate step.** Build with neutral placeholder design tokens that are easy to swap.
 - **Location:** Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD (TBC, taken from the old site).
-  - Phone and WhatsApp: TBC.
+  - Phone and WhatsApp: 0717 338 060 (confirmed 2026-11-30).
   - EPRA licence class and number: TBC.
 - **Previous site:** hosted on Odoo, and possibly a WordPress site at mwaleosolarsolution.co.ke. It had corrupted prices and leftover template demo pages. Do not copy its content without checking it first.
 
@@ -127,6 +127,8 @@ Values live in Vercel (Preview and Production) and `.env.local`. Wix settings af
 |---|---|---|
 | `NEXT_PUBLIC_WIX_CLIENT_ID` | yes | Wix auth fails at request time (the build itself passes). Public identifier, not a secret. |
 | `WIX_CLIENT_SECRET` | only for delivery fees and the contact form | Those features stay off. Server-only: never prefix with `NEXT_PUBLIC_`, never log it. |
+| `NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
+| `NEXT_PUBLIC_MWALEO_PHONE_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
 | `MWALEO_MAINTENANCE_MODE` | no | The storefront runs normally. Set to `true` in Vercel Production and redeploy to show the maintenance notice. Remove the variable or set it to `false` and redeploy to reopen. |
 | `FEATURED_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
 | `NEW_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |

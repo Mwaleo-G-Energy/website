@@ -5,10 +5,13 @@ afterEach(() => {
   vi.resetModules();
 });
 
-describe("Mwaleo WhatsApp configuration", () => {
-  it("omits the link if no international number is configured", async () => {
+describe("Mwaleo contact configuration", () => {
+  it("uses the confirmed shop number for WhatsApp and calls by default", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", undefined);
-    expect((await import("./contact")).WHATSAPP_URL).toBeUndefined();
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", undefined);
+    const contact = await import("./contact");
+    expect(contact.WHATSAPP_URL).toBe("https://wa.me/254717338060");
+    expect(contact.PHONE_URL).toBe("tel:+254717338060");
   });
 
   it("builds the link from an international number", async () => {
@@ -19,5 +22,13 @@ describe("Mwaleo WhatsApp configuration", () => {
   it("rejects a value that is not an international number", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", "0700 000 000");
     expect((await import("./contact")).WHATSAPP_URL).toBeUndefined();
+  });
+
+  it("allows WhatsApp and call numbers to be overridden independently", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", "254711111111");
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", "254722222222");
+    const contact = await import("./contact");
+    expect(contact.WHATSAPP_URL).toBe("https://wa.me/254711111111");
+    expect(contact.PHONE_URL).toBe("tel:+254722222222");
   });
 });

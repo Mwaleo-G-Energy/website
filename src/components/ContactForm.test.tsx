@@ -43,11 +43,12 @@ describe("ContactForm", () => {
     expect(waiting).not.toContain("<textarea");
   });
 
-  it("shows an unavailable state without unconfigured fallback links", () => {
+  it("shows the WhatsApp and phone fallbacks when the form is unavailable", () => {
     const off = renderToStaticMarkup(<ContactForm initialAvailable={false} />);
     expect(off).not.toContain("<form");
     expect(off).toContain("The message form is unavailable");
-    expect(off).not.toMatch(/wa\.me|tel:|mailto:/);
+    expect(off).toContain('href="https://wa.me/254717338060"');
+    expect(off).toContain('href="tel:+254717338060"');
   });
 
   it("names the trap box something no password manager or browser fills in", () => {

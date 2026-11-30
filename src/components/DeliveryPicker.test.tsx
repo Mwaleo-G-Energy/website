@@ -37,10 +37,11 @@ describe("DeliveryPickerView", () => {
     expect(html.split('role="listbox"')[1]).not.toContain("Kilimani");
   });
 
-  it("says when nothing matches and links to the contact page when WhatsApp is unavailable", () => {
+  it("says when nothing matches and links to the confirmed WhatsApp contact", () => {
     const html = view({ query: "zzzz" });
     expect(html).toMatch(/No area matches/i);
-    expect(html).toContain('href="/contact"');
+    expect(html).toContain('href="https://wa.me/254717338060"');
+    expect(html).toContain("Message us on WhatsApp");
   });
 
   it("once an area is chosen, shows it with its fee and a way to change it, instead of the search", () => {
