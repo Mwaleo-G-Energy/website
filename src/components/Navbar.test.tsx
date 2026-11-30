@@ -237,7 +237,7 @@ describe("Navbar on a computer", () => {
   it("holds the logo, the search and the icons, and no page links, which now live in the More menu of the category row", () => {
     const html = desktop();
     expect(html).toContain('aria-label="Mwaleo Green Energy, home"');
-    for (const href of ["/shop", "/deals", "/gift-vouchers", "/contact"]) expect(html).not.toContain(`href="${href}"`);
+    for (const href of ["/shop", "/deals", "/blog", "/contact"]) expect(html).not.toContain(`href="${href}"`);
     expect(html).not.toMatch(/>Homepage</);
   });
 });
@@ -255,7 +255,7 @@ describe("the menu button on a computer", () => {
   });
 
   it("is shown beside the logo on every other page, so Deals and the categories are one click away", () => {
-    for (const path of ["/shop", "/deals", "/cart", "/gift-vouchers", "/some-product"]) {
+    for (const path of ["/shop", "/deals", "/cart", "/blog", "/some-product"]) {
       const html = desktop(path);
       expect(html.indexOf('aria-label="Open menu"')).toBeGreaterThan(-1);
       expect(html.indexOf('aria-label="Open menu"')).toBeLessThan(html.indexOf('alt="Mwaleo Green Energy"'));
@@ -268,7 +268,7 @@ describe("the menu drawer's pages", () => {
     const html = phoneHeader();
     const drawer = html.slice(html.indexOf('role="dialog"'));
     expect(drawer).toContain('href="/deals"');
-    expect(drawer).not.toContain('href="/gift-vouchers"');
+    expect(drawer).not.toContain('href="/blog"');
     expect(drawer).not.toContain('href="/contact"');
     expect(drawer).not.toMatch(/>Homepage</);
   });

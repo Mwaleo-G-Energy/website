@@ -18,7 +18,7 @@ vi.mock("@/hooks/useDelivery", () => ({
 import CartPage from "@/app/cart/page";
 import { areasFromRates } from "@/lib/delivery";
 
-const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
+const product = { _id: "p1", productName: { original: "Felicity IVEM6048-II" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
 const delivery = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
 const areas = areasFromRates([{ id: "r1", places: "GIGIRI", road: "Limuru Road", price: 450 }]);
 

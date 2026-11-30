@@ -61,7 +61,7 @@ describe("the shop's name", () => {
     );
 
   it("is spelled Mwaleo Green Energy in every title, link preview and structured-data line the site makes", () => {
-    const wrong = files("src").filter((f) => /WatchFusion Kenya|WatchFusionKe/.test(readFileSync(f, "utf8")));
+    const wrong = files("src").filter((f) => /Mwaleo Solar Solution/.test(readFileSync(f, "utf8")));
     expect(wrong).toEqual([]);
     expect(read("src/lib/site.ts")).not.toContain("SITE_ALTERNATE_NAMES");
     expect(read("src/lib/site.ts")).toContain('export const SITE_NAME = "Mwaleo Green Energy";');
@@ -142,10 +142,10 @@ describe("home storefront", () => {
   });
 });
 
-describe("retired storefront pages", () => {
-  it("sends former gift-voucher and returns links to active Mwaleo pages", () => {
+describe("redirects", () => {
+  it("sends only the old list address to the shop, and has none for pages this shop never had", () => {
     const config = read("next.config.mjs");
-    expect(config).toMatch(/source: "\/gift-vouchers", destination: "\/shop"/);
-    expect(config).toMatch(/source: "\/return-policy", destination: "\/contact"/);
+    expect(config).toMatch(/source: "\/list", destination: "\/shop", permanent: true/);
+    expect(config).not.toMatch(/gift-vouchers|return-policy/);
   });
 });

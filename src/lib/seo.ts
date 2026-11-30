@@ -58,23 +58,10 @@ export type ProductSeo = {
   inStock?: boolean;
 };
 
-// The brands the shop sells. Many products have no brand entered in the store, but their names start with it.
-const BRANDS = ["Casio", "Naviforce", "Curren", "Poedagar", "Olevs", "Hannah Martin", "Reward", "Crrju"];
+// The shop sells one brand, Felicity Solar. A product shows the brand entered for it in the store, and Felicity Solar when none is.
+export const DEFAULT_BRAND = "Felicity Solar";
 
-// A name that starts with a brand but is a box, a gift or a spare part is not that brand's watch.
-const NOT_A_WATCH = /\b(gifts?|box(?:es)?|packages?|packs?|straps?|bands?|batter(?:y|ies)|cards?)\b/i;
-
-export const brandOf = (name: string, brand?: string | null): string | undefined => {
-  const entered = brand?.trim();
-  if (entered) return entered;
-  const start = name.replace(/\s+/g, " ").trim();
-  if (NOT_A_WATCH.test(start)) return undefined;
-  const lower = start.toLowerCase();
-  // Longest first, so a longer brand is never hidden behind a shorter one that begins the same way.
-  return [...BRANDS]
-    .sort((x, y) => y.length - x.length)
-    .find((b) => new RegExp(`^${b.toLowerCase()}(?=[\\s:\\-]|$)`).test(lower));
-};
+export const brandOf = (brand?: string | null): string => brand?.trim() || DEFAULT_BRAND;
 
 const productUrl = (slug: string) => `${SITE_URL}/${slug}`;
 
@@ -98,7 +85,7 @@ export const productMetadata = (p: ProductSeo): Metadata => {
 };
 
 export const productJsonLd = (p: ProductSeo): object => {
-  const brand = brandOf(p.name, p.brand);
+  const brand = brandOf(p.brand);
   return {
     "@context": "https://schema.org",
     "@type": "Product",

@@ -31,7 +31,7 @@ describe("which requests the visitor check runs on", () => {
   const runsOn = (path: string) => config.matcher.some((m) => new RegExp(`^${m}$`).test(path));
 
   it("runs on every page and on the shop's own data routes, which need the visitor's session", () => {
-    for (const path of ["/", "/shop", "/shop/casio-watches-kenya", "/cart", "/gift-vouchers", "/api/search", "/api/delivery", "/naviforce-nf9269-blue-leather-watch"]) {
+    for (const path of ["/", "/shop", "/shop/solar-panels", "/cart", "/contact", "/api/search", "/api/delivery", "/felicity-ivem6048-ii-6-kw-off-grid-inverter"]) {
       expect(runsOn(path), path).toBe(true);
     }
   });

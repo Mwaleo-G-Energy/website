@@ -28,9 +28,12 @@ describe("WhatsAppButton", () => {
     expect(html).toContain("opacity-100");
   });
 
-  it("stays out of the voucher form's way", () => {
-    usePathname.mockReturnValue("/gift-vouchers");
-    expect(renderToStaticMarkup(<WhatsAppButton />)).toBe("");
-    expect(hideWhileScrolling).not.toHaveBeenCalled();
+  it("is on every page, including the contact and shop pages", () => {
+    for (const path of ["/shop", "/contact", "/solar-panels"]) {
+      usePathname.mockReturnValue(path);
+      hideWhileScrolling.mockClear();
+      expect(renderToStaticMarkup(<WhatsAppButton />)).toContain("whatsapp-float");
+      expect(hideWhileScrolling).toHaveBeenCalledTimes(1);
+    }
   });
 });

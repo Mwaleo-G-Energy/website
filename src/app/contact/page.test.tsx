@@ -15,7 +15,7 @@ describe("Contact page", () => {
     expect(html).toContain("Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD");
     expect(html).toContain('href="https://wa.me/254717338060"');
     expect(html).toContain('href="tel:+254717338060"');
-    expect(html).not.toMatch(/Stanbank House|watchfusion/i);
+    expect(html).not.toMatch(/Stanbank House/i);
   });
 
   it("checks whether the Wix form is available before claiming it can send messages", () => {

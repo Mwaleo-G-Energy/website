@@ -11,8 +11,6 @@ const nextConfig = {
   async redirects() {
     return [
       { source: "/list", destination: "/shop", permanent: true },
-      { source: "/gift-vouchers", destination: "/shop", permanent: false },
-      { source: "/return-policy", destination: "/contact", permanent: false },
     ];
   },
 

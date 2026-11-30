@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  DEFAULT_BRAND,
   brandOf,
   breadcrumbJsonLd,
   jsonLdScript,
@@ -14,7 +15,7 @@ import {
 import { SITE_NAME, SITE_URL } from "@/lib/site";
 
 const html =
-  "<p>An analogue quartz men's watch with a black dial, a leather band and a day and date display.</p><p>Key features</p><ul><li>Water resistant</li><li>Day and date display</li></ul><p>Specifications</p><ul><li>Case size: 45.1 x 38 x 9.4 mm</li></ul>";
+  "<p>A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display.</p><p>Key features</p><ul><li>Pure sine wave output</li><li>Built-in MPPT solar charger</li></ul><p>Specifications</p><ul><li>Rated output: 6 kW</li></ul>";
 
 describe("the shop's name", () => {
   it("is written one way, Mwaleo Green Energy", () => {
@@ -25,12 +26,12 @@ describe("the shop's name", () => {
 describe("plainText", () => {
   it("puts a space between paragraphs, list items and line breaks, so words do not run together", () => {
     const text = plainText(html);
-    expect(text).toContain("date display. Key features Water resistant Day and date display Specifications");
-    expect(text).not.toMatch(/display\.Key|resistantDay/);
+    expect(text).toContain("LCD display. Key features Pure sine wave output Built-in MPPT solar charger Specifications");
+    expect(text).not.toMatch(/display\.Key|outputBuilt/);
   });
 
   it("turns HTML entities into the characters they stand for, and squeezes spaces", () => {
-    expect(plainText("<p>Men&#39;s &amp; Ladies&#x27; watches&nbsp;&nbsp;in   Nairobi</p>")).toBe("Men's & Ladies' watches in Nairobi");
+    expect(plainText("<p>Felicity&#39;s &amp; Mwaleo&#x27;s inverters&nbsp;&nbsp;in   Nairobi</p>")).toBe("Felicity's & Mwaleo's inverters in Nairobi");
   });
 
   it("is empty for nothing at all", () => {
@@ -44,7 +45,7 @@ describe("plainText", () => {
   });
 
   it("reads the typographic characters Wix editors write, as names or as numbers", () => {
-    expect(plainText("It&rsquo;s a &ldquo;dive&rdquo; watch &ndash; 50&deg; &#8217; &#x2019; &hellip;")).toBe("It’s a “dive” watch – 50° ’ ’ …");
+    expect(plainText("It&rsquo;s a &ldquo;solar&rdquo; inverter &ndash; 50&deg; &#8217; &#x2019; &hellip;")).toBe("It’s a “solar” inverter – 50° ’ ’ …");
     expect(plainText("&#99999999; &bogus;")).toBe("&#99999999; &bogus;");
   });
 
@@ -70,9 +71,9 @@ describe("summarise", () => {
   });
 
   it("stops at the end of the last whole sentence that fits, so a result never ends mid-spec", () => {
-    const text = "An analogue quartz men's watch with a black dial, a leather band and a day and date display. Key features Water resistant Day and date display Analogue, 3 hands (hour, minute, second) Specifications";
+    const text = "A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display. Key features Pure sine wave output Built-in MPPT solar charger Specifications";
     const out = summarise(text);
-    expect(out).toBe("An analogue quartz men's watch with a black dial, a leather band and a day and date display.");
+    expect(out).toBe("A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display.");
     expect(out.length).toBeLessThanOrEqual(155);
   });
 
@@ -84,29 +85,29 @@ describe("summarise", () => {
   });
 
   it("does not stop at a dot inside a model number or a size", () => {
-    const out = summarise("Case size 45.1 x 38 x 9.4 mm and a very long description of the watch that goes on and on without any full stop for a long long time indeed so far and then some more words follow after it too");
+    const out = summarise("Size 45.1 x 38 x 9.4 cm and a very long description of the inverter that goes on and on without any full stop for a long long time indeed so far and then some more words follow after it too");
     expect(out.endsWith("…")).toBe(true);
     expect(out).not.toMatch(/45\.$/);
   });
 });
 
 describe("productMetadata", () => {
-  const base = { name: "Casio MTP-V006L-1B Black Dial Leather Strap Men's Watch", slug: "casio-mtp-v006l-1b", description: html, imageUrl: "https://static.wixstatic.com/media/a.png", price: 6000, inStock: true };
+  const base = { name: "Felicity IVEM6048-II 6 kW Off-Grid Inverter", slug: "felicity-ivem6048-ii", description: html, imageUrl: "https://static.wixstatic.com/media/a.png", price: 6000, inStock: true };
 
   it("uses the title and description the shop wrote in the store for the product", () => {
-    const m = productMetadata({ ...base, seoTags: [{ type: "title", children: "Casio MTP-V006L-1B | Black Leather Watch Kenya" }, { type: "meta", props: { name: "description", content: "Buy it in Nairobi." } }] });
-    expect(m.title).toEqual({ absolute: "Casio MTP-V006L-1B | Black Leather Watch Kenya" });
+    const m = productMetadata({ ...base, seoTags: [{ type: "title", children: "Felicity IVEM6048-II | 6 kW Off-Grid Inverter Nairobi" }, { type: "meta", props: { name: "description", content: "Buy it in Nairobi." } }] });
+    expect(m.title).toEqual({ absolute: "Felicity IVEM6048-II | 6 kW Off-Grid Inverter Nairobi" });
     expect(m.description).toBe("Buy it in Nairobi.");
-    expect(m.openGraph).toMatchObject({ title: "Casio MTP-V006L-1B | Black Leather Watch Kenya", description: "Buy it in Nairobi." });
+    expect(m.openGraph).toMatchObject({ title: "Felicity IVEM6048-II | 6 kW Off-Grid Inverter Nairobi", description: "Buy it in Nairobi." });
   });
 
   it("makes a clean description from the product's own text when the shop wrote none", () => {
     const m = productMetadata(base);
     expect(m.title).toBe(base.name);
-    expect(m.description).toBe("An analogue quartz men's watch with a black dial, a leather band and a day and date display.");
+    expect(m.description).toBe("A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display.");
   });
 
-  it("falls back to a plain sentence naming the watch when there is no text at all", () => {
+  it("falls back to a plain sentence naming the product when there is no text at all", () => {
     const m = productMetadata({ ...base, description: "" });
     expect(String(m.description)).toContain(base.name);
     expect(String(m.description)).toContain(SITE_NAME);
@@ -114,15 +115,14 @@ describe("productMetadata", () => {
 
   it("has one canonical address on the www site, and a share picture with the product's name as its text", () => {
     const m = productMetadata(base);
-    expect(m.alternates?.canonical).toBe(`${SITE_URL}/casio-mtp-v006l-1b`);
-    expect(m.openGraph).toMatchObject({ url: `${SITE_URL}/casio-mtp-v006l-1b`, siteName: SITE_NAME, images: [{ url: base.imageUrl, alt: base.name }] });
+    expect(m.alternates?.canonical).toBe(`${SITE_URL}/felicity-ivem6048-ii`);
+    expect(m.openGraph).toMatchObject({ url: `${SITE_URL}/felicity-ivem6048-ii`, siteName: SITE_NAME, images: [{ url: base.imageUrl, alt: base.name }] });
     expect(m.twitter).toMatchObject({ card: "summary_large_image", images: [base.imageUrl] });
   });
 
   it("names the shop in the share title the same way as everywhere else", () => {
     const m = productMetadata(base);
     expect((m.openGraph as { title: string }).title).toBe(`${base.name} | ${SITE_NAME}`);
-    expect(JSON.stringify(m)).not.toContain("WatchFusion Kenya");
   });
 
   it("falls back to the site's own picture when the product has none", () => {
@@ -132,21 +132,21 @@ describe("productMetadata", () => {
 });
 
 describe("productJsonLd", () => {
-  const p = { name: "Casio MTP", slug: "casio-mtp", description: html, imageUrl: "https://img/a.png", imageUrls: ["https://img/a.png", "https://img/b.png"], sku: "MTP-1", brand: "Casio", price: 6000, inStock: true, seoTags: [] };
+  const p = { name: "Felicity IVEM6048-II", slug: "felicity-ivem6048-ii", description: html, imageUrl: "https://img/a.png", imageUrls: ["https://img/a.png", "https://img/b.png"], sku: "IVEM6048-II", brand: "Felicity Solar", price: 6000, inStock: true, seoTags: [] };
 
   it("describes the product with a clean description, its brand, its code and all its photos", () => {
     const ld = productJsonLd(p) as Record<string, any>;
     expect(ld["@type"]).toBe("Product");
-    expect(ld.description).toBe("An analogue quartz men's watch with a black dial, a leather band and a day and date display.");
-    expect(ld.brand).toEqual({ "@type": "Brand", name: "Casio" });
-    expect(ld.sku).toBe("MTP-1");
+    expect(ld.description).toBe("A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display.");
+    expect(ld.brand).toEqual({ "@type": "Brand", name: "Felicity Solar" });
+    expect(ld.sku).toBe("IVEM6048-II");
     expect(ld.image).toEqual(["https://img/a.png", "https://img/b.png"]);
-    expect(ld.url).toBe(`${SITE_URL}/casio-mtp`);
+    expect(ld.url).toBe(`${SITE_URL}/felicity-ivem6048-ii`);
   });
 
   it("gives the offer a price in shillings, whether it is in stock, that it is new, and who sells it", () => {
     const offer = (productJsonLd(p) as Record<string, any>).offers;
-    expect(offer).toMatchObject({ "@type": "Offer", price: 6000, priceCurrency: "KES", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition", url: `${SITE_URL}/casio-mtp` });
+    expect(offer).toMatchObject({ "@type": "Offer", price: 6000, priceCurrency: "KES", availability: "https://schema.org/InStock", itemCondition: "https://schema.org/NewCondition", url: `${SITE_URL}/felicity-ivem6048-ii` });
     expect(offer.seller).toMatchObject({ "@type": "Organization", name: SITE_NAME });
     expect((productJsonLd({ ...p, inStock: false }) as Record<string, any>).offers.availability).toBe("https://schema.org/OutOfStock");
   });
@@ -157,15 +157,14 @@ describe("productJsonLd", () => {
   });
 
   it("leaves out what the product does not have, instead of printing empty values", () => {
-    const text = JSON.stringify(productJsonLd({ ...p, name: "Engraved Watch Box", sku: null, brand: null, imageUrl: null, imageUrls: [] }));
+    const text = JSON.stringify(productJsonLd({ ...p, name: "Mounting rail", sku: null, brand: null, imageUrl: null, imageUrls: [] }));
     expect(text).not.toContain('"sku"');
-    expect(text).not.toContain('"brand"');
     expect(text).not.toContain('"image"');
   });
 
-  it("falls back to the brand in the product name when the store has none", () => {
-    const ld = productJsonLd({ ...p, name: "Naviforce NF9197", brand: null }) as Record<string, any>;
-    expect(ld.brand).toEqual({ "@type": "Brand", name: "Naviforce" });
+  it("names Felicity Solar as the brand when the store has none", () => {
+    const ld = productJsonLd({ ...p, name: "6 kW Off-Grid Inverter (IVEM6048-II)", brand: null }) as Record<string, any>;
+    expect(ld.brand).toEqual({ "@type": "Brand", name: "Felicity Solar" });
   });
 
   it("uses the shop's own description for the product when the shop wrote one in the store", () => {
@@ -175,57 +174,31 @@ describe("productJsonLd", () => {
 });
 
 describe("brandOf", () => {
-  it("keeps the brand the shop entered in the store", () => {
-    expect(brandOf("Casio MTP-1374D", "Casio")).toBe("Casio");
-    expect(brandOf("Mystery watch", " Seiko ")).toBe("Seiko");
+  it("keeps the brand the shop entered in the store, without stray spaces", () => {
+    expect(brandOf("Felicity Solar")).toBe("Felicity Solar");
+    expect(brandOf(" Example Brand ")).toBe("Example Brand");
   });
 
-  it("reads the brand from the start of the product name when the store has none", () => {
-    expect(brandOf("Casio MTP-1374D Men's Watch", null)).toBe("Casio");
-    expect(brandOf("naviforce NF9197 Chronograph", "")).toBe("Naviforce");
-    expect(brandOf("CURREN 8386 Quartz", undefined)).toBe("Curren");
-    expect(brandOf("Hannah Martin HM-1021 Ladies", null)).toBe("Hannah Martin");
-    expect(brandOf("CRRJU 2220 Gold Plated", null)).toBe("Crrju");
-    expect(brandOf("Poedagar 613 Steel", null)).toBe("Poedagar");
-    expect(brandOf("Olevs 5568", null)).toBe("Olevs");
-    expect(brandOf("Reward RD33021L", null)).toBe("Reward");
+  it("is Felicity Solar when the store has no brand for the product", () => {
+    expect(brandOf(null)).toBe("Felicity Solar");
+    expect(brandOf(undefined)).toBe("Felicity Solar");
+    expect(brandOf("")).toBe("Felicity Solar");
+    expect(brandOf("   ")).toBe("Felicity Solar");
   });
 
-  it("gives no brand when the name does not start with a known one", () => {
-    expect(brandOf("Engraved Wooden Watch Box", null)).toBeUndefined();
-    expect(brandOf("Casiotone Gift Set", null)).toBeUndefined();
-    expect(brandOf("Premium Casio Gift Package", null)).toBeUndefined();
-    expect(brandOf("", null)).toBeUndefined();
-  });
-
-  it("gives no brand to a gift, a box, a strap or a card even when its name starts with a brand", () => {
-    expect(brandOf("Casio Gift Package", null)).toBeUndefined();
-    expect(brandOf("Casio Watch Box", null)).toBeUndefined();
-    expect(brandOf("Reward Card", null)).toBeUndefined();
-    expect(brandOf("Naviforce Leather Strap", null)).toBeUndefined();
-  });
-
-  it("copes with odd spacing and a dash after the brand", () => {
-    expect(brandOf("Casio\u00a0MTP-1374D", null)).toBe("Casio");
-    expect(brandOf("Casio\tMTP", null)).toBe("Casio");
-    expect(brandOf("Hannah  Martin HM-1021", null)).toBe("Hannah Martin");
-    expect(brandOf("Casio-MTP 1374", null)).toBe("Casio");
-    expect(brandOf("Casio: MTP", null)).toBe("Casio");
-  });
-
-  it("lets the brand entered in the store win over a different one in the name", () => {
-    expect(brandOf("Casio MTP-1374D", "Seiko")).toBe("Seiko");
+  it("is never empty", () => {
+    expect(DEFAULT_BRAND).toBe("Felicity Solar");
   });
 });
 
 describe("breadcrumbJsonLd", () => {
   it("lists the trail from the home page, in order, with full addresses", () => {
-    const ld = breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Shop", path: "/shop" }, { name: "Casio", path: "/shop/casio-watches-kenya" }]) as Record<string, any>;
+    const ld = breadcrumbJsonLd([{ name: "Home", path: "/" }, { name: "Shop", path: "/shop" }, { name: "Solar panels", path: "/shop/solar-panels" }]) as Record<string, any>;
     expect(ld["@type"]).toBe("BreadcrumbList");
     expect(ld.itemListElement.map((i: any) => [i.position, i.name, i.item])).toEqual([
       [1, "Home", `${SITE_URL}/`],
       [2, "Shop", `${SITE_URL}/shop`],
-      [3, "Casio", `${SITE_URL}/shop/casio-watches-kenya`],
+      [3, "Solar panels", `${SITE_URL}/shop/solar-panels`],
     ]);
   });
 });

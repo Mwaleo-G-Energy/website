@@ -156,6 +156,33 @@ export const categoryHasProducts = async (fetchLike: FetchLike, categoryId: stri
   }
 };
 
+// How many products each category has, from one request. The map is keyed by category id and has no entry for an empty category.
+// Null when the store cannot answer, so a caller can show everything instead of hiding categories by mistake.
+export const getCategoryCounts = async (fetchLike: FetchLike): Promise<Map<string, number> | null> => {
+  try {
+    const response = await fetchLike(PRODUCTS_SEARCH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        search: {
+          aggregations: [{ name: "perCategory", type: "VALUE", fieldPath: "allCategoriesInfo.categories.id", value: {} }],
+          cursorPaging: { limit: 0 },
+        },
+      }),
+    });
+    const json = await response.json().catch(() => ({}));
+    const rows = json?.aggregationData?.results?.find((r: { name?: string }) => r?.name === "perCategory")?.values?.results;
+    if (!response.ok || !Array.isArray(rows)) return null;
+    return new Map(
+      rows.flatMap((row: { value?: unknown; count?: unknown }) =>
+        typeof row?.value === "string" && typeof row?.count === "number" ? [[row.value, row.count] as [string, number]] : []
+      )
+    );
+  } catch {
+    return null;
+  }
+};
+
 type WixProduct = {
   id: string;
   slug: string;

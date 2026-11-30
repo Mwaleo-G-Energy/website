@@ -13,11 +13,11 @@ import Footer from "@/components/Footer";
 
 const items = [
   { _id: "all", name: "All Products", slug: "all-products" },
-  { _id: "l", name: "Ladies Watches", slug: "ladies-watches" },
-  { _id: "g", name: "Gent's Watches", slug: "gents-watches" },
-  { _id: "n", name: "Naviforce", slug: "naviforce-watches-kenya" },
-  { _id: "e", name: "Editor's Picks", slug: "editors-picks" },
-  { _id: "c", name: "Customizable Gifts", slug: "customizable-gifts" },
+  { _id: "l", name: "Solar panels", slug: "solar-panels" },
+  { _id: "g", name: "Gel batteries", slug: "gel-batteries" },
+  { _id: "n", name: "Lithium batteries", slug: "lithium-batteries" },
+  { _id: "e", name: "Off-grid inverters", slug: "off-grid-inverters" },
+  { _id: "c", name: "Hybrid inverters", slug: "hybrid-inverters" },
   { _id: "x1", name: "Extra One", slug: "extra-one" },
   { _id: "x2", name: "Extra Two", slug: "extra-two" },
 ];
@@ -46,7 +46,7 @@ describe("Footer", () => {
     const html = await render();
     const shopColumn = html.split(">Shop<")[1]?.split("</nav>")[0] ?? "";
     expect(shopColumn).toContain('href="/shop"');
-    for (const slug of ["ladies-watches", "gents-watches", "naviforce-watches-kenya", "editors-picks", "customizable-gifts"]) {
+    for (const slug of ["solar-panels", "gel-batteries", "lithium-batteries", "off-grid-inverters", "hybrid-inverters"]) {
       expect(shopColumn).toContain(`href="/shop/${slug}"`);
     }
     expect(shopColumn).not.toContain("all-products");
@@ -72,7 +72,7 @@ describe("Footer", () => {
     expect(html).toContain("Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD");
     expect(html).toContain('href="https://wa.me/254717338060"');
     expect(html).toContain('href="tel:+254717338060"');
-    expect(html).not.toMatch(/Stanbank House|watchfusion/i);
+    expect(html).not.toMatch(/Stanbank House/i);
   });
 
   it("carries the copyright line without a year that could go stale on a page built months ago", async () => {
@@ -124,7 +124,6 @@ describe("Footer", () => {
   it("has only the logo in the brand column, with no second small logo or written tagline", async () => {
     const html = await render();
     expect((html.match(/<img[^>]*src="[^"]*mwaleo-logo-horizontal-reverse\.svg[^"]*"/g) ?? []).length).toBe(1);
-    expect(html).not.toContain("Watches and gifts in Nairobi");
     expect(html).not.toMatch(/>Mwaleo Green Energy<\/span>/);
   });
 

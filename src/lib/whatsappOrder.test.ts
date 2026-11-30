@@ -8,14 +8,14 @@ vi.mock("@/lib/contact", () => ({
   PHONE_URL: "tel:+254717338060",
 }));
 
-const product = { name: "Naviforce NF9269 Men's Silver Dial Watch", price: 3500, url: "https://www.watchfusionkenya.com/naviforce-nf9269" };
+const product = { name: "Felicity IVEM6048-II 6 kW Off-Grid Inverter", price: 3500, url: "https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii" };
 
 describe("orderMessage", () => {
   it("names the product, the price and the page, so the shop knows exactly what is wanted", () => {
     const text = orderMessage(product);
-    expect(text).toContain("Naviforce NF9269 Men's Silver Dial Watch");
+    expect(text).toContain("Felicity IVEM6048-II 6 kW Off-Grid Inverter");
     expect(text).toContain("KES 3,500");
-    expect(text).toContain("https://www.watchfusionkenya.com/naviforce-nf9269");
+    expect(text).toContain("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii");
     expect(text).toMatch(/quote/i);
   });
 
@@ -43,9 +43,9 @@ describe("orderMessage options and odd values", () => {
 
 describe("orderUrl", () => {
   it("still makes a link when a name holds a broken character such as half an emoji", () => {
-    const broken = `Gift set \uD83D`;
+    const broken = `Solar set \uD83D`;
     expect(() => orderUrl({ ...product, name: broken })).not.toThrow();
-    expect(new URL(orderUrl({ ...product, name: broken })!).searchParams.get("text")).toContain("Gift set");
+    expect(new URL(orderUrl({ ...product, name: broken })!).searchParams.get("text")).toContain("Solar set");
   });
 
   it("opens a chat with the shop's number and the message ready to send", () => {
@@ -56,10 +56,10 @@ describe("orderUrl", () => {
   });
 
   it("encodes characters that would break the link, such as & # and quotes", () => {
-    const url = orderUrl({ ...product, name: `Gift & "Set" #1` })!;
+    const url = orderUrl({ ...product, name: `Solar & "Set" #1` })!;
     expect(url).not.toMatch(/\s/);
     expect(url).not.toContain('"');
     expect(url.split("?")[1]).not.toContain("#");
-    expect(new URL(url).searchParams.get("text")).toContain(`Gift & "Set" #1`);
+    expect(new URL(url).searchParams.get("text")).toContain(`Solar & "Set" #1`);
   });
 });

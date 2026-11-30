@@ -17,22 +17,21 @@ export type CategoryPage = {
   seoDescription: string | null;
 };
 
+// The shop's categories, in the order they are shown. Each name and line is the shop's own wording when the store has none written.
+// A category appears only once the store has it, and (on the shop pages) once it has products.
 export const LAUNCH_CATEGORIES = [
   { slug: "off-grid-inverters", name: "Off-grid inverters", description: "Inverter chargers for solar and backup power." },
+  { slug: "hybrid-inverters", name: "Hybrid inverters", description: "Hybrid inverters for solar systems with battery storage." },
   { slug: "lithium-batteries", name: "Lithium batteries", description: "Battery storage for compatible solar systems." },
-  { slug: "solar-kits", name: "Solar kits", description: "Matched equipment for a complete off-grid system." },
-  { slug: "lead-acid-batteries", name: "Lead-acid batteries", description: "12V batteries for backup and off-grid systems." },
+  { slug: "gel-batteries", name: "Gel batteries", description: "Deep-cycle gel batteries for solar backup." },
   { slug: "solar-panels", name: "Solar panels", description: "Solar modules for home and business power systems." },
+  { slug: "solar-kits", name: "Solar kits", description: "Matched equipment for a complete off-grid system." },
+  { slug: "combiner-boxes", name: "Combiner boxes", description: "Combiner boxes for solar panel and battery connections." },
 ] as const;
 
 // True when `slug` is the launch category's own address, or the numbered one Wix gives it when the plain address was taken.
 const isAddressOf = (slug: string, launchSlug: string): boolean =>
   slug === launchSlug || (slug.startsWith(`${launchSlug}-`) && /^\d+$/.test(slug.slice(launchSlug.length + 1)));
-
-export const pendingLaunchCategory = (slug: string): CategoryPage | undefined => {
-  const category = LAUNCH_CATEGORIES.find((item) => item.slug === slug);
-  return category && { ...category, id: "", seoTitle: null, seoDescription: null };
-};
 
 // Wix adds "-1" to a category address when the plain one was already used, so the store's "Off-grid inverters" can live at
 // /shop/off-grid-inverters-1. This is the address the store really uses for a launch category: the plain one if it exists,
@@ -42,17 +41,25 @@ export const storeSlugFor = (categories: CategoryPage[], slug: string): string |
   return categories.find((c) => isAddressOf(c.slug, slug))?.slug ?? null;
 };
 
-// The pills above a listing: the launch categories in their order, each once at the store's address, then any other category the store has.
-export const categoryChips = (categories: CategoryPage[]): { name: string; slug: string }[] => {
-  const used = new Set<string>();
-  const launch = LAUNCH_CATEGORIES.map(({ name, slug }) => {
-    const real = storeSlugFor(categories, slug);
-    if (real) used.add(real);
-    return { name: categories.find((c) => c.slug === real)?.name ?? name, slug: real ?? slug };
-  });
-  const others = categories.filter((c) => c.slug !== ALL_PRODUCTS_SLUG && !used.has(c.slug)).map(({ name, slug }) => ({ name, slug }));
-  return [...launch, ...others];
+// The place of a store category in the shop's order: the launch categories first, in their order, then every other category.
+const launchRank = (slug: string): number => {
+  const rank = LAUNCH_CATEGORIES.findIndex((item) => isAddressOf(slug, item.slug));
+  return rank === -1 ? LAUNCH_CATEGORIES.length : rank;
 };
+
+// Puts the launch categories first, in the shop's order. The rest keep the order the store sent them in.
+export const inLaunchOrder = <T extends { slug?: string | null }>(items: T[]): T[] =>
+  items.map((item, at) => ({ item, at })).sort((a, b) => launchRank(a.item.slug ?? "") - launchRank(b.item.slug ?? "") || a.at - b.at).map((x) => x.item);
+
+// The pills above a listing: the store's categories in the shop's order, each once. Without `counts` every category is there. With them
+// (product counts by category, as the store answers), a category with no products is left out, except the page being viewed (`keep`).
+export const categoryChips = (
+  categories: CategoryPage[],
+  options: { counts?: Map<string, number> | null; keep?: string } = {}
+): { name: string; slug: string }[] =>
+  inLaunchOrder(categories.filter((c) => c.slug !== ALL_PRODUCTS_SLUG))
+    .filter((c) => !options.counts || c.slug === options.keep || (options.counts.get(c.id) ?? 0) > 0)
+    .map(({ name, slug }) => ({ name, slug }));
 
 export type SeoTag ={ type?: string; children?: string; props?: { name?: string; content?: string }; disabled?: boolean };
 type WixCategory = { id?: string; name?: string; slug?: string; description?: string; seoData?: { tags?: SeoTag[] } };
@@ -102,17 +109,6 @@ export const categoryDescription = (category: CategoryPage): string => {
     (launch ? `${launch.description} From Mwaleo Green Energy in Nairobi.` : `Shop ${category.name} from Mwaleo Green Energy in Nairobi.`)
   );
 };
-
-// Categories the shop has taken down, and where an old link to each now goes. Google still lists some of these pages, so a visitor who
-// follows one lands somewhere useful, not on "not found". A category the store shows again is shown, not redirected.
-const RETIRED_CATEGORIES: Record<string, string> = {
-  featured: "/",
-  gifts: "/shop/customizable-gifts",
-  "gift-packages": "/shop/customizable-gifts",
-};
-
-export const retiredCategoryTarget = (slug: string): string | null =>
-  Object.prototype.hasOwnProperty.call(RETIRED_CATEGORIES, slug) ? RETIRED_CATEGORIES[slug] : null;
 
 type Query = Record<string, string | string[] | undefined>;
 

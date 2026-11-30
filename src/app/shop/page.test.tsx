@@ -12,8 +12,8 @@ const filterProps = vi.hoisted(() => vi.fn());
 vi.mock("@/components/Filter", () => ({ default: (p: unknown) => { filterProps(p); return <div data-testid="filter" />; } }));
 const categoriesList = [
   { id: "all", name: "All Products", slug: "all-products", description: "" },
-  { id: "g", name: "Gent's Watches", slug: "gents-watches", description: "" },
-  { id: "l", name: "Ladies Watches", slug: "ladies-watches", description: "" },
+  { id: "g", name: "Gel batteries", slug: "gel-batteries", description: "" },
+  { id: "l", name: "Solar panels", slug: "solar-panels", description: "" },
 ];
 vi.mock("@/lib/wixClientServer", () => ({
   wixClientServer: async () => ({
@@ -39,14 +39,14 @@ const render = async (params: Record<string, string> = {}) =>
 
 describe("Shop page search", () => {
   it("says what was searched for, instead of calling the page 'Shop all products'", async () => {
-    const html = await render({ name: "Naviforce" });
+    const html = await render({ name: "Felicity" });
     expect(html).toContain("Results for");
-    expect(html).toContain("Naviforce");
+    expect(html).toContain("Felicity");
     expect(html).not.toContain("Shop all products");
   });
 
   it("does not mark any category pill as the page being viewed while a search is shown", async () => {
-    const html = await render({ name: "Naviforce" });
+    const html = await render({ name: "Felicity" });
     expect(html).not.toContain('aria-current="page"');
   });
 
@@ -60,8 +60,8 @@ describe("Shop page search", () => {
 describe("Shop page", () => {
   it("builds the category chips from the store's real categories, so none is a dead link", async () => {
     const html = await render();
-    expect(html).toContain('href="/shop/gents-watches"');
-    expect(html).toContain('href="/shop/ladies-watches"');
+    expect(html).toContain('href="/shop/gel-batteries"');
+    expect(html).toContain('href="/shop/solar-panels"');
     expect(html).not.toContain("couple-sets");
     expect(html).not.toContain("accessories");
   });
@@ -80,8 +80,8 @@ describe("Shop page", () => {
   });
 
   it("sends the old ?cat= address to the category's own page for good, keeping the other options", async () => {
-    await expect(render({ cat: "gents-watches" })).rejects.toThrow("NEXT_REDIRECT /shop/gents-watches");
-    await expect(render({ cat: "gents-watches", sort: "asc price" })).rejects.toThrow("NEXT_REDIRECT /shop/gents-watches?sort=asc+price");
+    await expect(render({ cat: "gel-batteries" })).rejects.toThrow("NEXT_REDIRECT /shop/gel-batteries");
+    await expect(render({ cat: "gel-batteries", sort: "asc price" })).rejects.toThrow("NEXT_REDIRECT /shop/gel-batteries?sort=asc+price");
   });
 
   it("sends the store's own All Products address to the plain shop", async () => {
@@ -117,7 +117,7 @@ describe("Shop page metadata", () => {
   });
 
   it("asks search engines to leave out a page that shows a search or filters", async () => {
-    expect((await meta({ name: "casio" })).robots).toMatchObject({ index: false });
+    expect((await meta({ name: "felicity" })).robots).toMatchObject({ index: false });
     expect((await meta({ sort: "asc price" })).robots).toMatchObject({ index: false });
     expect((await meta()).robots).toBeUndefined();
   });

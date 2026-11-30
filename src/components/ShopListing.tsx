@@ -5,20 +5,21 @@ import CategoryChips from "@/components/CategoryChips";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { getPriceBounds } from "@/lib/storeProducts";
 import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
+import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 
 type Params = { [key: string]: string | string[] | undefined };
 
 // What the shop page and every category page show: the heading, the category pills, the filters and the products.
 // With no category it is the whole shop.
-const ShopListing = async ({ category, categories, searchParams, pendingCategory = false, embedded = false }: { embedded?: boolean; pendingCategory?: boolean; category: CategoryPage | null; categories: CategoryPage[]; searchParams: Params }) => {
+const ShopListing = async ({ category, categories, searchParams, embedded = false }: { embedded?: boolean; category: CategoryPage | null; categories: CategoryPage[]; searchParams: Params }) => {
   const Heading = embedded ? "h2" : "h1";
   const searched = typeof searchParams.name === "string" ? searchParams.name.trim() : "";
-  const wixClient = pendingCategory ? null : await wixClientServer();
-  const bounds = wixClient ? await getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init)) : undefined;
+  const wixClient = await wixClientServer();
+  const bounds = await getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init));
 
-  // Keep launch links available before their Wix categories are created, and show each category once.
-  const chips = categoryChips(categories);
+  // The categories the store has, each once and in the shop's order. One with no products stays out of the tabs until it has some.
+  const chips = categoryChips(categories, { counts: await getCategoryCountsForRequest(), keep: category?.slug });
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">
@@ -49,27 +50,21 @@ const ShopListing = async ({ category, categories, searchParams, pendingCategory
 
       <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} />
 
-      {pendingCategory ? (
-        <p className="py-10 text-gray-700">Coming soon.</p>
-      ) : (
-        <>
-          <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
-            <Suspense fallback={<div className="h-16" />}>
-              <Filter bounds={bounds} />
-            </Suspense>
-          </div>
+      <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
+        <Suspense fallback={<div className="h-16" />}>
+          <Filter bounds={bounds} />
+        </Suspense>
+      </div>
 
-          <div className="pb-8">
-            <Suspense fallback={<ProductListSkeleton />}>
-              <ProductList
-                categoryId={category?.id ?? ""}
-                searchParams={searchParams}
-                emptyMessage={!hasFilters(searchParams) && !searchParams.page ? "Coming soon." : undefined}
-              />
-            </Suspense>
-          </div>
-        </>
-      )}
+      <div className="pb-8">
+        <Suspense fallback={<ProductListSkeleton />}>
+          <ProductList
+            categoryId={category?.id ?? ""}
+            searchParams={searchParams}
+            emptyMessage={!hasFilters(searchParams) && !searchParams.page ? "Coming soon." : undefined}
+          />
+        </Suspense>
+      </div>
     </div>
   );
 };

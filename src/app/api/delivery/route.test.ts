@@ -28,7 +28,7 @@ vi.mock("@/lib/wixClientServer", () => ({
 import { DELETE, GET, POST } from "@/app/api/delivery/route";
 
 const req = (method: string, body?: unknown, headers: Record<string, string> = {}) =>
-  new Request("https://www.watchfusionkenya.com/api/delivery", {
+  new Request("https://www.mwaleogreenenergy.co.ke/api/delivery", {
     method,
     headers: { "content-type": "application/json", ...headers },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -59,7 +59,7 @@ describe("GET /api/delivery", () => {
     state.rows = [{ _id: "r1", title: "UNEP", road: "Limuru Road", price: 600 }];
     expect((await (await GET(req("GET"))).json()).areas[0].price).toBe(450);
 
-    const request = new Request("https://www.watchfusionkenya.com/api/delivery?checkout=1");
+    const request = new Request("https://www.mwaleogreenenergy.co.ke/api/delivery?checkout=1");
     const result = await GET(request);
     expect(result.headers.get("cache-control")).toBe("no-store");
     expect(state.findOptions[state.findOptions.length - 1]).toEqual({ consistentRead: true });
@@ -119,7 +119,7 @@ describe("POST /api/delivery", () => {
   });
 
   it("refuses a body that is not JSON, and an unknown area", async () => {
-    const bad = new Request("https://www.watchfusionkenya.com/api/delivery", { method: "POST", body: "not json" });
+    const bad = new Request("https://www.mwaleogreenenergy.co.ke/api/delivery", { method: "POST", body: "not json" });
     expect((await POST(bad)).status).toBe(400);
     expect((await POST(req("POST", { areaId: "nope" }))).status).toBe(404);
   });
@@ -138,7 +138,7 @@ describe("POST /api/delivery", () => {
   });
 
   it("accepts a request from the shop's own address", async () => {
-    const res = await POST(req("POST", { areaId: "r1:1" }, { origin: "https://www.watchfusionkenya.com" }));
+    const res = await POST(req("POST", { areaId: "r1:1" }, { origin: "https://www.mwaleogreenenergy.co.ke" }));
     expect(res.status).toBe(200);
   });
 });

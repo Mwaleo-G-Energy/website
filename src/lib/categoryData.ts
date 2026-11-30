@@ -1,7 +1,7 @@
 import * as React from "react";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { loadCategoryPages, type CategoryPage } from "@/lib/categoryPages";
-import { categoryHasProducts } from "@/lib/storeProducts";
+import { categoryHasProducts, getCategoryCounts } from "@/lib/storeProducts";
 
 // Next's server build of React remembers a function's answer for the length of one page request; other builds (the tests) have no
 // such memory and just call it each time.
@@ -20,5 +20,11 @@ export const getCategoryPages = forOneRequest(async (): Promise<CategoryPage[]> 
 export const getCategoryHasProducts = forOneRequest(async (categoryId: string): Promise<boolean> => {
   const wixClient = await wixClientServer();
   return categoryHasProducts((url, init) => wixClient.fetchWithAuth(url, init), categoryId);
+});
+
+// Product counts for every category, read once per page request. Null when the store cannot say. Server only.
+export const getCategoryCountsForRequest = forOneRequest(async (): Promise<Map<string, number> | null> => {
+  const wixClient = await wixClientServer();
+  return getCategoryCounts((url, init) => wixClient.fetchWithAuth(url, init));
 });
 
