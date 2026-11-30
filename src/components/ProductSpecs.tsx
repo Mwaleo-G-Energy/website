@@ -70,9 +70,9 @@ export default function ProductSpecs({ specs, features = [], featureCards = [], 
           <h3 id={`${headingId}-features`} className="font-display text-2xl font-semibold text-gray-900">What sets it apart</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {(featureCards.length ? featureCards : features.map((title) => ({ title, description: "" }))).map((card, index) => (
-              <article key={`${card.title}-${index}`} className="rounded-xl border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900">
-                <h4 className="font-semibold text-gray-900 dark:text-gray-100">{card.title}</h4>
-                {card.description && <p className="mt-2 text-sm leading-relaxed text-gray-600 dark:text-gray-300">{card.description}</p>}
+              <article key={`${card.title}-${index}`} className="rounded-xl border border-gray-200 bg-gray-50 p-4">
+                <h4 className="font-semibold text-gray-900">{card.title}</h4>
+                {card.description && <p className="mt-2 text-sm leading-relaxed text-gray-600">{card.description}</p>}
               </article>
             ))}
           </div>
@@ -99,9 +99,9 @@ export default function ProductSpecs({ specs, features = [], featureCards = [], 
           <h3 id={`${headingId}-expansion`} className="font-display text-2xl font-semibold text-gray-900">System expansion capability</h3>
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {expansion.map((card, index) => (
-              <article key={`${card.title}-${index}`} className="rounded-xl bg-brand-cream p-5 dark:bg-gray-800">
+              <article key={`${card.title}-${index}`} className="rounded-xl bg-brand-cream p-5">
                 <h4 className="font-display text-2xl font-bold text-brand-leaf-ink dark:text-brand-gold">{card.title}</h4>
-                {card.description && <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">{card.description}</p>}
+                {card.description && <p className="mt-2 text-sm text-gray-600">{card.description}</p>}
               </article>
             ))}
           </div>
@@ -114,8 +114,8 @@ export default function ProductSpecs({ specs, features = [], featureCards = [], 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {useCases.map((card, index) => (
               <article key={`${card.title}-${index}`} className="border-l-2 border-brand-gold py-1 pl-4">
-                <h4 className="font-semibold text-gray-900 dark:text-gray-100">{card.title}</h4>
-                {card.description && <p className="mt-1 text-sm text-gray-600 dark:text-gray-300">{card.description}</p>}
+                <h4 className="font-semibold text-gray-900">{card.title}</h4>
+                {card.description && <p className="mt-1 text-sm text-gray-600">{card.description}</p>}
               </article>
             ))}
           </div>

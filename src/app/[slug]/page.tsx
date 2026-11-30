@@ -121,7 +121,7 @@ const SinglePage = async ({ params }: Props) => {
             <div className="mb-5 flex items-center gap-2 text-xs text-gray-500 sm:mb-8">
                 <Link href="/shop" className="underline decoration-brand-gold underline-offset-4 hover:text-brand-leaf-ink">Shop</Link>
                 <span aria-hidden="true">/</span>
-                <span className="line-clamp-1 text-gray-700 dark:text-gray-300">{product.name}</span>
+                <span className="line-clamp-1 text-gray-700">{product.name}</span>
             </div>
             <div className="grid items-start gap-7 lg:grid-cols-[minmax(0,1.05fr)_minmax(360px,0.8fr)] lg:gap-14">
             <div className="min-w-0 lg:sticky lg:top-8">
@@ -130,13 +130,13 @@ const SinglePage = async ({ params }: Props) => {
 
             {/* TEXTS */}
             <div className="flex min-w-0 flex-col gap-5 sm:gap-7">
-                <div className="border-b border-gray-200 pb-5 dark:border-gray-700">
+                <div className="border-b border-gray-200 pb-5">
                     <p className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[0.12em] text-brand-leaf-ink dark:text-brand-gold">
                         <span className="h-2 w-2 rounded-full bg-brand-leaf dark:bg-brand-gold" />
                         Felicity Solar · Mwaleo catalogue
                     </p>
                     <h1 className="font-display text-2xl font-bold leading-tight text-gray-900 sm:text-4xl">{product.name}</h1>
-                    <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">Authorised Felicity Solar dealer in Nairobi</p>
+                    <p className="mt-3 text-sm text-gray-600">Authorised Felicity Solar dealer in Nairobi</p>
                 </div>
 
                 {/* Price */}
@@ -151,7 +151,7 @@ const SinglePage = async ({ params }: Props) => {
                     </div>
                 )}
 
-                <div className="h-px bg-gray-200 dark:bg-gray-700" />
+                <div className="h-px bg-gray-200" />
 
                 {/* Add to Cart / Customize, with Order on WhatsApp right under it */}
                 <div className="flex flex-col gap-3">
@@ -180,7 +180,7 @@ const SinglePage = async ({ params }: Props) => {
                     />
                 </div>
 
-                <div className="h-px bg-gray-200 dark:bg-gray-700" />
+                <div className="h-px bg-gray-200" />
 
                 {product.description && <ProductDescription html={product.description} />}
 
@@ -197,7 +197,7 @@ const SinglePage = async ({ params }: Props) => {
                     </div>
                 ))}
 
-                <div className="h-px bg-gray-200 dark:bg-gray-700" />
+                <div className="h-px bg-gray-200" />
 
                 
             </div>
