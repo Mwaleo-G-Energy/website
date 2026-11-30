@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   configured: true,
   rows: [{ _id: "r1", title: "UNEP / GIGIRI", road: "Limuru Road", price: 450 }] as unknown[],
+  findOptions: [] as ({ consistentRead: boolean } | undefined)[],
   cartId: "cart-1" as string | null,
   adminCalls: [] as { path: string; method: string }[],
 }));
@@ -16,7 +17,10 @@ vi.mock("@/lib/wixAdmin", () => ({
 }));
 vi.mock("@/lib/wixClientServer", () => ({
   wixClientServer: async () => ({
-    items: { query: () => ({ limit: () => ({ find: async () => ({ items: state.rows }) }) }) },
+    items: { query: () => ({ limit: () => ({ find: async (options?: { consistentRead: boolean }) => {
+      state.findOptions.push(options);
+      return { items: state.rows };
+    } }) }) },
     currentCart: { getCurrentCart: async () => (state.cartId ? { _id: state.cartId } : null) },
   }),
 }));
@@ -32,8 +36,10 @@ const req = (method: string, body?: unknown, headers: Record<string, string> = {
 
 beforeEach(() => {
   state.configured = true;
+  state.rows = [{ _id: "r1", title: "UNEP / GIGIRI", road: "Limuru Road", price: 450 }];
   state.cartId = `cart-${Math.random()}`;
   state.adminCalls = [];
+  state.findOptions = [];
 });
 
 describe("GET /api/delivery", () => {
@@ -48,9 +54,19 @@ describe("GET /api/delivery", () => {
     expect(await (await GET(req("GET"))).json()).toEqual({ enabled: false, areas: [] });
   });
 
-  it("bypasses the public cache for checkout rates", async () => {
+  it("reads changed rates at checkout while the ordinary picker response is still cached", async () => {
+    expect((await (await GET(req("GET"))).json()).areas[0].price).toBe(450);
+    state.rows = [{ _id: "r1", title: "UNEP", road: "Limuru Road", price: 600 }];
+    expect((await (await GET(req("GET"))).json()).areas[0].price).toBe(450);
+
     const request = new Request("https://www.watchfusionkenya.com/api/delivery?checkout=1");
-    expect((await GET(request)).headers.get("cache-control")).toBe("no-store");
+    const result = await GET(request);
+    expect(result.headers.get("cache-control")).toBe("no-store");
+    expect(state.findOptions[state.findOptions.length - 1]).toEqual({ consistentRead: true });
+    expect(await result.json()).toEqual({
+      enabled: true,
+      areas: [{ id: "r1:0", place: "Unep", road: "Limuru Road", price: 600 }],
+    });
   });
 
   it("lets the answer be kept for a minute, so a price change shows soon without a call per visitor", async () => {
@@ -64,6 +80,42 @@ describe("POST /api/delivery", () => {
     expect(res.status).toBe(200);
     expect((await res.json()).price).toBe(450);
     expect(state.adminCalls.some((c) => c.path.endsWith("/add-line-items"))).toBe(true);
+  });
+
+  it("prices the fee from the current rate even while the picker cache has the earlier price", async () => {
+    expect((await (await GET(req("GET"))).json()).areas[0].price).toBe(450);
+    state.rows = [{ _id: "r1", title: "UNEP / GIGIRI", road: "Limuru Road", price: 600 }];
+
+    const res = await POST(req("POST", { areaId: "r1:1", areaName: "Delivery: Gigiri, Limuru Road" }));
+    expect(res.status).toBe(200);
+    expect((await res.json()).price).toBe(600);
+    expect(state.findOptions[state.findOptions.length - 1]).toEqual({ consistentRead: true });
+    expect(state.adminCalls.some((c) => c.path.endsWith("/add-line-items"))).toBe(true);
+  });
+
+  it("returns current choices when the selected area's slot now belongs to another area", async () => {
+    await GET(req("GET"));
+    state.rows = [{ _id: "r1", title: "UNEP / RUNDA", road: "Limuru Road", price: 600 }];
+
+    const res = await POST(req("POST", { areaId: "r1:1", areaName: "Delivery: Gigiri, Limuru Road" }));
+    expect(res.status).toBe(404);
+    expect(await res.json()).toEqual({
+      error: "Choose a current delivery area before checking out.",
+      areas: [
+        { id: "r1:0", place: "Unep", road: "Limuru Road", price: 600 },
+        { id: "r1:1", place: "Runda", road: "Limuru Road", price: 600 },
+      ],
+    });
+    expect(state.adminCalls).toEqual([]);
+  });
+
+  it("reports delivery unavailable if the shop removes all rates", async () => {
+    await GET(req("GET"));
+    state.rows = [];
+    const res = await POST(req("POST", { areaId: "r1:1" }));
+    expect(res.status).toBe(503);
+    expect(await res.json()).toMatchObject({ unavailable: true });
+    expect(state.adminCalls).toEqual([]);
   });
 
   it("refuses a body that is not JSON, and an unknown area", async () => {

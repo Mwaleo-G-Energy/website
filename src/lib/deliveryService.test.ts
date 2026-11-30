@@ -252,7 +252,12 @@ describe("chooseDeliveryArea", () => {
   it("marks a failure to add the fee as one the shop can work around, and a bad request as the shopper's own", async () => {
     const down = setup({ wixStatus: { "POST add-line-items": 500 } });
     expect((await chooseDeliveryArea(down.deps, gigiri.id)).body).toMatchObject({ unavailable: true });
-    expect((await chooseDeliveryArea(setup().deps, "nope")).body).not.toHaveProperty("unavailable");
+    const retired = await chooseDeliveryArea(setup().deps, "nope");
+    expect(retired.body).toMatchObject({
+      error: "Choose a current delivery area before checking out.",
+      areas: expect.arrayContaining([gigiri]),
+    });
+    expect(retired.body).not.toHaveProperty("unavailable");
     expect((await chooseDeliveryArea(setup({ ratesFail: true }).deps, gigiri.id)).body).toMatchObject({ unavailable: true });
   });
 

@@ -78,6 +78,18 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
+  it("opens the picker with the current areas when the saved area has retired", () => {
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);
+
+    const html = render();
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain("Choose a current delivery area to continue.");
+    expect(html).not.toContain("Gigiri");
+    expect(html).not.toContain("KES 3,950");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
   it("lists only products as cart items, with no Remove button on the delivery fee", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     const html = render();

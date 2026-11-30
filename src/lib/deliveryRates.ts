@@ -23,12 +23,12 @@ export const parseRates = (rows: Row[]): DeliveryRate[] =>
   });
 
 type ItemsClient = {
-  items: { query: (name: string) => { limit: (n: number) => { find: () => Promise<{ items: Row[] }> } } };
+  items: { query: (name: string) => { limit: (n: number) => { find: (options?: { consistentRead: boolean }) => Promise<{ items: Row[] }> } } };
 };
 
 // Reads the table. Throws when the collection cannot be read, so the caller can tell "not set up" from "empty".
-export const loadRates = async (client: ItemsClient): Promise<DeliveryRate[]> => {
-  const result = await client.items.query(DELIVERY_COLLECTION).limit(500).find();
+export const loadRates = async (client: ItemsClient, fresh = false): Promise<DeliveryRate[]> => {
+  const result = await client.items.query(DELIVERY_COLLECTION).limit(500).find(fresh ? { consistentRead: true } : undefined);
   const rates = parseRates(result.items);
   if (rates.length < result.items.length) {
     console.warn(`DeliveryRates: ${result.items.length - rates.length} of ${result.items.length} rows were skipped (switched off, or no places or price)`);

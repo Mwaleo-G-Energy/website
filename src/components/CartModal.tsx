@@ -11,7 +11,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
-import { loadDeliveryOptions } from "@/lib/deliveryClient";
+import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
 interface CartModalProps {
@@ -38,48 +38,54 @@ const CartModal = ({ onClose }: CartModalProps) => {
   const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
 
   const handleCheckout = async () => {
-  setCheckoutError(null);
-  // With delivery fees on, the shopper picks a delivery area on the cart page first.
-  if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
-    onClose();
-    router.push("/cart");
-    return;
-  }
-  try {
-    const checkout = await createPricedCheckout(
-      (url, init) => wixClient.fetchWithAuth(url, init),
-      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
-      {
-        loadOptions: () => loadDeliveryOptions(fetch, true),
-        choose: delivery.choose,
-        unavailable: delivery.unavailable,
-        remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
-      }
-    );
-    if (!checkout) {
-      await getCart(wixClient);
-      setCheckoutError(QUOTE_CART_NOTICE);
+    setCheckoutError(null);
+    // With delivery fees on, the shopper picks a delivery area on the cart page first.
+    if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
+      onClose();
+      router.push("/cart");
       return;
     }
+    try {
+      const checkout = await createPricedCheckout(
+        (url, init) => wixClient.fetchWithAuth(url, init),
+        () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
+        {
+          loadOptions: () => loadDeliveryOptions(fetch, true),
+          choose: delivery.choose,
+          unavailable: delivery.unavailable,
+          remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
+        }
+      );
+      if (!checkout) {
+        await getCart(wixClient);
+        setCheckoutError(QUOTE_CART_NOTICE);
+        return;
+      }
 
-    const { redirectSession } =
-      await wixClient.redirects.createRedirectSession({
-        ecomCheckout: { checkoutId: checkout.checkoutId },
-        callbacks: {
-          postFlowUrl: SITE_URL,
-          thankYouPageUrl: `${SITE_URL}/success`,
-        },
-      });
+      const { redirectSession } =
+        await wixClient.redirects.createRedirectSession({
+          ecomCheckout: { checkoutId: checkout.checkoutId },
+          callbacks: {
+            postFlowUrl: SITE_URL,
+            thankYouPageUrl: `${SITE_URL}/success`,
+          },
+        });
 
-    if (redirectSession?.fullUrl) {
-      window.location.href = redirectSession.fullUrl;
+      if (redirectSession?.fullUrl) {
+        window.location.href = redirectSession.fullUrl;
+      }
+    } catch (err) {
+      if (err instanceof DeliveryAreaRequiredError) {
+        onClose();
+        // Remount the cart picker even when the shopper opened the pop-up from the cart page.
+        window.location.assign("/cart");
+        return;
+      }
+      if (!(err instanceof DeliverySelectionError)) console.error(err);
+      await getCart(wixClient);
+      setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");
     }
-  } catch (err) {
-    console.error(err);
-    await getCart(wixClient);
-    setCheckoutError("Something went wrong during checkout. Please try again.");
-  }
-};
+  };
 
   const handleViewCart = () => {
     router.push("/cart");
@@ -203,7 +209,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
 
               {/* Checkout error */}
               {(checkoutError || !pricedCart) && (
-                <p className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
+                <p role="status" className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
                   {checkoutError || QUOTE_CART_NOTICE}
                 </p>
               )}

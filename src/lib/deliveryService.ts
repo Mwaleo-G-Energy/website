@@ -57,9 +57,9 @@ const readCart = async (deps: DeliveryDeps, cartId: string): Promise<CartRead> =
 };
 
 // Puts the chosen area's fee into the shopper's cart as one delivery line, replacing an earlier one.
-// The shopper sends only an area id. The price always comes from the shop's own table, and is nothing when the goods in the cart,
+// The shopper identifies the area. The price always comes from the shop's own table, and is nothing when the goods in the cart,
 // as the shop reads them from Wix, reach the free-delivery amount.
-export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): Promise<Result> => {
+export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown, areaName?: unknown): Promise<Result> => {
   if (typeof areaId !== "string" || areaId.length === 0 || areaId.length > 100) {
     return { status: 400, body: { error: "Choose a delivery area." } };
   }
@@ -70,8 +70,12 @@ export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): P
   } catch {
     return { status: 503, body: { error: "Delivery fees are not available right now.", unavailable: true } };
   }
-  const area = areas.find((a) => a.id === areaId);
-  if (!area) return { status: 404, body: { error: "We could not find that delivery area." } };
+  if (areas.length === 0) {
+    return { status: 503, body: { error: "Delivery fees are not available right now.", unavailable: true } };
+  }
+  // An area id includes its position within the rate row, which can change when the shop edits the row.
+  const area = areas.find((a) => a.id === areaId && (areaName === undefined || areaName === deliveryLineName(a)));
+  if (!area) return { status: 404, body: { error: "Choose a current delivery area before checking out.", areas } };
 
   const cartId = await deps.getCartId();
   if (!cartId) return { status: 409, body: { error: "Your cart is empty." } };

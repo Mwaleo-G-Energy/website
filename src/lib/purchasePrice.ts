@@ -1,5 +1,5 @@
 import { deliveryLineName, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
-import { DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
+import { DeliveryAreaRequiredError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
@@ -78,12 +78,12 @@ function cartDelivery(lines: PricedCartItem[], areas: DeliveryArea[] | undefined
   if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
   const fee = fees[0];
   if (!fee) {
-    if (required) throw new Error("Choose a delivery area before checking out.");
+    if (required && areas) throw new DeliveryAreaRequiredError("Choose a delivery area before checking out.", areas);
     return null;
   }
   if (!areas) throw new Error("The delivery fee could not be cleared.");
   const area = areas.find(area => deliveryLineName(area) === fee.name?.original);
-  if (!area) throw new Error("Choose a current delivery area before checking out.");
+  if (!area) throw new DeliveryAreaRequiredError("Choose a current delivery area before checking out.", areas);
   const expected = hasFreeCartV2Delivery(lines) ? 0 : area.price;
   const valid = !fee.pricing?.priceUndetermined && moneyAmount(fee.pricing?.unitPrice?.amount) === expected
     && fee.quantityInfo?.requestedQuantity === 1 && fee.quantityInfo?.confirmedQuantity === 1;

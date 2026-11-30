@@ -28,3 +28,11 @@ export const loadDeliveryOptions = async (fetchImpl: FetchLike = fetch, checkout
 };
 
 export class DeliveryUnavailableError extends Error {}
+
+export class DeliverySelectionError extends Error {}
+
+export class DeliveryAreaRequiredError extends DeliverySelectionError {
+  constructor(message: string, readonly areas: DeliveryArea[]) {
+    super(message);
+  }
+}

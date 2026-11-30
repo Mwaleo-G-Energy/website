@@ -11,8 +11,8 @@ import DeliveryPicker from "@/components/DeliveryPicker";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
-import { DELIVERY_PREFIX, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
-import { loadDeliveryOptions } from "@/lib/deliveryClient";
+import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
+import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
 const CartPage = () => {
@@ -20,7 +20,7 @@ const CartPage = () => {
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const delivery = useDelivery();
+  const delivery = useDelivery(true);
 
   useEffect(() => {
     getCart(wixClient);
@@ -54,7 +54,11 @@ const CartPage = () => {
     }
   }, [strandedFee, clear, getCart, wixClient]);
 
-  const holdCheckout = !delivery.loaded || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable);
+  const deliveryName = deliveryLine?.productName?.original;
+  const retiredArea = Boolean(deliveryLine) && delivery.enabled
+    && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
+  const areaRequired = (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable);
+  const holdCheckout = !delivery.loaded || areaRequired;
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -64,42 +68,43 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
-  setCheckoutError(null);
-  try {
-    const checkout = await createPricedCheckout(
-      (url, init) => wixClient.fetchWithAuth(url, init),
-      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
-      {
-        loadOptions: () => loadDeliveryOptions(fetch, true),
-        choose: delivery.choose,
-        unavailable: delivery.unavailable,
-        remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
+    setCheckoutError(null);
+    try {
+      const checkout = await createPricedCheckout(
+        (url, init) => wixClient.fetchWithAuth(url, init),
+        () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
+        {
+          loadOptions: () => loadDeliveryOptions(fetch, true),
+          choose: delivery.choose,
+          unavailable: delivery.unavailable,
+          remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
+        }
+      );
+      if (!checkout) {
+        await getCart(wixClient);
+        setCheckoutError(QUOTE_CART_NOTICE);
+        return;
       }
-    );
-    if (!checkout) {
+
+      const { redirectSession } =
+        await wixClient.redirects.createRedirectSession({
+          ecomCheckout: { checkoutId: checkout.checkoutId },
+          callbacks: {
+            postFlowUrl: SITE_URL,
+            thankYouPageUrl: `${SITE_URL}/success`,
+          },
+        });
+
+      if (redirectSession?.fullUrl) {
+        window.location.href = redirectSession.fullUrl;
+      }
+    } catch (err) {
+      if (err instanceof DeliveryAreaRequiredError) delivery.updateAreas(err.areas);
+      if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
-      setCheckoutError(QUOTE_CART_NOTICE);
-      return;
+      setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Checkout failed. Please try again.");
     }
-
-    const { redirectSession } =
-      await wixClient.redirects.createRedirectSession({
-        ecomCheckout: { checkoutId: checkout.checkoutId },
-        callbacks: {
-          postFlowUrl: SITE_URL,
-          thankYouPageUrl: `${SITE_URL}/success`,
-        },
-      });
-
-    if (redirectSession?.fullUrl) {
-      window.location.href = redirectSession.fullUrl;
-    }
-  } catch (err) {
-    console.error(err);
-    await getCart(wixClient);
-    setCheckoutError("Checkout failed. Please try again.");
-  }
-};
+  };
 
   // Loading skeleton
   if (isLoading) {
@@ -219,7 +224,7 @@ const CartPage = () => {
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
-                    {deliveryLine ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
+                    {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
                   </span>
                 </div>
               ) : (
@@ -236,18 +241,19 @@ const CartPage = () => {
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{pricedCart ? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
+              <span>{pricedCart ? (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote"}</span>
             </div>
 
             {delivery.enabled && (
               <div className="mt-5">
                 <DeliveryPicker
                   areas={delivery.areas}
-                  selectedLabel={deliveryLine ? (deliveryLine.productName?.original ?? "").slice(DELIVERY_PREFIX.length) : null}
+                  selectedLabel={retiredArea ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
                   selectedPrice={deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
                   free={freeDelivery}
                   onChosen={async (area) => {
                     await delivery.choose(area);
+                    setCheckoutError(null);
                     await getCart(wixClient);
                     // The shop said the fee was added. If it is not in the cart, do not leave the shopper stuck.
                     if (!(useCartStore.getState().cart.lineItems ?? []).some(isDeliveryLine)) {
@@ -259,8 +265,10 @@ const CartPage = () => {
               </div>
             )}
 
-            {delivery.loaded && needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable) && (
-              <p className="mt-3 text-xs text-gray-600">Choose a delivery area to continue.</p>
+            {delivery.loaded && areaRequired && !(retiredArea && checkoutError) && (
+              <p className="mt-3 text-xs text-gray-600">
+                {retiredArea ? "Choose a current delivery area to continue." : "Choose a delivery area to continue."}
+              </p>
             )}
 
             {delivery.enabled && delivery.unavailable && !deliveryLine && (
@@ -270,7 +278,7 @@ const CartPage = () => {
             )}
 
             {(checkoutError || !pricedCart) && (
-              <p className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
+              <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
             )}
 
             <button

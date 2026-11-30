@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DeliveryUnavailableError } from "./deliveryClient";
+import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
 import { cartHasPrices, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
 
@@ -179,8 +179,29 @@ describe("checkout from an existing cart", () => {
     const choose = vi.fn();
     const create = vi.fn(async () => created);
     await expect(createPricedCheckout(fetch, create, delivery(choose, unavailable)))
-      .rejects.toThrow("Choose a current delivery area");
+      .rejects.toMatchObject({
+        message: "Choose a current delivery area before checking out.",
+        areas: [area],
+      });
     expect(choose).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("passes through current choices when the area is retired during repricing", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
+    const currentAreas = [{ ...area, id: "current", place: "Runda" }];
+    const choose = vi.fn().mockRejectedValue(new DeliveryAreaRequiredError("Choose a current delivery area.", currentAreas));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(wix(cart([paid, fee])), create, delivery(choose)))
+      .rejects.toMatchObject({ areas: currentAreas });
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("returns delivery choices when the cart needs a fee but has no saved area", async () => {
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(cart([paid])), create, delivery()))
+      .rejects.toMatchObject({ message: "Choose a delivery area before checking out.", areas: [area] });
     expect(create).not.toHaveBeenCalled();
   });
 
