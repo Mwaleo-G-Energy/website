@@ -32,6 +32,11 @@ describe("OrderOnWhatsApp", () => {
     expect(html).toMatch(/min-h-1[12]|min-h-\[4[4-8]px\]|h-1[12]/);
   });
 
+  it("keeps product calls on WhatsApp instead of adding a second action", () => {
+    expect(html).not.toContain("Call Mwaleo");
+    expect(html).not.toContain("tel:");
+  });
+
   it("uses colours that work in the light and dark themes, and no pink", () => {
     expect(html).not.toMatch(/pink|rose|fuchsia/);
     expect(html).toContain("text-gray-900");

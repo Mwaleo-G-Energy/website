@@ -46,12 +46,8 @@ const sourceFiles = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(name) && !/\.test\./.test(name) ? [path] : [];
   });
 
-describe("SITE_URL", () => {
-  it("is the address the shop is served from, with www, because the plain address only redirects to it", () => {
-    expect(SITE_URL).toBe("https://mwaleogreenenergy.co.ke");
-  });
-
-  it("is the only form of the address in the code, so no page or file points search engines at the redirecting one", () => {
+describe("storefront addresses", () => {
+  it("keeps the previous shop's address out of the storefront", () => {
     const offenders = sourceFiles(join(process.cwd(), "src")).filter((file) =>
       /https:\/\/watchfusionkenya\.com/.test(readFileSync(file, "utf8"))
     );

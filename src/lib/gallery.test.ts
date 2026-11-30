@@ -35,22 +35,28 @@ describe("visibleSlots", () => {
 describe("galleryReducer", () => {
   const start = initialGallery(4);
 
-  it("starts on the first photo, moving by itself, with the zoom view closed", () => {
-    expect(start).toMatchObject({ index: 0, auto: true, zoom: false, magnified: false });
+  const playing = galleryReducer(start, { type: "toggleAuto" });
+
+  it("starts on the first photo, standing still, with the zoom view closed", () => {
+    expect(start).toMatchObject({ index: 0, auto: false, zoom: false, magnified: false });
     expect(AUTOPLAY_MS).toBe(3000);
   });
 
-  it("moves on by itself and wraps, and keeps moving by itself", () => {
-    let s = start;
+  it("stays on the lead photo until the shopper presses play", () => {
+    expect(galleryReducer(start, { type: "tick" })).toBe(start);
+  });
+
+  it("moves on by itself and wraps once playing, and keeps moving by itself", () => {
+    let s = playing;
     for (let i = 0; i < 4; i++) s = galleryReducer(s, { type: "tick" });
     expect(s.index).toBe(0);
     expect(s.auto).toBe(true);
   });
 
   it("stops moving by itself once the shopper takes over", () => {
-    expect(galleryReducer(start, { type: "next" })).toMatchObject({ index: 1, auto: false });
-    expect(galleryReducer(start, { type: "prev" })).toMatchObject({ index: 3, auto: false });
-    expect(galleryReducer(start, { type: "select", index: 2 })).toMatchObject({ index: 2, auto: false });
+    expect(galleryReducer(playing, { type: "next" })).toMatchObject({ index: 1, auto: false });
+    expect(galleryReducer(playing, { type: "prev" })).toMatchObject({ index: 3, auto: false });
+    expect(galleryReducer(playing, { type: "select", index: 2 })).toMatchObject({ index: 2, auto: false });
   });
 
   it("ignores a tick when it has been stopped, and a choice outside the photos", () => {
@@ -81,12 +87,12 @@ describe("galleryReducer", () => {
     expect(galleryReducer(open, { type: "next" })).toMatchObject({ index: 1, magnified: false, zoom: true });
   });
 
-  it("lets the shopper pause and resume the photos moving by themselves", () => {
-    const paused = galleryReducer(start, { type: "toggleAuto" });
+  it("lets the shopper play and pause the photos moving by themselves", () => {
+    expect(playing.auto).toBe(true);
+    const paused = galleryReducer(playing, { type: "toggleAuto" });
     expect(paused.auto).toBe(false);
     expect(galleryReducer(paused, { type: "tick" })).toBe(paused);
-    expect(galleryReducer(paused, { type: "toggleAuto" }).auto).toBe(true);
-    expect(galleryReducer(initialGallery(1), { type: "toggleAuto" }).auto).toBe(true);
+    expect(galleryReducer(initialGallery(1), { type: "toggleAuto" }).auto).toBe(false);
   });
 
   it("does nothing with one photo or none", () => {

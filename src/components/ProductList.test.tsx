@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const listProducts = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/storeProducts", () => ({ listProducts }));
@@ -16,6 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import ProductList from "@/components/ProductList";
+import { SITE_URL } from "@/lib/site";
 
 const card = { id: "1", slug: "a", name: "A", imageUrl: null, hoverImageUrl: null, priceLabel: "KES 1", compareAtLabel: null, discountPercent: null };
 const render = async (props: Record<string, unknown>) =>
@@ -30,6 +32,15 @@ describe("ProductList", () => {
     expect(listProducts).toHaveBeenCalledWith(expect.any(Function), expect.objectContaining({ onSale: true }));
     await render({});
     expect(listProducts).toHaveBeenLastCalledWith(expect.any(Function), expect.objectContaining({ onSale: undefined }));
+  });
+
+  it("puts a product-specific WhatsApp quote link under each listing card", async () => {
+    listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
+    const html = await render({});
+    expect(html).toContain("Get a WhatsApp quote");
+    expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
+    expect(html).not.toContain("Call Mwaleo");
+    expect(html).not.toContain("tel:");
   });
 
   it("says so when the list is empty, using the page's own message when it has one", async () => {

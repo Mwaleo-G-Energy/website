@@ -4,7 +4,7 @@ import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { getPriceBounds } from "@/lib/storeProducts";
-import { ALL_PRODUCTS_SLUG, categoryHref, hasFilters, LAUNCH_CATEGORIES, type CategoryPage } from "@/lib/categoryPages";
+import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 
 type Params = { [key: string]: string | string[] | undefined };
@@ -17,11 +17,8 @@ const ShopListing = async ({ category, categories, searchParams, pendingCategory
   const wixClient = pendingCategory ? null : await wixClientServer();
   const bounds = wixClient ? await getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init)) : undefined;
 
-  // Keep launch links available before their Wix categories are created.
-  const chips = [
-    ...LAUNCH_CATEGORIES.map(({ name, slug }) => ({ name: categories.find((c) => c.slug === slug)?.name ?? name, slug })),
-    ...categories.filter((c) => c.slug !== ALL_PRODUCTS_SLUG && !LAUNCH_CATEGORIES.some(({ slug }) => slug === c.slug)),
-  ];
+  // Keep launch links available before their Wix categories are created, and show each category once.
+  const chips = categoryChips(categories);
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">

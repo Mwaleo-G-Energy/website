@@ -13,7 +13,8 @@ export type GalleryAction =
   | { type: "toggleMagnify" }
   | { type: "toggleAuto" };
 
-export const initialGallery = (count: number): GalleryState => ({ count, index: 0, auto: true, zoom: false, magnified: false });
+// The lead photo stays put until the shopper asks for the photos to play; moving on by itself landed on a side view.
+export const initialGallery = (count: number): GalleryState => ({ count, index: 0, auto: false, zoom: false, magnified: false });
 
 const wrap = (n: number, count: number) => ((n % count) + count) % count;
 

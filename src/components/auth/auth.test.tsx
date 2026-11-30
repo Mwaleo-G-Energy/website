@@ -104,6 +104,14 @@ describe("AuthShowcase", () => {
 describe("AuthForm", () => {
   const form = (mode?: string) => renderToStaticMarkup(<AuthForm initialMode={mode as never} watches={watches} />);
 
+  it("renders the login form without a product showcase when no products are supplied", () => {
+    const html = renderToStaticMarkup(<AuthForm initialMode="LOGIN" />);
+    expect(html).toContain("Log in");
+    expect(html).not.toContain("Our solar equipment");
+    expect(html).not.toContain("Watch ");
+    expect(html).toContain("max-w-xl");
+  });
+
   it("labels every box and gives the phone's autofill the right hints when logging in", () => {
     const html = form("LOGIN");
     expect(html).toContain('for="auth-email"');

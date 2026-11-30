@@ -25,13 +25,13 @@ const tooMany = (cartId: string, now = Date.now()): boolean => {
   return hits.length > MAX_PER_WINDOW;
 };
 
-const deps = async (): Promise<DeliveryDeps> => {
+const deps = async (freshRates = false): Promise<DeliveryDeps> => {
   const client = await wixClientServer();
   return {
     loadRates: async () => {
-      if (cachedRates && Date.now() - cachedRates.at < RATES_TTL) return cachedRates.rates;
-      const rates = await loadRates(client as unknown as Parameters<typeof loadRates>[0]);
-      cachedRates = { at: Date.now(), rates };
+      if (!freshRates && cachedRates && Date.now() - cachedRates.at < RATES_TTL) return cachedRates.rates;
+      const rates = await loadRates(client as unknown as Parameters<typeof loadRates>[0], freshRates);
+      if (!freshRates) cachedRates = { at: Date.now(), rates };
       return rates;
     },
     getCartId: async () => {
@@ -52,29 +52,34 @@ const fromAnotherSite = (request: Request): boolean => {
   return origin !== null && origin !== new URL(request.url).origin;
 };
 
-// The delivery areas and fees, for the picker on the cart page. Kept for a minute so a price change shows soon.
-export async function GET() {
-  const result = await listDelivery(await deps(), adminConfigured());
-  return NextResponse.json(result, { headers: { "cache-control": "public, s-maxage=60, stale-while-revalidate=300" } });
+// The delivery areas and fees. Ordinary requests can reuse the cached table.
+export async function GET(request: Request) {
+  const checkout = new URL(request.url).searchParams.get("checkout") === "1";
+  const result = await listDelivery(await deps(checkout), adminConfigured());
+  const cacheControl = checkout ? "no-store" : "public, s-maxage=60, stale-while-revalidate=300";
+  return NextResponse.json(result, { headers: { "cache-control": cacheControl } });
 }
 
-// Puts the chosen area's fee into the shopper's cart. The shopper sends an area id and never a price.
+// Puts the chosen area's fee into the shopper's cart. The shopper identifies the area. The shop supplies the price.
 export async function POST(request: Request) {
   if (fromAnotherSite(request)) return NextResponse.json({ error: "Not allowed." }, { status: 403 });
   if (!adminConfigured()) return NextResponse.json({ error: "Delivery fees are not available right now." }, { status: 503 });
 
   let areaId: unknown;
+  let areaName: unknown;
   try {
-    areaId = (await request.json())?.areaId;
+    const body = await request.json();
+    areaId = body?.areaId;
+    areaName = body?.areaName;
   } catch {
     return NextResponse.json({ error: "Choose a delivery area." }, { status: 400 });
   }
-  const d = await deps();
+  const d = await deps(true);
   const cartId = await d.getCartId();
   if (cartId && tooMany(cartId)) {
     return NextResponse.json({ error: "Too many tries. Please wait a minute." }, { status: 429 });
   }
-  const result = await chooseDeliveryArea({ ...d, getCartId: async () => cartId }, areaId);
+  const result = await chooseDeliveryArea({ ...d, getCartId: async () => cartId }, areaId, areaName);
   return NextResponse.json(withoutDetail(result.body, isProduction()), { status: result.status });
 }
 

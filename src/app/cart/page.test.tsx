@@ -19,7 +19,7 @@ import CartPage from "@/app/cart/page";
 import { areasFromRates } from "@/lib/delivery";
 
 const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
-const delivery = { _id: "d1", productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
+const delivery = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
 const areas = areasFromRates([{ id: "r1", places: "GIGIRI", road: "Limuru Road", price: 450 }]);
 
 const render = () => renderToStaticMarkup(<CartPage />);
@@ -78,11 +78,32 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
+  it("opens the picker with the current areas when the saved area has retired", () => {
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);
+
+    const html = render();
+    expect(html).toContain('role="combobox"');
+    expect(html).toContain("Choose a current delivery area to continue.");
+    expect(html).not.toContain("Gigiri");
+    expect(html).not.toContain("KES 3,950");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
   it("lists only products as cart items, with no Remove button on the delivery fee", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     const html = render();
     expect((html.match(/>Remove</g) ?? []).length).toBe(1);
     expect((html.match(/Qty:/g) ?? []).length).toBe(1);
+  });
+
+  it("lists a catalogue product whose name starts with the delivery prefix", () => {
+    const namedProduct = { ...product, productName: { original: "Delivery: Portable inverter" }, catalogReference: { catalogItemId: "product" } };
+    store.cart = { lineItems: [namedProduct], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
+    const html = render();
+    expect(html).toContain("Delivery: Portable inverter");
+    expect(html).toContain("Remove");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
   it("no longer says shipping is calculated at checkout, since the fee is already in the total", () => {
@@ -104,8 +125,26 @@ describe("Cart page when delivery fees are on", () => {
     expect(hint).toContain("text-gray-600");
   });
 
-  it("looks at the delivery fee one last time before it opens checkout, in the cart page and in the pop-up", () => {
-    expect(readFileSync("src/app/cart/page.tsx", "utf8")).toContain("ensureFeeMatchesBasket");
-    expect(readFileSync("src/components/CartModal.tsx", "utf8")).toContain("ensureFeeMatchesBasket");
+  it("uses the shared price and delivery verification on the cart page and in the pop-up", () => {
+    for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
+      expect(readFileSync(path, "utf8")).toMatch(/await createPricedCheckout\([\s\S]+?loadDeliveryOptions\(fetch, true\)/);
+    }
   });
+
+  it("returns visitors from Wix checkout to the public www address in both cart entry points", () => {
+    for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
+      const source = readFileSync(path, "utf8");
+      expect(source).toContain("postFlowUrl: SITE_URL");
+      expect(source).toContain("thankYouPageUrl: `${SITE_URL}/success`");
+      expect(source).not.toContain("WIX_CHECKOUT_RETURN_ORIGIN");
+    }
+  });
+});
+
+it("keeps a saved quote-only item removable and blocks checkout", () => {
+  store.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
+  const html = render();
+  expect(html).toContain("Price on request");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  expect(html).toContain("Remove");
 });

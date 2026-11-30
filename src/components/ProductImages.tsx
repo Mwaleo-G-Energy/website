@@ -197,7 +197,7 @@ const Gallery = ({ photos, name }: { photos: { id: string; url: string }[]; name
           fill
           priority
           sizes="(min-width: 1024px) 50vw, 100vw"
-          className="object-contain p-5 transition-opacity duration-500 motion-reduce:transition-none sm:p-8"
+          className="object-contain p-2 transition-opacity duration-500 motion-reduce:transition-none sm:p-8"
         />
         <span
           aria-hidden="true"

@@ -1,0 +1,205 @@
+import { deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
+import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
+import { whenFeeSyncIdle } from "./feeSync";
+
+export const QUOTE_PRICE_LABEL = "Price on request";
+export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
+
+function moneyAmount(value: string | number | undefined | null): number | null {
+  if (value == null) return null;
+  if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+export function positivePrice(value: string | number | undefined | null): number | null {
+  const amount = moneyAmount(value);
+  return amount !== null && amount >= 0.01 ? amount : null;
+}
+
+type WixPrice = { price?: number | null; discountedPrice?: number | null };
+
+export function productPrice(data?: WixPrice | null): number | null {
+  return positivePrice(data?.discountedPrice ?? data?.price);
+}
+
+export function variantPrice(data: WixPrice | undefined, managed: boolean, basePrice: number | null) {
+  return managed ? productPrice(data) : basePrice;
+}
+
+type CartLine = {
+  productName?: { original?: string | null };
+  customLineItem?: boolean;
+  catalogReference?: { catalogItemId?: string | null };
+  price?: { amount?: string | null; formattedAmount?: string | null };
+  priceUndetermined?: boolean | null;
+};
+
+const cartAmount = (line: CartLine): number | null =>
+  line.priceUndetermined ? null : positivePrice(line.price?.amount);
+
+export function cartLinePrice(line: CartLine): string {
+  const amount = cartAmount(line);
+  return amount === null ? QUOTE_PRICE_LABEL : line.price?.formattedAmount || `KES ${amount}`;
+}
+
+export function cartHasPrices(lines: CartLine[]): boolean {
+  const products = lines.filter(line => !isDeliveryLine(line));
+  return products.length > 0 && products.every(line => cartAmount(line) !== null);
+}
+
+type PricedCartItem = CartV2DeliveryLine & {
+  id?: string;
+  source?: { catalogReference?: { appId?: string; options?: Record<string, unknown> } };
+  pricing?: {
+    priceUndetermined?: boolean;
+    unitPrice?: { amount?: string | null };
+  };
+  quantityInfo?: { requestedQuantity?: number; confirmedQuantity?: number };
+};
+
+type PricedCart = { id?: string; revision?: string; lineItems: PricedCartItem[] };
+
+type CheckoutDelivery = {
+  loadOptions: () => Promise<DeliveryOptions>;
+  choose: (area: DeliveryArea) => Promise<void>;
+  remove: (ids: string[]) => Promise<unknown>;
+  unavailable: boolean;
+  displayedFee?: number | null;
+};
+
+function hasProductPrices(lines: PricedCartItem[]): boolean {
+  const products = lines.filter(line => !isCartV2DeliveryLine(line));
+  return products.length > 0 && products.every(line =>
+    !line.pricing?.priceUndetermined && positivePrice(line.pricing?.unitPrice?.amount) !== null
+  );
+}
+
+// Line order and the order of fields in catalogue options can differ between Wix responses.
+function merchandiseSignature(lines: PricedCartItem[]): string {
+  return lines.filter(line => !isCartV2DeliveryLine(line)).map(line => {
+    const reference = line.source?.catalogReference;
+    return JSON.stringify([
+      line.id,
+      line.name?.original,
+      line.customLineItem === true,
+      reference?.appId,
+      reference?.catalogItemId,
+      reference?.options,
+      line.quantityInfo?.requestedQuantity,
+      line.quantityInfo?.confirmedQuantity,
+      moneyAmount(line.pricing?.unitPrice?.amount),
+      moneyAmount(line.pricing?.totalPrice?.amount),
+    ], (_key, value) => {
+      if (value == null || typeof value !== "object" || Array.isArray(value)) return value;
+      return Object.fromEntries(Object.keys(value).sort().map(key => [key, value[key]]));
+    });
+  }).sort().join("\n");
+}
+
+function cartDelivery(lines: PricedCartItem[], areas: DeliveryArea[] | undefined, required: boolean) {
+  const fees = lines.filter(isCartV2DeliveryLine);
+  if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
+  const fee = fees[0];
+  if (!fee) {
+    if (required && areas) throw new DeliveryAreaRequiredError("Choose a delivery area before checking out.", areas);
+    return null;
+  }
+  if (!areas) throw new Error("The delivery fee could not be cleared.");
+  const area = areas.find(area => deliveryLineName(area) === fee.name?.original);
+  if (!area) throw new DeliveryAreaRequiredError("Choose a current delivery area before checking out.", areas);
+  const expected = hasFreeCartV2Delivery(lines) ? 0 : area.price;
+  const charged = moneyAmount(fee.pricing?.unitPrice?.amount);
+  const valid = !fee.pricing?.priceUndetermined && charged === expected
+    && fee.quantityInfo?.requestedQuantity === 1 && fee.quantityInfo?.confirmedQuantity === 1;
+  return { area, price: expected, charged, valid };
+}
+
+export async function createPricedCheckout<T extends { checkoutId: string }>(
+  fetchWithAuth: (url: string, init: RequestInit) => Promise<Response>,
+  createCheckout: () => Promise<T>,
+  delivery?: CheckoutDelivery
+): Promise<T | null> {
+  await whenFeeSyncIdle();
+  const currentCart = "https://www.wixapis.com/ecom/v2/carts/current";
+  const readCart = async (url: string, init: RequestInit): Promise<PricedCart> => {
+    const response = await fetchWithAuth(url, { ...init, cache: "no-store" });
+    if (!response.ok) throw new Error("Could not check cart prices.");
+    const { cart } = await response.json() as { cart?: PricedCart };
+    if (!Array.isArray(cart?.lineItems)) throw new Error("Wix did not return cart items.");
+    return cart;
+  };
+
+  // Refresh explicitly: a saved cart can still show yesterday's catalogue price.
+  const refreshed = await readCart(`${currentCart}/refresh`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  if (!hasProductPrices(refreshed.lineItems)) return null;
+  const refreshedMerchandise = merchandiseSignature(refreshed.lineItems);
+
+  const readSameCart = async () => {
+    const cart = await readCart(currentCart, { method: "GET" });
+    if (cart.id !== refreshed.id) throw new Error("Cart changed before checkout.");
+    return cart;
+  };
+
+  const options = await delivery?.loadOptions();
+  let areas = options?.enabled ? options.areas : undefined;
+  let required = Boolean(areas && !delivery?.unavailable);
+  let fee = areas ? cartDelivery(refreshed.lineItems, areas, required) : null;
+  const previousFee = delivery?.displayedFee === undefined ? fee?.charged : moneyAmount(delivery.displayedFee);
+  let cart = refreshed;
+  if (delivery && fee && !fee.valid) {
+    try {
+      await delivery.choose(fee.area);
+    } catch (error) {
+      if (!(error instanceof DeliveryUnavailableError)) throw error;
+      areas = undefined;
+      required = false;
+    }
+    // The delivery endpoint can change the cart even if it reports failure.
+    cart = await readSameCart();
+    if (!hasProductPrices(cart.lineItems)) return null;
+    if (merchandiseSignature(cart.lineItems) !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
+    if (areas) {
+      const updatedFee = cartDelivery(cart.lineItems, areas, false);
+      if (!updatedFee?.valid || updatedFee.area.id !== fee.area.id) throw new Error("Delivery fee changed before checkout.");
+      fee = updatedFee;
+    }
+  }
+  if (!areas) {
+    const fees = cart.lineItems.filter(isCartV2DeliveryLine);
+    if (fees.length > 0) {
+      const ids = fees.map(line => line.id).filter((id): id is string => Boolean(id));
+      if (!delivery || ids.length !== fees.length) throw new Error("The delivery fee could not be cleared.");
+      await delivery.remove(ids);
+      cart = await readSameCart();
+      if (!hasProductPrices(cart.lineItems)) return null;
+      if (merchandiseSignature(cart.lineItems) !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
+    }
+    if (!hasProductPrices(cart.lineItems)) return null;
+    fee = cartDelivery(cart.lineItems, undefined, false);
+  }
+
+  if (fee && fee.price > (previousFee ?? 0)) {
+    throw new DeliverySelectionError(`Delivery is now ${formatKes(fee.price)}. Review your new total before checking out.`);
+  }
+
+  const merchandise = merchandiseSignature(cart.lineItems);
+  if (merchandise !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
+  const created = await createCheckout();
+  // The buyer's cart and the hosted checkout are separate Wix records. The buyer can recheck the
+  // cart around checkout creation, but Wix provides no atomic check-and-redirect for that snapshot.
+  const latest = await readSameCart();
+  if (!hasProductPrices(latest.lineItems)) return null;
+  const latestFee = cartDelivery(latest.lineItems, areas, required);
+  if (latestFee?.area.id !== fee?.area.id || latestFee?.price !== fee?.price || (latestFee && !latestFee.valid)) {
+    throw new Error("Delivery fee changed before checkout.");
+  }
+  if (cart.revision !== latest.revision || merchandise !== merchandiseSignature(latest.lineItems)) {
+    throw new Error("Cart changed before checkout.");
+  }
+  return created;
+}

@@ -54,11 +54,11 @@ const withTimeout = <T,>(work: Promise<T>, ms: number): Promise<T> =>
 
 const AuthForm = ({
   initialMode = "LOGIN",
-  watches,
+  watches = [],
   initialCaptcha = false,
 }: {
   initialMode?: AuthMode;
-  watches: ShowcaseWatch[];
+  watches?: ShowcaseWatch[];
   initialCaptcha?: boolean;
 }) => {
   const wixClient = useWixClient();
@@ -315,10 +315,10 @@ const AuthForm = ({
 
   return (
     <div className="px-4 py-6 md:px-8 lg:px-16 lg:py-12 xl:px-32 2xl:px-64">
-      <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2 lg:gap-12">
-        <AuthShowcase watches={watches} className="h-64 sm:h-72 lg:h-auto lg:min-h-[32rem]" />
+      <div className={`mx-auto grid max-w-5xl gap-6 lg:gap-12 ${watches.length > 0 ? "lg:grid-cols-2" : ""}`}>
+        {watches.length > 0 && <AuthShowcase watches={watches} className="h-64 sm:h-72 lg:h-auto lg:min-h-[32rem]" />}
 
-        <div className="flex flex-col justify-center">
+        <div className={`flex flex-col justify-center ${watches.length > 0 ? "" : "mx-auto w-full max-w-xl"}`}>
           <form onSubmit={handleSubmit} className="flex flex-col gap-5">
             <div>
               <h1 ref={heading} tabIndex={-1} className="font-display text-3xl font-bold focus:outline-none">
