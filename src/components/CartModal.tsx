@@ -12,7 +12,7 @@ import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
-import { SITE_URL } from "@/lib/site";
+import { WIX_CHECKOUT_RETURN_ORIGIN } from "@/lib/site";
 
 interface CartModalProps {
   onClose: () => void;
@@ -65,12 +65,8 @@ const CartModal = ({ onClose }: CartModalProps) => {
       const { redirectSession } =
         await wixClient.redirects.createRedirectSession({
           ecomCheckout: { checkoutId: checkout.checkoutId },
-          callbacks: {
-            postFlowUrl: SITE_URL,
-            thankYouPageUrl: `${SITE_URL}/success`,
-          },
+          callbacks: { postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN, thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success` },
         });
-
       if (redirectSession?.fullUrl) {
         window.location.href = redirectSession.fullUrl;
       }
