@@ -19,9 +19,14 @@ describe("Mwaleo contact configuration", () => {
     expect((await import("./contact")).WHATSAPP_URL).toBe("https://wa.me/254700000000");
   });
 
-  it("rejects a value that is not an international number", async () => {
-    vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", "0700 000 000");
-    expect((await import("./contact")).WHATSAPP_URL).toBeUndefined();
+  it("uses the confirmed WhatsApp number when its override is malformed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", "+254717338060");
+    expect((await import("./contact")).WHATSAPP_URL).toBe("https://wa.me/254717338060");
+  });
+
+  it("uses the confirmed phone number when its override is malformed", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", "0700 000 000");
+    expect((await import("./contact")).PHONE_URL).toBe("tel:+254717338060");
   });
 
   it("allows WhatsApp and call numbers to be overridden independently", async () => {
