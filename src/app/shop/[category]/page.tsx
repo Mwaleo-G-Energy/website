@@ -13,6 +13,7 @@ import {
   legacyCategoryTarget,
   pendingLaunchCategory,
   retiredCategoryTarget,
+  storeSlugFor,
   type CategoryPage,
 } from "@/lib/categoryPages";
 
@@ -79,6 +80,9 @@ export default async function CategoryPageRoute({ params, searchParams }: Props)
   const category = findCategory(categories, slug);
   if (!category) {
     const pending = pendingLaunchCategory(slug);
+    // The store has this category at a numbered address: one address per category, so the plain one moves there.
+    const real = pending ? storeSlugFor(categories, slug) : null;
+    if (real && real !== slug) permanentRedirect(categoryHref(real));
     if (pending) return ShopListing({ category: pending, categories, searchParams: {}, pendingCategory: true });
     const moved = retiredCategoryTarget(slug);
     if (moved) permanentRedirect(moved);

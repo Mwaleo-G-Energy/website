@@ -30,7 +30,28 @@ export const pendingLaunchCategory = (slug: string): CategoryPage | undefined =>
   return category && { ...category, id: "", seoTitle: null, seoDescription: null };
 };
 
-export type SeoTag = { type?: string; children?: string; props?: { name?: string; content?: string }; disabled?: boolean };
+// Wix adds "-1" to a category address when the plain one was already used, so the store's "Off-grid inverters" can live at
+// /shop/off-grid-inverters-1. This is the address the store really uses for a launch category: the plain one if it exists,
+// otherwise the same address with a number added. Null when the store has no such category yet.
+export const storeSlugFor = (categories: CategoryPage[], slug: string): string | null => {
+  if (categories.some((c) => c.slug === slug)) return slug;
+  const numbered = categories.find((c) => c.slug.startsWith(`${slug}-`) && /^\d+$/.test(c.slug.slice(slug.length + 1)));
+  return numbered?.slug ?? null;
+};
+
+// The pills above a listing: the launch categories in their order, each once at the store's address, then any other category the store has.
+export const categoryChips = (categories: CategoryPage[]): { name: string; slug: string }[] => {
+  const used = new Set<string>();
+  const launch = LAUNCH_CATEGORIES.map(({ name, slug }) => {
+    const real = storeSlugFor(categories, slug);
+    if (real) used.add(real);
+    return { name: categories.find((c) => c.slug === real)?.name ?? name, slug: real ?? slug };
+  });
+  const others = categories.filter((c) => c.slug !== ALL_PRODUCTS_SLUG && !used.has(c.slug)).map(({ name, slug }) => ({ name, slug }));
+  return [...launch, ...others];
+};
+
+export type SeoTag ={ type?: string; children?: string; props?: { name?: string; content?: string }; disabled?: boolean };
 type WixCategory = { id?: string; name?: string; slug?: string; description?: string; seoData?: { tags?: SeoTag[] } };
 
 export const seoOf = (tags: SeoTag[] | undefined): { title: string | null; description: string | null } => {

@@ -2,12 +2,14 @@ import { describe, expect, it } from "vitest";
 import {
   CATEGORIES_QUERY_URL,
   categoryDescription,
+  categoryChips,
   categoryHref,
   categoryTitle,
   findCategory,
   hasFilters,
   legacyCategoryTarget,
   retiredCategoryTarget,
+  storeSlugFor,
   loadCategoryPages,
   type CategoryPage,
 } from "@/lib/categoryPages";
@@ -182,5 +184,51 @@ describe("a page with filters or a search", () => {
     expect(hasFilters({})).toBe(false);
     expect(hasFilters({ page: "2" })).toBe(false);
     expect(hasFilters({ name: "" })).toBe(false);
+  });
+});
+
+const store = (slug: string, name = slug): CategoryPage => ({ id: slug, name, slug, description: "", seoTitle: null, seoDescription: null });
+
+describe("the store's own address for a launch category", () => {
+  it("is the launch address itself when the store uses it", () => {
+    expect(storeSlugFor([store("off-grid-inverters")], "off-grid-inverters")).toBe("off-grid-inverters");
+  });
+
+  it("is the numbered address Wix gave the category when the plain one was taken", () => {
+    expect(storeSlugFor([store("off-grid-inverters-1")], "off-grid-inverters")).toBe("off-grid-inverters-1");
+  });
+
+  it("prefers the plain address when the store has both", () => {
+    expect(storeSlugFor([store("lithium-batteries-1"), store("lithium-batteries")], "lithium-batteries")).toBe("lithium-batteries");
+  });
+
+  it("is null when the store has no such category, and ignores look-alike names", () => {
+    expect(storeSlugFor([], "solar-kits")).toBeNull();
+    expect(storeSlugFor([store("solar-kits-pro"), store("solar-kits-1a")], "solar-kits")).toBeNull();
+  });
+});
+
+describe("the category pills", () => {
+  it("shows each launch category once, at the address the store uses", () => {
+    const chips = categoryChips([store("off-grid-inverters-1", "Off-grid inverters"), store("lithium-batteries-1", "Lithium batteries")]);
+    expect(chips.filter((c) => c.name === "Off-grid inverters")).toEqual([{ name: "Off-grid inverters", slug: "off-grid-inverters-1" }]);
+    expect(chips.filter((c) => c.name === "Lithium batteries")).toEqual([{ name: "Lithium batteries", slug: "lithium-batteries-1" }]);
+  });
+
+  it("keeps the launch order and adds the store's other categories after them", () => {
+    const chips = categoryChips([store("gel-batteries-1", "Gel batteries"), store("off-grid-inverters-1", "Off-grid inverters"), store("hybrid-inverters", "Hybrid inverters")]);
+    expect(chips.map((c) => c.slug)).toEqual([
+      "off-grid-inverters-1",
+      "lithium-batteries",
+      "solar-kits",
+      "lead-acid-batteries",
+      "solar-panels",
+      "gel-batteries-1",
+      "hybrid-inverters",
+    ]);
+  });
+
+  it("leaves out the whole-shop category", () => {
+    expect(categoryChips([store("all-products", "All Products")]).some((c) => c.slug === "all-products")).toBe(false);
   });
 });

@@ -183,3 +183,42 @@ describe("a category page's metadata", () => {
     expect((await meta("no-such-category")).robots).toMatchObject({ index: false });
   });
 });
+
+describe("a launch category the store addresses with a number", () => {
+  const added = [
+    { id: "o", name: "Off-grid inverters", slug: "off-grid-inverters-1", description: "" },
+    { id: "l", name: "Lithium batteries", slug: "lithium-batteries-1", description: "" },
+  ];
+  const withNumbered = async (run: () => Promise<void>) => {
+    categoriesList.push(...added);
+    try {
+      await run();
+    } finally {
+      categoriesList.splice(categoriesList.length - added.length, added.length);
+    }
+  };
+
+  it("sends the plain address to the store's address once", async () => {
+    await withNumbered(async () => {
+      await expect(CategoryPage(props("off-grid-inverters"))).rejects.toThrow("NEXT_REDIRECT /shop/off-grid-inverters-1");
+    });
+  });
+
+  it("still says coming soon for a launch category the store does not have", async () => {
+    await withNumbered(async () => {
+      expect(await render("solar-kits")).toContain("Coming soon.");
+    });
+  });
+
+  it("shows one pill for each, and the real page lists its products", async () => {
+    await withNumbered(async () => {
+      productList.mockClear();
+      const html = await render("off-grid-inverters-1");
+      expect(html.match(/>Off-grid inverters</g)?.length ?? 0).toBeGreaterThanOrEqual(1);
+      expect(html).not.toContain('href="/shop/off-grid-inverters"');
+      expect(html).toContain('href="/shop/lithium-batteries-1"');
+      expect(html).not.toContain('href="/shop/lithium-batteries"');
+      expect(productList).toHaveBeenCalledWith(expect.objectContaining({ categoryId: "o" }));
+    });
+  });
+});
