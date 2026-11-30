@@ -34,12 +34,13 @@ describe("ProductList", () => {
     expect(listProducts).toHaveBeenLastCalledWith(expect.any(Function), expect.objectContaining({ onSale: undefined }));
   });
 
-  it("puts a product-specific quote and call link under each listing card", async () => {
+  it("puts a product-specific WhatsApp quote link under each listing card", async () => {
     listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
     const html = await render({});
     expect(html).toContain("Get a WhatsApp quote");
     expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
-    expect(html).toContain('href="tel:+254717338060"');
+    expect(html).not.toContain("Call Mwaleo");
+    expect(html).not.toContain("tel:");
   });
 
   it("says so when the list is empty, using the page's own message when it has one", async () => {

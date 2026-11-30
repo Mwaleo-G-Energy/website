@@ -5,7 +5,6 @@ import OrderOnWhatsApp from "@/components/OrderOnWhatsApp";
 vi.mock("@/lib/contact", () => ({
   WHATSAPP_NUMBER: "254700000000",
   WHATSAPP_URL: "https://wa.me/254700000000",
-  PHONE_URL: "tel:+254717338060",
 }));
 
 const html = renderToStaticMarkup(
@@ -33,9 +32,9 @@ describe("OrderOnWhatsApp", () => {
     expect(html).toMatch(/min-h-1[12]|min-h-\[4[4-8]px\]|h-1[12]/);
   });
 
-  it("offers a call link for the same product", () => {
-    expect(html).toContain('href="tel:+254717338060"');
-    expect(html).toContain('aria-label="Call Mwaleo about Naviforce NF9269"');
+  it("keeps product calls on WhatsApp instead of adding a second action", () => {
+    expect(html).not.toContain("Call Mwaleo");
+    expect(html).not.toContain("tel:");
   });
 
   it("uses colours that work in the light and dark themes, and no pink", () => {
