@@ -1,7 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import ContactPage from "@/app/contact/page";
-vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_ADDRESS: "Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD" }));
+vi.mock("@/lib/contact", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/contact")>()),
+  WHATSAPP_URL: "https://wa.me/254717338060",
+  PHONE_URL: "tel:+254717338060",
+}));
 
 const html = renderToStaticMarkup(<ContactPage />);
 

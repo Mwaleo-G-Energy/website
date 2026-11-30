@@ -17,6 +17,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import ProductList from "@/components/ProductList";
+import { SITE_URL } from "@/lib/site";
 
 const card = { id: "1", slug: "a", name: "A", imageUrl: null, hoverImageUrl: null, priceLabel: "KES 1", compareAtLabel: null, discountPercent: null };
 const render = async (props: Record<string, unknown>) =>
@@ -37,7 +38,7 @@ describe("ProductList", () => {
     listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
     const html = await render({});
     expect(html).toContain("Get a WhatsApp quote");
-    expect(html).toContain("https%3A%2F%2Fmwaleogreenenergy.co.ke%2Fa");
+    expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
     expect(html).toContain('href="tel:+254717338060"');
   });
 
