@@ -64,7 +64,7 @@ describe("Footer", () => {
 
   it("shows the confirmed locality and leaves out unconfirmed contact details", async () => {
     const html = await render();
-    expect(html).toContain("Nairobi CBD");
+    expect(html).toContain("Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD");
     expect(html).not.toMatch(/Stanbank House|watchfusion|mailto:|tel:|wa\.me/i);
   });
 
@@ -84,8 +84,8 @@ describe("Footer", () => {
     expect(await render()).toMatch(/^<footer/);
   });
 
-  it("groups the locality in an address landmark", async () => {
-    expect(await render()).toMatch(/<address[^>]*><p>Nairobi CBD<\/p><\/address>/);
+  it("groups the full shop address in an address landmark", async () => {
+    expect(await render()).toMatch(/<address[^>]*><p>Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD<\/p><\/address>/);
   });
 
   it("centres the brand, the link columns, the details and the copyright on a phone, and keeps them left aligned from tablet width up", async () => {

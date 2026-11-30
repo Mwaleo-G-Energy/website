@@ -242,7 +242,7 @@ describe("organizationJsonLd", () => {
     expect(ld["@type"]).toBe("Store");
     expect(ld.name).toBe(SITE_NAME);
     expect(ld.url).toBe(SITE_URL);
-    expect(ld.address).toEqual({ "@type": "PostalAddress", addressLocality: "Nairobi", addressCountry: "KE" });
+    expect(ld.address).toEqual({ "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi CBD", addressCountry: "KE" });
     for (const field of ["telephone", "email", "sameAs", "openingHoursSpecification"]) {
       expect(ld).not.toHaveProperty(field);
     }

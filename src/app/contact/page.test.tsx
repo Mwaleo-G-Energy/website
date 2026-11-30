@@ -7,7 +7,7 @@ const html = renderToStaticMarkup(<ContactPage />);
 describe("Contact page", () => {
   it("shows Mwaleo and the confirmed locality without inherited contact details", () => {
     expect(html).toContain("Contact Mwaleo Green Energy");
-    expect(html).toContain("Nairobi CBD");
+    expect(html).toContain("Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD");
     expect(html).not.toMatch(/Stanbank House|watchfusion|mailto:|tel:|wa\.me/i);
   });
 
