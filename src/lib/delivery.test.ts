@@ -107,8 +107,11 @@ describe("delivery cart line", () => {
     expect(deliveryLineName(area).startsWith(DELIVERY_PREFIX)).toBe(true);
   });
 
-  it("is recognised by its name, and a product is not mistaken for it", () => {
-    expect(isDeliveryLine({ productName: { original: "Delivery: Gigiri, Limuru Road" } })).toBe(true);
+  it("recognises a custom delivery item and keeps a catalogue product with the same name", () => {
+    const fee = { customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" } };
+    expect(isDeliveryLine(fee)).toBe(true);
+    expect(isDeliveryLine({ ...fee, customLineItem: false })).toBe(false);
+    expect(isDeliveryLine({ ...fee, catalogReference: { catalogItemId: "inverter" } })).toBe(false);
     expect(isDeliveryLine({ productName: { original: "Naviforce NF9269" } })).toBe(false);
     expect(isDeliveryLine({ productName: { original: "Home Delivery Kit" } })).toBe(false);
     expect(isDeliveryLine({})).toBe(false);
@@ -124,7 +127,7 @@ describe("formatKes", () => {
 
 describe("needsDeliveryArea", () => {
   const product = { productName: { original: "Watch" } };
-  const fee = { productName: { original: "Delivery: Gigiri, Limuru Road" } };
+  const fee = { customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" } };
 
   it("lets checkout through when the shop could not add the fee, so a fault never stops a sale", () => {
     expect(needsDeliveryArea(true, [product], true)).toBe(false);
@@ -174,7 +177,7 @@ describe("free delivery", () => {
 describe("feeToRefresh", () => {
   const gigiri = areas.find((a) => a.place === "Gigiri")!;
   const watch = (amount: string, quantity = 1) => ({ productName: { original: "Watch" }, price: { amount }, quantity });
-  const fee = (amount: string) => ({ productName: { original: deliveryLineName(gigiri) }, price: { amount }, quantity: 1 });
+  const fee = (amount: string) => ({ customLineItem: true, productName: { original: deliveryLineName(gigiri) }, price: { amount }, quantity: 1 });
 
   it("asks for a refresh when the basket has gone over the line but the fee is still charged", () => {
     expect(feeToRefresh([watch("6500", 2), fee("450")], areas)).toEqual(gigiri);
@@ -197,7 +200,7 @@ describe("feeToRefresh", () => {
   it("does nothing without a delivery line, without products, or for an area the shop no longer lists", () => {
     expect(feeToRefresh([watch("20000")], areas)).toBeNull();
     expect(feeToRefresh([fee("450")], areas)).toBeNull();
-    expect(feeToRefresh([watch("20000"), { productName: { original: "Delivery: Mars, Red Road" }, price: { amount: "450" }, quantity: 1 }], areas)).toBeNull();
+    expect(feeToRefresh([watch("20000"), { customLineItem: true, productName: { original: "Delivery: Mars, Red Road" }, price: { amount: "450" }, quantity: 1 }], areas)).toBeNull();
   });
 
   it("does nothing when the fee's price cannot be read", () => {
