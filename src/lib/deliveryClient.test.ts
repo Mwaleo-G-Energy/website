@@ -12,6 +12,15 @@ describe("loadDeliveryOptions", () => {
     expect(await loadDeliveryOptions(answer({ enabled: true, areas }))).toEqual({ enabled: true, areas });
   });
 
+  it("asks for checkout rates without using the picker cache", async () => {
+    const fetch = vi.fn(answer({ enabled: false, areas: [] }));
+    await loadDeliveryOptions(fetch, true);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      "/api/delivery?checkout=1",
+      { cache: "no-store", signal: expect.any(AbortSignal) }
+    );
+  });
+
   it("is off when the server says it is off, errors, or sends nonsense", async () => {
     expect(await loadDeliveryOptions(answer({ enabled: false, areas: [] }))).toEqual({ enabled: false, areas: [] });
     expect(await loadDeliveryOptions(answer({}, 500))).toEqual({ enabled: false, areas: [] });

@@ -202,7 +202,11 @@ describe("listProducts", () => {
       actualPriceRange: { minValue: { amount: "0" }, maxValue: { amount: "0" } },
       compareAtPriceRange: { minValue: { amount: "500.00" }, maxValue: { amount: "500.00" } },
     });
-    expect((await listProducts(fakeFetch([free]).fetchLike, {})).items[0].discountPercent).toBeNull();
+    expect((await listProducts(fakeFetch([free]).fetchLike, {})).items[0]).toMatchObject({
+      priceLabel: "Price on request",
+      compareAtLabel: null,
+      discountPercent: null,
+    });
     const huge = wixProduct(2, {
       actualPriceRange: { minValue: { amount: "1.00" }, maxValue: { amount: "1.00" } },
       compareAtPriceRange: { minValue: { amount: "100000.00" }, maxValue: { amount: "100000.00" } },
@@ -240,7 +244,7 @@ describe("listProducts", () => {
     expect(page.items[0]).toMatchObject({
       imageUrl: null,
       hoverImageUrl: null,
-      priceLabel: "",
+      priceLabel: "Price on request",
     });
   });
 

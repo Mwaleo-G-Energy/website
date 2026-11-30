@@ -3,6 +3,7 @@
 // so listing goes through the V3 product search instead.
 // Docs: https://dev.wix.com/docs/api-reference/business-solutions/stores/catalog-v3/products-v3/search-products
 
+import { positivePrice, QUOTE_PRICE_LABEL } from "./purchasePrice";
 import { roundBounds, type Bounds } from "@/lib/priceRange";
 
 export const PRODUCTS_SEARCH_URL = "https://www.wixapis.com/stores/v3/products/search";
@@ -156,10 +157,10 @@ type WixProduct = {
 const formatKes = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 const priceLabel = (product: WixProduct): string => {
-  const min = Number(product.actualPriceRange?.minValue?.amount);
-  if (!Number.isFinite(min)) return "";
-  const max = Number(product.actualPriceRange?.maxValue?.amount);
-  const prefix = Number.isFinite(max) && max > min ? "From " : "";
+  const min = positivePrice(product.actualPriceRange?.minValue?.amount);
+  if (min === null) return QUOTE_PRICE_LABEL;
+  const max = positivePrice(product.actualPriceRange?.maxValue?.amount);
+  const prefix = max !== null && max > min ? "From " : "";
   return `${prefix}KES ${formatKes(min)}`;
 };
 
@@ -168,11 +169,11 @@ const priceLabel = (product: WixProduct): string => {
 // variant than the cheapest one. A saving under 1% is not shown, and the percent never reaches 100.
 const saleInfo = (product: WixProduct): { compareAtLabel: string | null; discountPercent: number | null } => {
   const none = { compareAtLabel: null, discountPercent: null };
-  const price = Number(product.actualPriceRange?.minValue?.amount);
-  const top = Number(product.actualPriceRange?.maxValue?.amount);
-  const was = Number(product.compareAtPriceRange?.minValue?.amount);
-  if (!Number.isFinite(price) || !Number.isFinite(was) || price <= 0 || was <= price) return none;
-  if (Number.isFinite(top) && top !== price) return none;
+  const price = positivePrice(product.actualPriceRange?.minValue?.amount);
+  const top = positivePrice(product.actualPriceRange?.maxValue?.amount);
+  const was = positivePrice(product.compareAtPriceRange?.minValue?.amount);
+  if (price === null || was === null || was <= price) return none;
+  if (top !== null && top !== price) return none;
   const percent = Math.min(99, Math.round((1 - price / was) * 100));
   if (percent < 1) return none;
   return { compareAtLabel: `KES ${formatKes(was)}`, discountPercent: percent };
@@ -200,8 +201,8 @@ export const getPriceBounds = async (fetchLike: FetchLike): Promise<Bounds | nul
     const json = await response.json();
     if (!Array.isArray(json.products)) return null;
     const prices = (json.products as WixProduct[])
-      .map((p) => Number(p.actualPriceRange?.minValue?.amount))
-      .filter((n) => Number.isFinite(n));
+      .map((p) => positivePrice(p.actualPriceRange?.minValue?.amount))
+      .filter((n): n is number => n !== null);
     if (prices.length === 0) return null;
     return roundBounds(Math.min(...prices), Math.max(...prices));
   } catch {
