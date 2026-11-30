@@ -91,10 +91,11 @@ describe("buildSearchBody", () => {
     ]);
   });
 
-  it("maps name and product type", () => {
+  it("maps product type, and leaves the name search to the shop", () => {
     const { filter } = buildSearchBody({ name: "Navi", type: "digital" }).search;
-    expect(filter?.$and).toContainEqual({ name: { $startsWith: "Navi" } });
-    expect(filter?.$and).toContainEqual({ productType: { $eq: "DIGITAL" } });
+    expect(filter?.$and).toEqual([{ productType: { $eq: "DIGITAL" } }]);
+    expect(JSON.stringify(buildSearchBody({ name: "Navi" }))).not.toContain("startsWith");
+    expect(buildSearchBody({ name: "Navi" }).search.filter).toBeUndefined();
   });
 
   it("maps the sort choices the filter form offers", () => {
@@ -123,7 +124,6 @@ describe("buildSearchBody", () => {
       type: ["physical", "digital"],
       min: ["1000", "2000"],
     }).search;
-    expect(filter?.$and).toContainEqual({ name: { $startsWith: "Navi" } });
     expect(filter?.$and).toContainEqual({ productType: { $eq: "PHYSICAL" } });
     expect(filter?.$and).toContainEqual({ "actualPriceRange.minValue.amount": { $gte: "1000" } });
     expect(buildSearchBody({ sort: ["asc price", "desc name"] }).search.sort).toHaveLength(1);
@@ -357,6 +357,41 @@ describe("categoryHasProducts", () => {
       throw new Error("network");
     };
     expect(await categoryHasProducts(down, CATEGORY)).toBe(true);
+  });
+});
+
+describe("searching by name", () => {
+  const named = (n: number, name: string) => wixProduct(n, { name, slug: `p-${n}` });
+  const catalogue = [
+    named(1, "6kW Off-Grid Solar Inverter for Home and Business (IVEM6048-II)"),
+    named(2, "3kW Off-Grid Inverter (IVCM3024)"),
+    named(3, "12V 200Ah Deep-Cycle Gel Battery (GEL200)"),
+  ];
+
+  it("finds a model code anywhere in the name, not just at the start", async () => {
+    const page = await listProducts(fakeFetch(catalogue).fetchLike, { name: "IVEM6048-II" });
+    expect(page.items.map((i) => i.slug)).toEqual(["p-1"]);
+  });
+
+  it("finds by part of a code, ignoring case, spaces and hyphens", async () => {
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "ivem 6048" })).items.map((i) => i.slug)).toEqual(["p-1"]);
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "gel 200" })).items.map((i) => i.slug)).toEqual(["p-3"]);
+  });
+
+  it("keeps every product when the search is empty, and gives an empty page when nothing matches", async () => {
+    expect((await listProducts(fakeFetch(catalogue).fetchLike, { name: "  " })).items).toHaveLength(3);
+    const none = await listProducts(fakeFetch(catalogue).fetchLike, { name: "zzz" });
+    expect(none).toMatchObject({ items: [], hasNext: false, hasPrev: false });
+  });
+
+  it("pages over the matches, not over the whole catalogue", async () => {
+    const many = Array.from({ length: 5 }, (_, i) => named(i + 10, `Felicity Inverter ${i}`));
+    const first = await listProducts(fakeFetch([...many, ...catalogue]).fetchLike, { name: "felicity", limit: 2 });
+    expect(first.items).toHaveLength(2);
+    expect(first.hasNext).toBe(true);
+    const last = await listProducts(fakeFetch([...many, ...catalogue]).fetchLike, { name: "felicity", limit: 2, page: 2 });
+    expect(last.items).toHaveLength(1);
+    expect(last.hasNext).toBe(false);
   });
 });
 

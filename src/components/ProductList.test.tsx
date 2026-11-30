@@ -37,7 +37,8 @@ describe("ProductList", () => {
   it("puts a product-specific WhatsApp quote link under each listing card", async () => {
     listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
     const html = await render({});
-    expect(html).toContain("Get a WhatsApp quote");
+    expect(html).toContain("WhatsApp quote");
+    expect(html).not.toContain("Get a WhatsApp quote");
     expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
     expect(html).not.toContain("Call Mwaleo");
     expect(html).not.toContain("tel:");

@@ -5,6 +5,7 @@
 
 import { positivePrice, QUOTE_PRICE_LABEL } from "./purchasePrice";
 import { roundBounds, type Bounds } from "@/lib/priceRange";
+import { nameMatchesSearch } from "@/lib/modelSearch";
 
 export const PRODUCTS_SEARCH_URL = "https://www.wixapis.com/stores/v3/products/search";
 
@@ -104,8 +105,8 @@ export const buildSearchBody = (params: ProductListParams): SearchBody => {
     });
   }
 
-  const name = asText(params.name)?.trim();
-  if (name) conditions.push({ name: { $startsWith: name } });
+  // The name search is not sent to Wix, which can only match the start of a name. listProducts applies it, so a model code
+  // at the end of a long name is found too.
 
   const typeKey = asText(params.type)?.toLowerCase() ?? "";
   if (has(PRODUCT_TYPES, typeKey)) {
@@ -252,7 +253,9 @@ export const listProducts = async (
     throw new Error("Wix product search returned an unexpected response");
   }
   const found: WixProduct[] = json.products;
-  const all = params.onSale ? found.filter((product) => saleInfo(product).discountPercent !== null) : found;
+  const search = asText(params.name)?.trim() ?? "";
+  const named = search ? found.filter((product) => nameMatchesSearch(product.name, search)) : found;
+  const all = params.onSale ? named.filter((product) => saleInfo(product).discountPercent !== null) : named;
   const start = page * limit;
   return {
     items: all.slice(start, start + limit).map(toCard),

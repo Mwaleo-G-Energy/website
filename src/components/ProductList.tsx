@@ -80,7 +80,7 @@ const ProductList = async ({
             {page.items.map((product) => (
                 <div key={product.id} className="flex min-w-0 flex-col gap-2">
                     <ProductCardView product={product} />
-                    <OrderOnWhatsApp name={product.name} url={`${SITE_URL}/${product.slug}`} />
+                    <OrderOnWhatsApp compact name={product.name} url={`${SITE_URL}/${product.slug}`} />
                 </div>
             ))}
             <Pagination
