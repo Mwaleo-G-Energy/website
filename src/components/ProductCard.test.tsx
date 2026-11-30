@@ -22,6 +22,13 @@ describe("ProductCardView", () => {
     expect(render(card())).toContain('href="/naviforce-nf9269"');
   });
 
+  it("sizes the name box to exactly two lines at any font size, so no sliver of a third line shows", () => {
+    const nameTag = render(card()).match(/<h3[^>]*>/)?.[0] ?? "";
+    expect(nameTag).toContain("min-h-[2.75em]");
+    expect(nameTag).not.toMatch(/min-h-\[[\d.]+rem\]/);
+    expect(nameTag).toContain("leading-snug");
+  });
+
   it("shows the name over at most two lines and the price on a line of its own", () => {
     const html = render(card());
     const nameTag = html.match(/<h3[^>]*>/)?.[0] ?? "";

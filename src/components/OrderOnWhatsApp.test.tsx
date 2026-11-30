@@ -41,4 +41,28 @@ describe("OrderOnWhatsApp", () => {
     expect(html).not.toMatch(/pink|rose|fuchsia/);
     expect(html).toContain("text-gray-900");
   });
+
+  it("marks itself so the floating chat icon can stay clear of it", () => {
+    expect(html).toContain("data-wa-cta");
+  });
+
+  describe("on a product card", () => {
+    const card = renderToStaticMarkup(<OrderOnWhatsApp compact name="Felicity IVEM6048-II" url="https://x/p" />);
+
+    it("keeps the label short enough for one line on a narrow phone", () => {
+      expect(card).toMatch(/>\s*WhatsApp quote\s*</);
+      expect(card).not.toContain("Get a WhatsApp quote<");
+      expect(card).toContain("whitespace-nowrap");
+      expect(card).toContain("text-sm");
+    });
+
+    it("names itself for a screen reader starting with the words on the button", () => {
+      expect(card).toMatch(/aria-label="WhatsApp quote: Felicity IVEM6048-II \(opens in a new tab\)"/);
+    });
+
+    it("is still tall enough to tap, and still marked", () => {
+      expect(card).toMatch(/min-h-12/);
+      expect(card).toContain("data-wa-cta");
+    });
+  });
 });
