@@ -25,7 +25,8 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
     const hasManagedOptions = Boolean(product?.productOptions?.length) && product?.manageVariants !== false;
     const variants = product?.variants?.filter(variant => variant.variant?.visible !== false) ?? [];
     const singlePrice = !hasManagedOptions || (
-        variants.length > 0 && variants.every(variant => productPrice(variant.variant?.priceData) === price)
+        product?.completeVariantPrices && variants.length > 0 &&
+        variants.every(variant => variant._id && productPrice(variant.variant?.priceData) === price)
     );
     return {
         name: product?.name ?? "",
@@ -45,16 +46,38 @@ const findProduct = async (slug: string) => {
     const wixClient = await wixClientServer();
     const products = await wixClient.products.queryProducts().eq("slug", slug).find();
     const product = products.items[0];
-    if (!product?._id || !product.productOptions?.length || product.manageVariants === false || product.variants?.length) {
-        return product;
+    if (!product) return undefined;
+    if (!product._id || !product.productOptions?.length || product.manageVariants === false) {
+        return { ...product, completeVariantPrices: false };
     }
 
     try {
-        const { variants } = await wixClient.products.queryProductVariants(product._id);
-        return { ...product, variants };
+        const limit = 100;
+        const variants: NonNullable<typeof product.variants> = [];
+        const ids = new Set<string>();
+        while (true) {
+            const result = await wixClient.products.queryProductVariants(product._id, {
+                paging: { limit, offset: variants.length },
+            });
+            const { variants: page } = result;
+            const total = result.totalResults ??
+                ("totalCount" in result && typeof result.totalCount === "number" ? result.totalCount : undefined);
+            if (!Array.isArray(page)) throw new Error("Wix did not return product variants.");
+            for (const variant of page) {
+                if (!variant._id || ids.has(variant._id)) throw new Error("Wix returned an invalid variant page.");
+                ids.add(variant._id);
+                variants.push(variant);
+            }
+            if (total === undefined ? page.length < limit : variants.length === total) {
+                return { ...product, variants, completeVariantPrices: true };
+            }
+            if (page.length === 0 || (total !== undefined && variants.length > total)) {
+                throw new Error("Wix returned an incomplete variant list.");
+            }
+        }
     } catch (err) {
         console.error("Could not load product variant prices:", err);
-        return product;
+        return { ...product, completeVariantPrices: false };
     }
 };
 

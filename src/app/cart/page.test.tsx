@@ -104,9 +104,10 @@ describe("Cart page when delivery fees are on", () => {
     expect(hint).toContain("text-gray-600");
   });
 
-  it("looks at the delivery fee one last time before it opens checkout, in the cart page and in the pop-up", () => {
-    expect(readFileSync("src/app/cart/page.tsx", "utf8")).toContain("ensureFeeMatchesBasket");
-    expect(readFileSync("src/components/CartModal.tsx", "utf8")).toContain("ensureFeeMatchesBasket");
+  it("uses the shared price and delivery verification on the cart page and in the pop-up", () => {
+    for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
+      expect(readFileSync(path, "utf8")).toMatch(/await createPricedCheckout\([\s\S]+?delivery\.enabled \? delivery : undefined/);
+    }
   });
 });
 

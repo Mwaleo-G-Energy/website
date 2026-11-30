@@ -10,7 +10,6 @@ import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
-import { ensureFeeMatchesBasket } from "@/lib/feeSync";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
 
@@ -46,18 +45,10 @@ const CartModal = ({ onClose }: CartModalProps) => {
     return;
   }
   try {
-    // A shopper who changed the basket and tapped Checkout at once can be ahead of the automatic re-pricing of the delivery fee.
-    if (delivery.enabled) {
-      await ensureFeeMatchesBasket({
-        getLines: () => useCartStore.getState().cart.lineItems ?? [],
-        areas: delivery.areas,
-        choose: delivery.choose,
-        getCart: () => getCart(wixClient),
-      });
-    }
     const checkout = await createPricedCheckout(
       (url, init) => wixClient.fetchWithAuth(url, init),
-      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB })
+      () => wixClient.currentCart.createCheckoutFromCurrentCart({ channelType: currentCart.ChannelType.WEB }),
+      delivery.enabled ? delivery : undefined
     );
     if (!checkout) {
       await getCart(wixClient);
@@ -79,6 +70,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
     }
   } catch (err) {
     console.error(err);
+    await getCart(wixClient);
     setCheckoutError("Something went wrong during checkout. Please try again.");
   }
 };

@@ -1,12 +1,19 @@
-import { isDeliveryLine } from "./delivery";
+import { deliveryLineName, isDeliveryLine, isFreeDelivery, sumMoney, type DeliveryArea } from "./delivery";
+import { whenFeeSyncIdle } from "./feeSync";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
 export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
 
-export function positivePrice(value: string | number | undefined | null): number | null {
+function moneyAmount(value: string | number | undefined | null): number | null {
+  if (value == null) return null;
   if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
   const amount = Number(value);
-  return Number.isFinite(amount) && amount >= 0.01 ? amount : null;
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
+export function positivePrice(value: string | number | undefined | null): number | null {
+  const amount = moneyAmount(value);
+  return amount !== null && amount >= 0.01 ? amount : null;
 }
 
 type WixPrice = { price?: number | null; discountedPrice?: number | null };
@@ -41,14 +48,40 @@ export function cartHasPrices(lines: CartLine[]): boolean {
 
 type RefreshedItem = {
   customLineItem?: boolean;
+  source?: { catalogReference?: CartLine["catalogReference"] };
   name?: { original?: string | null };
-  pricing?: { priceUndetermined?: boolean; unitPrice?: { amount?: string | null } };
+  pricing?: {
+    priceUndetermined?: boolean;
+    unitPrice?: { amount?: string | null };
+    totalPrice?: { amount?: string | null };
+  };
 };
 
-export async function createPricedCheckout<T>(
+type CheckoutItem = CartLine & {
+  customLineItem?: boolean;
+  quantity?: number;
+  lineItemPrice?: { amount?: string | null };
+};
+
+type CheckoutDelivery = {
+  areas: DeliveryArea[];
+  choose: (area: DeliveryArea) => Promise<void>;
+  unavailable: boolean;
+};
+
+function expectedDeliveryFee(area: DeliveryArea, amounts: (string | null | undefined)[]): number {
+  if (amounts.some(amount => positivePrice(amount) === null)) {
+    throw new Error("Could not check the subtotal for delivery.");
+  }
+  return isFreeDelivery(sumMoney(amounts)) ? 0 : area.price;
+}
+
+export async function createPricedCheckout<T extends { checkoutId: string }>(
   fetchWithAuth: (url: string, init: RequestInit) => Promise<Response>,
-  createCheckout: () => Promise<T>
+  createCheckout: () => Promise<T>,
+  delivery?: CheckoutDelivery
 ): Promise<T | null> {
+  if (delivery) await whenFeeSyncIdle();
   // Refresh explicitly: a saved cart can still show yesterday's catalogue price.
   const response = await fetchWithAuth("https://www.wixapis.com/ecom/v2/carts/current/refresh", {
     method: "POST",
@@ -58,11 +91,45 @@ export async function createPricedCheckout<T>(
   if (!response.ok) throw new Error("Could not refresh cart prices.");
   const { cart } = await response.json() as { cart?: { lineItems?: RefreshedItem[] } };
   if (!Array.isArray(cart?.lineItems)) throw new Error("Wix did not return cart items.");
-  const products = cart.lineItems.filter(line =>
-    !(line.customLineItem === true && isDeliveryLine({ productName: line.name }))
-  );
+  const isCartFee = (line: RefreshedItem) =>
+    line.customLineItem === true && !line.source?.catalogReference?.catalogItemId && isDeliveryLine({ productName: line.name });
+  const products = cart.lineItems.filter(line => !isCartFee(line));
   if (!products.length || products.some(line =>
     line.pricing?.priceUndetermined || positivePrice(line.pricing?.unitPrice?.amount) === null
   )) return null;
-  return createCheckout();
+
+  if (delivery) {
+    const fee = cart.lineItems.find(isCartFee);
+    if (!fee && !delivery.unavailable) throw new Error("Choose a delivery area before checking out.");
+    const area = delivery.areas.find(area => deliveryLineName(area) === fee?.name?.original);
+    const totalPrices = products.map(line => line.pricing?.totalPrice?.amount);
+    if (area && moneyAmount(fee?.pricing?.unitPrice?.amount) !== expectedDeliveryFee(area, totalPrices)) {
+      await delivery.choose(area);
+    }
+  }
+
+  const created = await createCheckout();
+  // Creating a checkout can re-read a cart that changed after the refresh.
+  const checkoutResponse = await fetchWithAuth(
+    `https://www.wixapis.com/ecom/v1/checkouts/${encodeURIComponent(created.checkoutId)}`,
+    { method: "GET" }
+  );
+  if (!checkoutResponse.ok) throw new Error("Could not check the checkout prices.");
+  const { checkout } = await checkoutResponse.json() as { checkout?: { lineItems?: CheckoutItem[] } };
+  if (!Array.isArray(checkout?.lineItems)) throw new Error("Wix did not return checkout items.");
+  const isCheckoutFee = (line: CheckoutItem) =>
+    line.customLineItem === true && !line.catalogReference?.catalogItemId && isDeliveryLine(line);
+  const checkoutProducts = checkout.lineItems.filter(line => !isCheckoutFee(line));
+  if (!checkoutProducts.length || checkoutProducts.some(line => cartAmount(line) === null)) return null;
+
+  if (delivery) {
+    const fees = checkout.lineItems.filter(isCheckoutFee);
+    const fee = fees[0];
+    const area = delivery.areas.find(area => deliveryLineName(area) === fee?.productName?.original);
+    const totalPrices = checkoutProducts.map(line => line.lineItemPrice?.amount);
+    if (fees.length > 1 || (!fee && !delivery.unavailable) || (area &&
+      (fee.quantity !== 1 || moneyAmount(fee.price?.amount) !== expectedDeliveryFee(area, totalPrices))
+    )) throw new Error("Delivery fee changed before checkout.");
+  }
+  return created;
 }
