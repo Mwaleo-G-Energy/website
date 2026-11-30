@@ -138,6 +138,24 @@ export const buildSearchBody = (params: ProductListParams): SearchBody => {
   return body;
 };
 
+// Whether a category has at least one product. When the store cannot answer, it says yes: a hiccup must never take a page out of search.
+export const categoryHasProducts = async (fetchLike: FetchLike, categoryId: string): Promise<boolean> => {
+  try {
+    const body = buildSearchBody({ categoryId });
+    body.search.cursorPaging.limit = 1;
+    const response = await fetchLike(PRODUCTS_SEARCH_URL, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const json = await response.json().catch(() => ({}));
+    if (!response.ok || !Array.isArray(json?.products)) return true;
+    return json.products.length > 0;
+  } catch {
+    return true;
+  }
+};
+
 type WixProduct = {
   id: string;
   slug: string;

@@ -3,6 +3,7 @@ import {
   PRODUCTS_SEARCH_URL,
   getPriceBounds,
   buildSearchBody,
+  categoryHasProducts,
   listProducts,
   type FetchLike,
 } from "@/lib/storeProducts";
@@ -332,6 +333,30 @@ describe("getPriceBounds", () => {
     expect(await getPriceBounds(fetchWith([]))).toBeNull();
     expect(await getPriceBounds(fetchWith([priced("500")]))).toBeNull();
     expect(await getPriceBounds(async () => { throw new Error("down"); })).toBeNull();
+  });
+});
+
+describe("categoryHasProducts", () => {
+  it("asks Wix for a single product of the category", async () => {
+    const { fetchLike, calls } = fakeFetch([wixProduct(1)]);
+    expect(await categoryHasProducts(fetchLike, CATEGORY)).toBe(true);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].url).toBe(PRODUCTS_SEARCH_URL);
+    expect(calls[0].body.search.cursorPaging).toEqual({ limit: 1 });
+    expect(JSON.stringify(calls[0].body.search.filter)).toContain(CATEGORY);
+  });
+
+  it("is false when the category has no products", async () => {
+    expect(await categoryHasProducts(fakeFetch([]).fetchLike, CATEGORY)).toBe(false);
+  });
+
+  it("says yes when the store cannot answer, so a hiccup never takes a page out of search", async () => {
+    expect(await categoryHasProducts(fakeFetch([], 500).fetchLike, CATEGORY)).toBe(true);
+    expect(await categoryHasProducts(fakeFetch([], 200, { unexpected: true }).fetchLike, CATEGORY)).toBe(true);
+    const down: FetchLike = async () => {
+      throw new Error("network");
+    };
+    expect(await categoryHasProducts(down, CATEGORY)).toBe(true);
   });
 });
 
