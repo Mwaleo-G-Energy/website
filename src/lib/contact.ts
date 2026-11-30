@@ -9,4 +9,4 @@ export const WHATSAPP_NUMBER = internationalNumber(process.env.NEXT_PUBLIC_MWALE
 export const WHATSAPP_URL = WHATSAPP_NUMBER ? `https://wa.me/${WHATSAPP_NUMBER}` : undefined;
 export const PHONE_NUMBER = internationalNumber(process.env.NEXT_PUBLIC_MWALEO_PHONE_NUMBER, DEFAULT_CONTACT_NUMBER);
 export const PHONE_URL = PHONE_NUMBER ? `tel:+${PHONE_NUMBER}` : undefined;
-export const SHOP_LOCALITY = "Nairobi CBD";
+export const SHOP_ADDRESS = "Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD";

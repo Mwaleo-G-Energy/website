@@ -1,6 +1,10 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
+vi.mock("@/lib/contact", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/contact")>()),
+  WHATSAPP_URL: "https://wa.me/254717338060",
+  PHONE_URL: "tel:+254717338060",
+}));
 
 const categories = vi.hoisted(() => ({ list: [] as { name: string; slug: string }[] }));
 vi.mock("@/hooks/useCategories", () => ({ default: () => categories.list }));
@@ -65,7 +69,7 @@ describe("Footer", () => {
 
   it("shows the confirmed locality, WhatsApp and phone links", async () => {
     const html = await render();
-    expect(html).toContain("Nairobi CBD");
+    expect(html).toContain("Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD");
     expect(html).toContain('href="https://wa.me/254717338060"');
     expect(html).toContain('href="tel:+254717338060"');
     expect(html).not.toMatch(/Stanbank House|watchfusion/i);
@@ -87,8 +91,8 @@ describe("Footer", () => {
     expect(await render()).toMatch(/^<footer/);
   });
 
-  it("groups the locality in an address landmark", async () => {
-    expect(await render()).toMatch(/<address[^>]*><p>Nairobi CBD<\/p>[\s\S]*<\/address>/);
+  it("groups the full shop address in an address landmark", async () => {
+    expect(await render()).toMatch(/<address[^>]*><p>Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD<\/p>[\s\S]*<\/address>/);
   });
 
   it("centres the brand, the link columns, the details and the copyright on a phone, and keeps them left aligned from tablet width up", async () => {
