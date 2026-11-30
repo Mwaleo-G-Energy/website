@@ -14,7 +14,7 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
 - **Launch range: Felicity off-grid systems only** (in stock now), plus off-grid kits. Hybrid inverters, C&I storage and other lines come later, so the data model and navigation must allow new categories without code changes.
 - **Kits: yes.** The owner will send his kit list with prices (TBC). Each kit is one Wix product linking to its component products.
 - **Brand design (logo, colours, type) comes later, as a separate step.** Build with neutral placeholder design tokens that are easy to swap.
-- **Location:** Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD (TBC, taken from the old site).
+- **Location:** Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD (confirmed 2026-11-30).
   - Phone and WhatsApp: TBC.
   - EPRA licence class and number: TBC.
 - **Previous site:** hosted on Odoo, and possibly a WordPress site at mwaleosolarsolution.co.ke. It had corrupted prices and leftover template demo pages. Do not copy its content without checking it first.
