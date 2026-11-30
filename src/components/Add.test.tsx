@@ -7,7 +7,7 @@ vi.mock("@/hooks/useCartStore", () => ({ useCartStore: () => ({ addItem: () => {
 
 import Add from "@/components/Add";
 
-const render = (stockNumber: number) => renderToStaticMarkup(<Add productId="p" variantId="v" stockNumber={stockNumber} />);
+const render = (stockNumber: number) => renderToStaticMarkup(<Add productId="p" variantId="v" stockNumber={stockNumber} price={300} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 
 describe("Add (quantity row)", () => {
@@ -37,6 +37,12 @@ describe("Add (quantity row)", () => {
     expect(text(render(3))).toContain("Only 3 left");
     expect(text(render(12))).toContain("Only 12 left");
     expect(text(render(150))).toContain("In stock");
+  });
+
+  it("keeps stock visible and hides the purchase controls for quote-only products", () => {
+    const html = renderToStaticMarkup(<Add productId="p" variantId="v" stockNumber={8} price={null} />);
+    expect(text(html)).toContain("8 left");
+    expect(html).not.toContain("<button");
   });
 
   it("says when the product is sold out, and disables the button", () => {

@@ -1,4 +1,4 @@
-import { DELIVERY_PREFIX, areasFromRates, deliveryLineName, isFreeDelivery, sumMoney, type DeliveryArea, type DeliveryRate } from "@/lib/delivery";
+import { areasFromRates, deliveryLineName, hasFreeCartV2Delivery, isCartV2DeliveryLine, type CartV2DeliveryLine, type DeliveryArea, type DeliveryRate } from "@/lib/delivery";
 
 // What the delivery route does, with the outside world passed in so it can be tested.
 // Docs: https://dev.wix.com/docs/api-reference/business-solutions/e-commerce/purchase-flow/cart-v2/add-line-items
@@ -31,10 +31,8 @@ export const withoutDetail = <T extends Record<string, unknown>>(body: T, produc
   return rest;
 };
 
-// A line of the cart as Cart V2 returns it: `pricing.totalPrice` is the line's final price after discounts (unit price times quantity).
-type CartLine = { id?: string; name?: { original?: string }; pricing?: { totalPrice?: { amount?: string } } };
+type CartLine = CartV2DeliveryLine & { id?: string };
 const lines = (cart: { lineItems?: CartLine[] } | undefined): CartLine[] => cart?.lineItems ?? [];
-const isDelivery = (line: CartLine) => (line.name?.original ?? "").startsWith(DELIVERY_PREFIX);
 
 // The areas to offer. Off (and the shop works as before) when the secret is missing or the table cannot be read.
 export const listDelivery = async (
@@ -59,9 +57,9 @@ const readCart = async (deps: DeliveryDeps, cartId: string): Promise<CartRead> =
 };
 
 // Puts the chosen area's fee into the shopper's cart as one delivery line, replacing an earlier one.
-// The shopper sends only an area id. The price always comes from the shop's own table, and is nothing when the goods in the cart,
+// The shopper identifies the area. The price always comes from the shop's own table, and is nothing when the goods in the cart,
 // as the shop reads them from Wix, reach the free-delivery amount.
-export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): Promise<Result> => {
+export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown, areaName?: unknown): Promise<Result> => {
   if (typeof areaId !== "string" || areaId.length === 0 || areaId.length > 100) {
     return { status: 400, body: { error: "Choose a delivery area." } };
   }
@@ -72,8 +70,12 @@ export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): P
   } catch {
     return { status: 503, body: { error: "Delivery fees are not available right now.", unavailable: true } };
   }
-  const area = areas.find((a) => a.id === areaId);
-  if (!area) return { status: 404, body: { error: "We could not find that delivery area." } };
+  if (areas.length === 0) {
+    return { status: 503, body: { error: "Delivery fees are not available right now.", unavailable: true } };
+  }
+  // An area id includes its position within the rate row, which can change when the shop edits the row.
+  const area = areas.find((a) => a.id === areaId && (areaName === undefined || areaName === deliveryLineName(a)));
+  if (!area) return { status: 404, body: { error: "Choose a current delivery area before checking out.", areas } };
 
   const cartId = await deps.getCartId();
   if (!cartId) return { status: 409, body: { error: "Your cart is empty." } };
@@ -83,8 +85,8 @@ export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): P
   try {
     const read = await readCart(deps, cartId);
     if ("failed" in read) return { status: 502, body: { error: "We could not reach your cart.", unavailable: true, detail: read.failed } };
-    const oldIds = read.lines.filter(isDelivery).map((l) => l.id).filter((id): id is string => Boolean(id));
-    free = isFreeDelivery(sumMoney(read.lines.filter((l) => !isDelivery(l)).map((l) => l.pricing?.totalPrice?.amount)));
+    const oldIds = read.lines.filter(isCartV2DeliveryLine).map((l) => l.id).filter((id): id is string => Boolean(id));
+    free = hasFreeCartV2Delivery(read.lines);
     fee = free ? 0 : area.price;
 
     const add = await deps.adminFetch(`/ecom/v2/carts/${cartId}/add-line-items`, {
@@ -111,7 +113,7 @@ export const chooseDeliveryArea = async (deps: DeliveryDeps, areaId: unknown): P
 
     // Keep exactly one delivery line: the one just added. Anything else, including a line from a request
     // that ran at the same moment, goes. If that fails the new line is taken back out too, so the cart never holds two fees.
-    const after = lines((await add.json().catch(() => ({})))?.cart).filter(isDelivery);
+    const after = lines((await add.json().catch(() => ({})))?.cart).filter(isCartV2DeliveryLine);
     const newId = after.map((l) => l.id).filter((id): id is string => Boolean(id) && !oldIds.includes(id as string)).pop();
     const staleIds = newId ? after.map((l) => l.id).filter((id): id is string => Boolean(id) && id !== newId) : oldIds;
     if (staleIds.length > 0) {
@@ -149,7 +151,7 @@ export const clearDelivery = async (deps: DeliveryDeps): Promise<Result> => {
   if (!cartId) return { status: 200, body: {} };
   try {
     const read = await readCart(deps, cartId);
-    const ids = ("lines" in read ? read.lines : []).filter(isDelivery).map((l) => l.id).filter((id): id is string => Boolean(id));
+    const ids = ("lines" in read ? read.lines : []).filter(isCartV2DeliveryLine).map((l) => l.id).filter((id): id is string => Boolean(id));
     if (ids.length === 0) return { status: 200, body: {} };
     const remove = await deps.adminFetch(`/ecom/v2/carts/${cartId}/remove-line-items`, {
       method: "POST",

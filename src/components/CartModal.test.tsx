@@ -14,8 +14,8 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 import CartModal from "@/components/CartModal";
 
-const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { formattedAmount: "KES 3,500" }, quantity: 1 };
-const fee = { _id: "d1", productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
+const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
+const fee = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
 const render = () => renderToStaticMarkup(<CartModal onClose={() => {}} />);
 
 beforeEach(() => {
@@ -27,6 +27,14 @@ describe("CartModal", () => {
   it("lists the products and not the delivery fee line", () => {
     const html = render();
     expect(html).toContain("Naviforce NF9269");
+    expect(html).not.toContain("Delivery: Gigiri");
+  });
+
+  it("keeps a catalogue product with a name that starts with the delivery prefix", () => {
+    const namedProduct = { ...product, productName: { original: "Delivery: Portable inverter" }, catalogReference: { catalogItemId: "product" } };
+    state.cart = { lineItems: [namedProduct, fee] };
+    const html = render();
+    expect(html).toContain("Delivery: Portable inverter");
     expect(html).not.toContain("Delivery: Gigiri");
   });
 
@@ -47,4 +55,12 @@ describe("CartModal", () => {
     state.cart = { lineItems: [product], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
     expect(render()).toContain("Shipping and taxes calculated at checkout.");
   });
+});
+
+it("keeps a saved quote-only item removable and blocks checkout", () => {
+  state.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
+  const html = render();
+  expect(html).toContain("Price on request");
+  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+  expect(html).toContain("Remove");
 });

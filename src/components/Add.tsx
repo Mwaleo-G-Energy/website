@@ -8,11 +8,15 @@ import { useState } from "react";
 const Add = ({
   productId,
   variantId,
+  choices,
   stockNumber,
+  price,
 }: {
   productId: string;
-  variantId: string;
+  variantId?: string;
+  choices?: Record<string, string>;
   stockNumber: number;
+  price: number | null;
 }) => {
   const [quantity, setQuantity] = useState(1);
 
@@ -32,7 +36,8 @@ const Add = ({
   const { addItem, isLoading } = useCartStore();
 
   const handleAddToCart = async () => {
-    await addItem(wixClient, productId, variantId, quantity);
+    const options = choices ? { options: choices } : variantId ? { variantId } : undefined;
+    await addItem(wixClient, productId, quantity, options);
     router.push("/cart");
   };
 
@@ -47,6 +52,8 @@ const Add = ({
     ) : (
       <p className="whitespace-nowrap text-sm text-gray-600">In stock</p>
     );
+
+  if (price === null) return stockNote;
 
   return (
     <div className="flex flex-col gap-3">
