@@ -17,18 +17,19 @@ const gigiri = areasFromRates(rates).find((a) => a.place === "Gigiri")!;
 
 type Call = { method: string; path: string; body?: unknown };
 
-const setup = (opts: { cartId?: string | null; existing?: { id: string; name: string; price?: string }[]; ratesFail?: boolean; wixStatus?: Record<string, number>; goods?: { total?: string; quantity?: number }[] } = {}) => {
+const setup = (opts: { cartId?: string | null; existing?: { id: string; name: string; price?: string }[]; ratesFail?: boolean; wixStatus?: Record<string, number>; goods?: { name?: string; total?: string; quantity?: number }[] } = {}) => {
   const calls: Call[] = [];
   const cartId = "cartId" in opts ? opts.cartId : "cart-1";
   const existing = opts.existing ?? [];
   // Products as Cart V2 returns them: the line's final total after discounts is `pricing.totalPrice.amount`, the quantity is in `quantityInfo`.
   const goods = (opts.goods ?? [{}]).map((g, i) => ({
     id: i === 0 ? "p1" : `p${i + 1}`,
-    name: { original: "Watch" },
+    name: { original: g.name ?? "Inverter" },
+    source: { catalogReference: { catalogItemId: `p${i + 1}` } },
     ...(g.total ? { pricing: { unitPrice: { amount: g.total }, totalPrice: { amount: g.total } } } : {}),
     quantityInfo: { requestedQuantity: g.quantity ?? 1, confirmedQuantity: g.quantity ?? 1 },
   }));
-  const lineOf = (e: { id: string; name: string; price?: string }) => ({ id: e.id, name: { original: e.name }, ...(e.price ? { pricing: { totalPrice: { amount: e.price } } } : {}), quantityInfo: { confirmedQuantity: 1 } });
+  const lineOf = (e: { id: string; name: string; price?: string }) => ({ id: e.id, customLineItem: true, name: { original: e.name }, ...(e.price ? { pricing: { totalPrice: { amount: e.price } } } : {}), quantityInfo: { confirmedQuantity: 1 } });
   const deps: DeliveryDeps = {
     loadRates: async () => {
       if (opts.ratesFail) throw new Error("no collection");
@@ -45,7 +46,7 @@ const setup = (opts: { cartId?: string | null; existing?: { id: string; name: st
         return new Response(JSON.stringify({ cart: { id: cartId, lineItems: [...goods, ...existing.map(lineOf)] } }), { status: 200 });
       }
       if (path.endsWith("/add-line-items")) {
-        return new Response(JSON.stringify({ cart: { id: cartId, lineItems: [...goods, ...existing.map(lineOf), { id: "new-1", name: { original: body.customItems[0].name.original } }] } }), { status: 200 });
+        return new Response(JSON.stringify({ cart: { id: cartId, lineItems: [...goods, ...existing.map(lineOf), lineOf({ id: "new-1", name: body.customItems[0].name.original })] } }), { status: 200 });
       }
       return new Response(JSON.stringify({ cart: { id: cartId, lineItems: [] } }), { status: 200 });
     },
@@ -126,9 +127,16 @@ describe("chooseDeliveryArea", () => {
     });
 
     it("charges the fee when a product's price cannot be read, so a fault never gives delivery away", async () => {
-      const { deps, calls } = setup({ goods: [{}, {}] });
+      const { deps, calls } = setup({ goods: [{ total: "10000" }, {}] });
       await chooseDeliveryArea(deps, gigiri.id);
       expect(addBody(calls).customItems[0].pricing.price.amount).toBe("450.00");
+    });
+
+    it("counts catalog products prefixed with Delivery and never removes them as fees", async () => {
+      const { deps, calls } = setup({ goods: [{ name: "Delivery: Portable inverter", total: "10000" }] });
+      await chooseDeliveryArea(deps, gigiri.id);
+      expect(addBody(calls).customItems[0].pricing.price.amount).toBe("0.00");
+      expect(calls.some(call => call.path.endsWith("/remove-line-items"))).toBe(false);
     });
 
     it("does not count an earlier delivery line towards the goods", async () => {

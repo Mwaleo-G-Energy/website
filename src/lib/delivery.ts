@@ -32,6 +32,24 @@ export const sumMoney = (amounts: (string | number | null | undefined)[]): numbe
   return cents / 100;
 };
 
+export type CartV2DeliveryLine = {
+  customLineItem?: boolean;
+  source?: { catalogReference?: { catalogItemId?: string | null } };
+  name?: { original?: string | null };
+  pricing?: { totalPrice?: { amount?: string | null } };
+};
+
+export const isCartV2DeliveryLine = (line: CartV2DeliveryLine): boolean =>
+  line.customLineItem === true && !line.source?.catalogReference?.catalogItemId && isDeliveryLine({ productName: line.name });
+
+// Wix's Cart V2 line total includes quantity, line discounts and VAT when Wix includes it in prices.
+// Cart-wide adjustments are separate from the merchandise amount used for delivery.
+export const hasFreeCartV2Delivery = (lines: CartV2DeliveryLine[]): boolean => {
+  const amounts = lines.filter(line => !isCartV2DeliveryLine(line)).map(line => line.pricing?.totalPrice?.amount);
+  return amounts.length > 0 && amounts.every(amount => amount != null && /^\d+(?:\.\d+)?$/.test(amount.trim()) && Number.isFinite(Number(amount)))
+    && isFreeDelivery(sumMoney(amounts));
+};
+
 type PricedLine = { price?: { amount?: string | null } | null; quantity?: number | null };
 
 // What the shopper is paying for the goods themselves, from the cart as the site's own cart reads it (a price and a quantity per line).

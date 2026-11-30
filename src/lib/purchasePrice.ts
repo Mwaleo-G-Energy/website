@@ -1,4 +1,4 @@
-import { deliveryLineName, isDeliveryLine, isFreeDelivery, sumMoney, type DeliveryArea } from "./delivery";
+import { deliveryLineName, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
 import { whenFeeSyncIdle } from "./feeSync";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
@@ -46,23 +46,15 @@ export function cartHasPrices(lines: CartLine[]): boolean {
   return products.length > 0 && products.every(line => cartAmount(line) !== null);
 }
 
-type RefreshedItem = {
-  customLineItem?: boolean;
-  source?: { catalogReference?: CartLine["catalogReference"] };
-  name?: { original?: string | null };
+type PricedCartItem = CartV2DeliveryLine & {
   pricing?: {
     priceUndetermined?: boolean;
     unitPrice?: { amount?: string | null };
-    totalPrice?: { amount?: string | null };
   };
+  quantityInfo?: { requestedQuantity?: number; confirmedQuantity?: number };
 };
 
-type CheckoutItem = CartLine & {
-  customLineItem?: boolean;
-  quantity?: number;
-  totalPriceAfterTax?: { amount?: string | null };
-  totalPriceBeforeTax?: { amount?: string | null };
-};
+type PricedCart = { id?: string; lineItems: PricedCartItem[] };
 
 type CheckoutDelivery = {
   areas: DeliveryArea[];
@@ -70,11 +62,27 @@ type CheckoutDelivery = {
   unavailable: boolean;
 };
 
-function expectedDeliveryFee(area: DeliveryArea, amounts: (string | null | undefined)[]): number {
-  if (amounts.some(amount => moneyAmount(amount) === null)) {
-    throw new Error("Could not check the subtotal for delivery.");
+function hasProductPrices(lines: PricedCartItem[]): boolean {
+  const products = lines.filter(line => !isCartV2DeliveryLine(line));
+  return products.length > 0 && products.every(line =>
+    !line.pricing?.priceUndetermined && positivePrice(line.pricing?.unitPrice?.amount) !== null
+  );
+}
+
+function cartDelivery(lines: PricedCartItem[], delivery?: CheckoutDelivery) {
+  const fees = lines.filter(isCartV2DeliveryLine);
+  if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
+  const fee = fees[0];
+  if (!fee) {
+    if (delivery && !delivery.unavailable) throw new Error("Choose a delivery area before checking out.");
+    return null;
   }
-  return isFreeDelivery(sumMoney(amounts)) ? 0 : area.price;
+  const area = delivery?.areas.find(area => deliveryLineName(area) === fee.name?.original);
+  if (!area) throw new Error("Choose a current delivery area before checking out.");
+  const expected = hasFreeCartV2Delivery(lines) ? 0 : area.price;
+  const valid = !fee.pricing?.priceUndetermined && moneyAmount(fee.pricing?.unitPrice?.amount) === expected
+    && fee.quantityInfo?.requestedQuantity === 1 && fee.quantityInfo?.confirmedQuantity === 1;
+  return { area, price: expected, valid };
 }
 
 export async function createPricedCheckout<T extends { checkoutId: string }>(
@@ -82,67 +90,42 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
   createCheckout: () => Promise<T>,
   delivery?: CheckoutDelivery
 ): Promise<T | null> {
-  if (delivery) await whenFeeSyncIdle();
+  await whenFeeSyncIdle();
+  const currentCart = "https://www.wixapis.com/ecom/v2/carts/current";
+  const readCart = async (url: string, init: RequestInit): Promise<PricedCart> => {
+    const response = await fetchWithAuth(url, { ...init, cache: "no-store" });
+    if (!response.ok) throw new Error("Could not check cart prices.");
+    const { cart } = await response.json() as { cart?: PricedCart };
+    if (!Array.isArray(cart?.lineItems)) throw new Error("Wix did not return cart items.");
+    return cart;
+  };
+
   // Refresh explicitly: a saved cart can still show yesterday's catalogue price.
-  const response = await fetchWithAuth("https://www.wixapis.com/ecom/v2/carts/current/refresh", {
+  const refreshed = await readCart(`${currentCart}/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
   });
-  if (!response.ok) throw new Error("Could not refresh cart prices.");
-  const { cart } = await response.json() as {
-    cart?: { lineItems?: RefreshedItem[]; taxInfo?: { pricesIncludeTax?: boolean } };
-  };
-  if (!Array.isArray(cart?.lineItems)) throw new Error("Wix did not return cart items.");
-  const isCartFee = (line: RefreshedItem) =>
-    line.customLineItem === true && !line.source?.catalogReference?.catalogItemId && isDeliveryLine({ productName: line.name });
-  const products = cart.lineItems.filter(line => !isCartFee(line));
-  if (!products.length || products.some(line =>
-    line.pricing?.priceUndetermined || positivePrice(line.pricing?.unitPrice?.amount) === null
-  )) return null;
-
-  if (delivery) {
-    const fee = cart.lineItems.find(isCartFee);
-    if (fee) {
-      const area = delivery.areas.find(area => deliveryLineName(area) === fee.name?.original);
-      if (!area) throw new Error("Choose a current delivery area before checking out.");
-      const totalPrices = products.map(line => line.pricing?.totalPrice?.amount);
-      if (moneyAmount(fee.pricing?.unitPrice?.amount) !== expectedDeliveryFee(area, totalPrices)) {
-        await delivery.choose(area);
-      }
-    } else if (!delivery.unavailable) {
-      throw new Error("Choose a delivery area before checking out.");
-    }
+  if (!hasProductPrices(refreshed.lineItems)) return null;
+  let fee = cartDelivery(refreshed.lineItems, delivery);
+  if (delivery && fee && !fee.valid) {
+    await delivery.choose(fee.area);
+    const updated = await readCart(currentCart, { method: "GET" });
+    if (updated.id !== refreshed.id) throw new Error("Cart changed before checkout.");
+    if (!hasProductPrices(updated.lineItems)) return null;
+    const updatedFee = cartDelivery(updated.lineItems, delivery);
+    if (!updatedFee?.valid || updatedFee.area.id !== fee.area.id) throw new Error("Delivery fee changed before checkout.");
+    fee = updatedFee;
   }
 
   const created = await createCheckout();
-  // Creating a checkout can re-read a cart that changed after the refresh.
-  const checkoutResponse = await fetchWithAuth(
-    `https://www.wixapis.com/ecom/v1/checkouts/${encodeURIComponent(created.checkoutId)}`,
-    { method: "GET" }
-  );
-  if (!checkoutResponse.ok) throw new Error("Could not check the checkout prices.");
-  const { checkout } = await checkoutResponse.json() as { checkout?: { lineItems?: CheckoutItem[] } };
-  if (!Array.isArray(checkout?.lineItems)) throw new Error("Wix did not return checkout items.");
-  const isCheckoutFee = (line: CheckoutItem) =>
-    line.customLineItem === true && !line.catalogReference?.catalogItemId && isDeliveryLine(line);
-  const checkoutProducts = checkout.lineItems.filter(line => !isCheckoutFee(line));
-  if (!checkoutProducts.length || checkoutProducts.some(line => cartAmount(line) === null)) return null;
-
-  if (delivery) {
-    const fees = checkout.lineItems.filter(isCheckoutFee);
-    const fee = fees[0];
-    if (fees.length > 1 || (!fee && !delivery.unavailable)) throw new Error("Delivery fee changed before checkout.");
-    if (fee) {
-      const area = delivery.areas.find(area => deliveryLineName(area) === fee.productName?.original);
-      // Use the cart's tax basis and the totals that include checkout-wide discounts.
-      const totalPrices = checkoutProducts.map(line => cart.taxInfo?.pricesIncludeTax
-        ? line.totalPriceAfterTax?.amount
-        : line.totalPriceBeforeTax?.amount);
-      if (!area || fee.quantity !== 1 || moneyAmount(fee.price?.amount) !== expectedDeliveryFee(area, totalPrices)) {
-        throw new Error("Delivery fee changed before checkout.");
-      }
-    }
+  // Recheck the visitor's cart for changes during creation. Reading the checkout itself requires app permissions.
+  const latest = await readCart(currentCart, { method: "GET" });
+  if (latest.id !== refreshed.id) throw new Error("Cart changed before checkout.");
+  if (!hasProductPrices(latest.lineItems)) return null;
+  const latestFee = cartDelivery(latest.lineItems, delivery);
+  if (latestFee?.area.id !== fee?.area.id || latestFee?.price !== fee?.price || (latestFee && !latestFee.valid)) {
+    throw new Error("Delivery fee changed before checkout.");
   }
   return created;
 }
