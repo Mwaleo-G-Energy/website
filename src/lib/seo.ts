@@ -150,7 +150,7 @@ export const organizationJsonLd = (): object => ({
   logo: `${SITE_URL}/apple-icon.png`,
   description: SITE_DESCRIPTION,
   currenciesAccepted: "KES",
-  address: { "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi CBD", addressCountry: "KE" },
+  address: { "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi", addressCountry: "KE" },
 });
 
 export const websiteJsonLd = (): object => ({
