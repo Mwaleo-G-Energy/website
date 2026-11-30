@@ -33,15 +33,15 @@ describe("prices for checkout", () => {
 describe("checkout from an existing cart", () => {
   const paid = { pricing: { unitPrice: { amount: "5000" }, totalPrice: { amount: "10000" } } };
   const fee = { customLineItem: true, name: { original: "Delivery: CBD" }, pricing: { unitPrice: { amount: "0" } } };
-  const checkoutProduct = { price: { amount: "5000" }, lineItemPrice: { amount: "10000" }, quantity: 2 };
+  const checkoutProduct = { price: { amount: "5000" }, totalPriceBeforeTax: { amount: "10000" }, quantity: 2 };
   const checkoutFee = { customLineItem: true, productName: fee.name, price: { amount: "0" }, quantity: 1 };
   const created = { checkoutId: "checkout" };
   const area = { id: "cbd", place: "CBD", road: "", price: 450 };
 
-  const wix = (cartLines: unknown[], checkoutLines: unknown[]) => vi.fn(async (_url: string, init: RequestInit) =>
+  const wix = (cartLines: unknown[], checkoutLines: unknown[], pricesIncludeTax = false) => vi.fn(async (_url: string, init: RequestInit) =>
     init.method === "GET"
       ? Response.json({ checkout: { lineItems: checkoutLines } })
-      : Response.json({ cart: { lineItems: cartLines } })
+      : Response.json({ cart: { lineItems: cartLines, taxInfo: { pricesIncludeTax } } })
   );
 
   afterEach(() => vi.unstubAllEnvs());
@@ -94,7 +94,7 @@ describe("checkout from an existing cart", () => {
         { pricing: { ...paid.pricing, totalPrice: { amount: total } } },
         { ...fee, pricing: { unitPrice: { amount: stale } } },
       ],
-      [{ ...checkoutProduct, lineItemPrice: { amount: total } }, { ...checkoutFee, price: { amount: expected } }]
+      [{ ...checkoutProduct, totalPriceBeforeTax: { amount: total } }, { ...checkoutFee, price: { amount: expected } }]
     );
     const choose = vi.fn(async () => {});
     const create = vi.fn(async () => created);
@@ -120,11 +120,52 @@ describe("checkout from an existing cart", () => {
 
   it("holds checkout when the actual goods subtotal changes and leaves the delivery fee stale", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
-    const fetch = wix([paid, fee], [{ ...checkoutProduct, lineItemPrice: { amount: "9999.99" } }, checkoutFee]);
+    const discountedProduct = {
+      ...checkoutProduct,
+      lineItemPrice: { amount: "10000" },
+      totalPriceBeforeTax: { amount: "9999.99" },
+      totalPriceAfterTax: { amount: "11599.99" },
+    };
+    const fetch = wix([paid, fee], [discountedProduct, checkoutFee]);
     const choose = vi.fn(async () => {});
     await expect(createPricedCheckout(fetch, async () => created, { areas: [area], choose, unavailable: false }))
       .rejects.toThrow("Delivery fee changed");
     expect(choose).not.toHaveBeenCalled();
+  });
+
+  it("uses the VAT-inclusive total for delivery when the refreshed cart includes VAT", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
+    const fetch = wix([paid, fee], [{
+      ...checkoutProduct,
+      lineItemPrice: { amount: "11000" },
+      totalPriceBeforeTax: { amount: "8620.69" },
+      totalPriceAfterTax: { amount: "10000" },
+    }, checkoutFee], true);
+    const choose = vi.fn();
+    await expect(createPricedCheckout(fetch, async () => created, { areas: [area], choose, unavailable: false }))
+      .resolves.toEqual(created);
+    expect(choose).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("rejects an outdated delivery area in the refreshed cart when delivery is unavailable: %s", async (unavailable) => {
+    const fetch = wix([paid, { ...fee, name: { original: "Delivery: Retired area" } }], []);
+    const choose = vi.fn();
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(fetch, create, { areas: [area], choose, unavailable }))
+      .rejects.toThrow("Choose a current delivery area");
+    expect(choose).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it.each([false, true])("rejects an outdated delivery area in Wix checkout when delivery is unavailable: %s", async (unavailable) => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
+    const fetch = wix([paid, fee], [checkoutProduct, {
+      ...checkoutFee, productName: { original: "Delivery: Retired area" },
+    }]);
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(fetch, create, { areas: [area], choose: vi.fn(), unavailable }))
+      .rejects.toThrow("Delivery fee changed");
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("keeps checkout available when delivery is unavailable and the cart has no delivery fee", async () => {
@@ -138,6 +179,13 @@ describe("checkout from an existing cart", () => {
       .mockResolvedValueOnce(Response.json({ cart: { lineItems: [paid] } }))
       .mockResolvedValueOnce(Response.json({ checkout: {} }));
     await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Wix did not return checkout items");
+  });
+
+  it("holds checkout when the storefront session cannot read the checkout", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(Response.json({ cart: { lineItems: [paid] } }))
+      .mockResolvedValueOnce(new Response(null, { status: 403 }));
+    await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Could not check the checkout prices");
   });
 
   it("holds checkout when the refreshed prices cannot be read", async () => {

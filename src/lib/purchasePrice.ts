@@ -60,7 +60,8 @@ type RefreshedItem = {
 type CheckoutItem = CartLine & {
   customLineItem?: boolean;
   quantity?: number;
-  lineItemPrice?: { amount?: string | null };
+  totalPriceAfterTax?: { amount?: string | null };
+  totalPriceBeforeTax?: { amount?: string | null };
 };
 
 type CheckoutDelivery = {
@@ -70,7 +71,7 @@ type CheckoutDelivery = {
 };
 
 function expectedDeliveryFee(area: DeliveryArea, amounts: (string | null | undefined)[]): number {
-  if (amounts.some(amount => positivePrice(amount) === null)) {
+  if (amounts.some(amount => moneyAmount(amount) === null)) {
     throw new Error("Could not check the subtotal for delivery.");
   }
   return isFreeDelivery(sumMoney(amounts)) ? 0 : area.price;
@@ -89,7 +90,9 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
     body: "{}",
   });
   if (!response.ok) throw new Error("Could not refresh cart prices.");
-  const { cart } = await response.json() as { cart?: { lineItems?: RefreshedItem[] } };
+  const { cart } = await response.json() as {
+    cart?: { lineItems?: RefreshedItem[]; taxInfo?: { pricesIncludeTax?: boolean } };
+  };
   if (!Array.isArray(cart?.lineItems)) throw new Error("Wix did not return cart items.");
   const isCartFee = (line: RefreshedItem) =>
     line.customLineItem === true && !line.source?.catalogReference?.catalogItemId && isDeliveryLine({ productName: line.name });
@@ -100,11 +103,15 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
 
   if (delivery) {
     const fee = cart.lineItems.find(isCartFee);
-    if (!fee && !delivery.unavailable) throw new Error("Choose a delivery area before checking out.");
-    const area = delivery.areas.find(area => deliveryLineName(area) === fee?.name?.original);
-    const totalPrices = products.map(line => line.pricing?.totalPrice?.amount);
-    if (area && moneyAmount(fee?.pricing?.unitPrice?.amount) !== expectedDeliveryFee(area, totalPrices)) {
-      await delivery.choose(area);
+    if (fee) {
+      const area = delivery.areas.find(area => deliveryLineName(area) === fee.name?.original);
+      if (!area) throw new Error("Choose a current delivery area before checking out.");
+      const totalPrices = products.map(line => line.pricing?.totalPrice?.amount);
+      if (moneyAmount(fee.pricing?.unitPrice?.amount) !== expectedDeliveryFee(area, totalPrices)) {
+        await delivery.choose(area);
+      }
+    } else if (!delivery.unavailable) {
+      throw new Error("Choose a delivery area before checking out.");
     }
   }
 
@@ -125,11 +132,17 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
   if (delivery) {
     const fees = checkout.lineItems.filter(isCheckoutFee);
     const fee = fees[0];
-    const area = delivery.areas.find(area => deliveryLineName(area) === fee?.productName?.original);
-    const totalPrices = checkoutProducts.map(line => line.lineItemPrice?.amount);
-    if (fees.length > 1 || (!fee && !delivery.unavailable) || (area &&
-      (fee.quantity !== 1 || moneyAmount(fee.price?.amount) !== expectedDeliveryFee(area, totalPrices))
-    )) throw new Error("Delivery fee changed before checkout.");
+    if (fees.length > 1 || (!fee && !delivery.unavailable)) throw new Error("Delivery fee changed before checkout.");
+    if (fee) {
+      const area = delivery.areas.find(area => deliveryLineName(area) === fee.productName?.original);
+      // Use the cart's tax basis and the totals that include checkout-wide discounts.
+      const totalPrices = checkoutProducts.map(line => cart.taxInfo?.pricesIncludeTax
+        ? line.totalPriceAfterTax?.amount
+        : line.totalPriceBeforeTax?.amount);
+      if (!area || fee.quantity !== 1 || moneyAmount(fee.price?.amount) !== expectedDeliveryFee(area, totalPrices)) {
+        throw new Error("Delivery fee changed before checkout.");
+      }
+    }
   }
   return created;
 }
