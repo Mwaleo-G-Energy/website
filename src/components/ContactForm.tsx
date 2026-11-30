@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { validateContact, type ContactErrors } from "@/lib/contactForm";
-import { WHATSAPP_URL } from "@/lib/contact";
+import { PHONE_URL, WHATSAPP_URL } from "@/lib/contact";
 
 const field =
   "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
@@ -89,6 +89,9 @@ const ContactForm = ({ initialAvailable = null }: { initialAvailable?: boolean |
         The message form is unavailable right now.
         {WHATSAPP_URL && (
           <> <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="underline">Chat on WhatsApp</a>.</>
+        )}
+        {PHONE_URL && (
+          <> <a href={PHONE_URL} className="underline">Call Mwaleo</a>.</>
         )}
       </p>
     );

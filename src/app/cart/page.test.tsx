@@ -130,6 +130,14 @@ describe("Cart page when delivery fees are on", () => {
       expect(readFileSync(path, "utf8")).toMatch(/await createPricedCheckout\([\s\S]+?loadDeliveryOptions\(fetch, true\)/);
     }
   });
+
+  it("keeps Wix checkout return URLs on the configured host in both cart entry points", () => {
+    for (const path of ["src/app/cart/page.tsx", "src/components/CartModal.tsx"]) {
+      const source = readFileSync(path, "utf8");
+      expect(source).toContain("postFlowUrl: WIX_CHECKOUT_RETURN_ORIGIN");
+      expect(source).toContain("thankYouPageUrl: `${WIX_CHECKOUT_RETURN_ORIGIN}/success`");
+    }
+  });
 });
 
 it("keeps a saved quote-only item removable and blocks checkout", () => {

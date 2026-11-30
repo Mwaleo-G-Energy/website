@@ -1,5 +1,7 @@
 import { wixClientServer } from "@/lib/wixClientServer";
 import { listProducts } from "@/lib/storeProducts";
+import { SITE_URL } from "@/lib/site";
+import OrderOnWhatsApp from "./OrderOnWhatsApp";
 import Pagination from "./Pagination";
 import ProductCardView from "./ProductCard";
 
@@ -76,7 +78,10 @@ const ProductList = async ({
     return (
         <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-12">
             {page.items.map((product) => (
-                <ProductCardView product={product} key={product.id} />
+                <div key={product.id} className="flex min-w-0 flex-col gap-2">
+                    <ProductCardView product={product} />
+                    <OrderOnWhatsApp name={product.name} url={`${SITE_URL}/${product.slug}`} />
+                </div>
             ))}
             <Pagination
                 currentPage={page.page}

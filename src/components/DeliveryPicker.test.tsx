@@ -1,7 +1,8 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import DeliveryPicker, { DeliveryPickerView } from "@/components/DeliveryPicker";
 import { areasFromRates, type DeliveryRate } from "@/lib/delivery";
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const rates: DeliveryRate[] = [
   { id: "r1", places: "UNEP / GIGIRI", road: "Limuru Road", price: 450 },
@@ -37,10 +38,11 @@ describe("DeliveryPickerView", () => {
     expect(html.split('role="listbox"')[1]).not.toContain("Kilimani");
   });
 
-  it("says when nothing matches and links to the contact page when WhatsApp is unavailable", () => {
+  it("says when nothing matches and links to the confirmed WhatsApp contact", () => {
     const html = view({ query: "zzzz" });
     expect(html).toMatch(/No area matches/i);
-    expect(html).toContain('href="/contact"');
+    expect(html).toContain('href="https://wa.me/254717338060"');
+    expect(html).toContain("Message us on WhatsApp");
   });
 
   it("once an area is chosen, shows it with its fee and a way to change it, instead of the search", () => {

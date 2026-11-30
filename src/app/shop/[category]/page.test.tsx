@@ -138,7 +138,7 @@ describe("a category page's trail", () => {
     const ld = trail(await render("gift-packages"));
     expect(ld["@type"]).toBe("BreadcrumbList");
     expect(ld.itemListElement.map((i: { name: string }) => i.name)).toEqual(["Home", "Shop", "Gift Packages"]);
-    expect(ld.itemListElement[2].item).toBe("https://mwaleogreenenergy.co.ke/shop/gift-packages");
+    expect(ld.itemListElement[2].item).toBe("https://www.mwaleogreenenergy.co.ke/shop/gift-packages");
   });
 });
 

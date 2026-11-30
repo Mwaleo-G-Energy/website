@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/contact", () => ({
   WHATSAPP_NUMBER: "254700000000",
   WHATSAPP_URL: "https://wa.me/254700000000",
+  PHONE_URL: "tel:+254717338060",
 }));
 
 const nav = vi.hoisted(() => ({ pathname: "/" }));

@@ -9,7 +9,7 @@ vi.mock("@/lib/wixClientServer", () => ({
   }),
 }));
 vi.mock("@/components/ProductImages", () => ({ default: () => null }));
-vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://example.test/quote" }));
+vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://example.test/quote", PHONE_URL: "tel:+254717338060" }));
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
 vi.mock("@/hooks/useCartStore", () => ({ useCartStore: () => ({ isLoading: false }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({}) }));
