@@ -58,10 +58,13 @@ let known: Known | null = null;
 let missingUntil = 0; // after the form is found missing, Wix is not asked again for a little while
 const MISSING_FOR = 30_000;
 
+// The owner types the form's name in the Wix dashboard, so "Contact form", "Contact Form" and a stray space all count as the same name.
+const sameName = (name: unknown): boolean => typeof name === "string" && name.trim().toLowerCase() === CONTACT_FORM_NAME.toLowerCase();
+
 const findForm = async (deps: ContactDeps) => {
   const list = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}`, { method: "GET" });
   if (!list.ok) throw new Error(`Wix form list failed (${list.status})`);
-  const summary = ((await list.json())?.forms as WixForm[] | undefined)?.find((f) => f.name === CONTACT_FORM_NAME);
+  const summary = ((await list.json())?.forms as WixForm[] | undefined)?.find((f) => sameName(f.name));
   if (!summary?.id) return null;
   const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
   if (!full.ok) throw new Error(`Wix form read failed (${full.status})`);

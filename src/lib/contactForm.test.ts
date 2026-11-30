@@ -145,6 +145,29 @@ describe("submitContact", () => {
   });
 });
 
+describe("finding the shop's form by name", () => {
+  it("accepts the name with any capital letters and stray spaces, as the owner may type it in Wix", async () => {
+    for (const name of ["Contact Form", "contact form", "CONTACT FORM", "  Contact form  "]) {
+      const { deps, calls } = setup({ forms: [{ id: "form-1", name }] });
+      expect(await contactFormAvailable(deps, { fresh: true })).toBe(true);
+      expect(calls.some((c) => c.path.includes("formIds=form-1"))).toBe(true);
+    }
+  });
+
+  it("sends the message to a form named with a capital F", async () => {
+    const { deps, calls } = setup({ forms: [{ id: "form-1", name: "Contact Form" }] });
+    const result = await submitContact(deps, good, { fresh: true });
+    expect(result.status).toBe(200);
+    expect(calls.some((c) => c.path.includes("/form-submission-service/v4/submissions") && c.method === "POST")).toBe(true);
+  });
+
+  it("still ignores a form with a different name", async () => {
+    for (const name of ["Contact", "Contact us", "Newsletter", "Contact form 2", ""]) {
+      expect(await contactFormAvailable(setup({ forms: [{ id: "x", name }] }).deps, { fresh: true })).toBe(false);
+    }
+  });
+});
+
 describe("contactFormAvailable", () => {
   it("is true when the shop's Contact form exists with its three boxes", async () => {
     const { deps } = setup();
