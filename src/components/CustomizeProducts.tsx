@@ -49,7 +49,7 @@ const CustomizeProducts = ({ productId, variants, productOptions, managed, baseP
             {productOptions.map((option) => (
                 <div className="flex flex-col gap-4" key={option.name}>
                     <h4 className="font-medium">Choose a {option.name}</h4>
-                    <ul className="flex items-center gap-3">
+                    <ul className="flex flex-wrap items-center gap-3">
                         {option.choices?.map((choice) => {
                             const disabled = !isVariantInStock({
                                 ...selectedOptions,
@@ -82,7 +82,7 @@ const CustomizeProducts = ({ productId, variants, productOptions, managed, baseP
                                 </li>
                             ) : (
                                 <li
-                                    className="ring-1 ring-brand-navy text-brand-navy rounded-md py-1 px-4 text-sm"
+                                    className="ring-1 ring-brand-navy text-brand-navy rounded-md py-1 px-4 text-sm whitespace-nowrap"
                                     style={{
                                         cursor: disabled ? "not-allowed" : "pointer",
                                         backgroundColor: selected
