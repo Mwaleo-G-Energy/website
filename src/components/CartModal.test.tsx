@@ -14,7 +14,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 import CartModal from "@/components/CartModal";
 
-const product = { _id: "p1", productName: { original: "Naviforce NF9269" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
+const product = { _id: "p1", productName: { original: "Felicity IVEM6048-II" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
 const fee = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
 const render = () => renderToStaticMarkup(<CartModal onClose={() => {}} />);
 
@@ -26,7 +26,7 @@ beforeEach(() => {
 describe("CartModal", () => {
   it("lists the products and not the delivery fee line", () => {
     const html = render();
-    expect(html).toContain("Naviforce NF9269");
+    expect(html).toContain("Felicity IVEM6048-II");
     expect(html).not.toContain("Delivery: Gigiri");
   });
 

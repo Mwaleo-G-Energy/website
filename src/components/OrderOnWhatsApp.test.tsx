@@ -8,7 +8,7 @@ vi.mock("@/lib/contact", () => ({
 }));
 
 const html = renderToStaticMarkup(
-  <OrderOnWhatsApp name="Naviforce NF9269" price={3500} url="https://www.watchfusionkenya.com/naviforce-nf9269" />
+  <OrderOnWhatsApp name="Felicity IVEM6048-II" price={3500} url="https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii" />
 );
 
 describe("OrderOnWhatsApp", () => {
@@ -20,7 +20,7 @@ describe("OrderOnWhatsApp", () => {
 
   it("says what it does, and that it opens a new tab, for a screen reader, starting with the words on the button", () => {
     expect(html).toContain("Get a WhatsApp quote");
-    expect(html).toMatch(/aria-label="Get a WhatsApp quote: Naviforce NF9269 \(opens in a new tab\)"/);
+    expect(html).toMatch(/aria-label="Get a WhatsApp quote: Felicity IVEM6048-II \(opens in a new tab\)"/);
   });
 
   it("passes on that the product has options", () => {

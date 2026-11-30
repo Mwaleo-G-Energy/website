@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { parseDescription } from "@/lib/productSpecs";
 
-// The shape Wix hands the storefront for the Casio and Poedagar descriptions.
-const casio =
-  "<p>An analogue quartz men's watch with a black dial and a day and date display.</p>" +
+// The shape Wix hands the storefront for a product description.
+const inverterHtml =
+  "<p>A 6 kW off-grid inverter with a built-in solar charger and a clear LCD display.</p>" +
   '<p><span style="font-weight: 700">Key features</span></p>' +
   "<ul><li><p>50-meter water resistance</p></li><li><p>Genuine leather band</p></li></ul>" +
   '<p><span style="font-weight: 700">Specifications</span></p>' +
@@ -12,9 +12,9 @@ const casio =
   "<li><p>Battery: about 3 years (SR920SW)</p></li></ul>";
 
 describe("parseDescription", () => {
-  it("splits a Casio description into the intro, the key features and the spec rows", () => {
-    const parsed = parseDescription(casio);
-    expect(parsed?.introHtml).toBe("<p>An analogue quartz men's watch with a black dial and a day and date display.</p>");
+  it("splits a description into the intro, the key features and the spec rows", () => {
+    const parsed = parseDescription(inverterHtml);
+    expect(parsed?.introHtml).toBe("<p>A 6 kW off-grid inverter with a built-in solar charger and a clear LCD display.</p>");
     expect(parsed?.features).toEqual(["50-meter water resistance", "Genuine leather band"]);
     expect(parsed?.featureCards).toEqual([{ title: "50-meter water resistance", description: "" }, { title: "Genuine leather band", description: "" }]);
     expect(parsed?.specs).toEqual([
@@ -48,13 +48,13 @@ describe("parseDescription", () => {
   });
 
   it("returns null for a description with no spec list, so the page shows it as it always did", () => {
-    expect(parseDescription("<p>A lovely watch.</p>")).toBeNull();
+    expect(parseDescription("<p>A lovely inverter.</p>")).toBeNull();
     expect(parseDescription("")).toBeNull();
     expect(parseDescription("<p><b>Key features</b></p><ul><li>Water resistant</li></ul>")).toBeNull();
   });
 
   it("returns null when any spec line has no label and value, so no text is lost", () => {
-    const html = "<p><b>Specifications</b></p><ul><li>Weight: 22 g</li><li>Comes in a gift box</li></ul>";
+    const html = "<p><b>Specifications</b></p><ul><li>Weight: 22 g</li><li>Comes in a carton</li></ul>";
     expect(parseDescription(html)).toBeNull();
   });
 
@@ -75,7 +75,7 @@ describe("parseDescription", () => {
   it("keeps whatever follows the spec list", () => {
     const html = "<p><b>Specifications</b></p><ul><li>Weight: 22 g</li></ul><p>Delivery across Kenya.</p>";
     expect(parseDescription(html)?.trailingHtml).toBe("<p>Delivery across Kenya.</p>");
-    expect(parseDescription(casio)?.trailingHtml).toBe("");
+    expect(parseDescription(inverterHtml)?.trailingHtml).toBe("");
   });
 
   it("splits product advantages, specs, expansion capacity and application cases into separate sections", () => {

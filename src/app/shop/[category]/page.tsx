@@ -11,8 +11,6 @@ import {
   findCategory,
   hasFilters,
   legacyCategoryTarget,
-  pendingLaunchCategory,
-  retiredCategoryTarget,
   storeSlugFor,
   type CategoryPage,
 } from "@/lib/categoryPages";
@@ -40,12 +38,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   } catch {
     return { title: "Shop", ...robots };
   }
-  if (!category) {
-    const pending = pendingLaunchCategory(slug);
-    return pending
-      ? { title: pending.name, alternates: { canonical: categoryHref(slug) }, robots: { index: false, follow: true } }
-      : { title: "Category not found", robots: { index: false, follow: false } };
-  }
+  if (!category) return { title: "Category not found", robots: { index: false, follow: false } };
 
   // A category with no products yet is not a page to rank. It is searchable again as soon as it has some.
   if (!hasFilters(await searchParams) && !(await getCategoryHasProducts(category.id))) {
@@ -84,13 +77,9 @@ export default async function CategoryPageRoute({ params, searchParams }: Props)
   const categories = await getCategoryPages();
   const category = findCategory(categories, slug);
   if (!category) {
-    const pending = pendingLaunchCategory(slug);
     // The store has this category at a numbered address: one address per category, so the plain one moves there.
-    const real = pending ? storeSlugFor(categories, slug) : null;
+    const real = storeSlugFor(categories, slug);
     if (real && real !== slug) permanentRedirect(categoryHref(real));
-    if (pending) return ShopListing({ category: pending, categories, searchParams: {}, pendingCategory: true });
-    const moved = retiredCategoryTarget(slug);
-    if (moved) permanentRedirect(moved);
     notFound();
   }
 

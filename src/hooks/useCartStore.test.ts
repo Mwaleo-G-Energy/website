@@ -10,7 +10,7 @@ beforeEach(() => useCartStore.setState({ cart: {} as never, counter: 0, isLoadin
 
 describe("cart counter", () => {
   it("counts the products, not the delivery fee line", async () => {
-    await useCartStore.getState().getCart(clientWith([line("1", "Watch"), { ...line("2", "Delivery: Portable inverter"), catalogReference: { catalogItemId: "2" } }, fee]));
+    await useCartStore.getState().getCart(clientWith([line("1", "Inverter"), { ...line("2", "Delivery: Portable inverter"), catalogReference: { catalogItemId: "2" } }, fee]));
     expect(useCartStore.getState().counter).toBe(2);
   });
 
@@ -20,7 +20,7 @@ describe("cart counter", () => {
   });
 
   it("still counts every product when there is no delivery line", async () => {
-    await useCartStore.getState().getCart(clientWith([line("1", "Watch")]));
+    await useCartStore.getState().getCart(clientWith([line("1", "Inverter")]));
     expect(useCartStore.getState().counter).toBe(1);
   });
 });

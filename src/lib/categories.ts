@@ -1,13 +1,14 @@
+import { inLaunchOrder } from "@/lib/categoryPages";
+
 export type Category = { _id?: string | null; name?: string | null; slug?: string | null; visible?: boolean | null };
 export type CategoryLink = { name: string; slug: string };
 
 // The store's own "All Products" category is the whole shop, which the pages already link to by themselves.
 export const isAllProducts = (slug?: string | null) => slug === "all-products";
 
-// The categories worth a link: named, with an address, not the whole-shop one, at most `max` of them.
+// The categories worth a link: named, with an address, not the whole-shop one, in the shop's order, at most `max` of them.
 export const pickCategories = (items: Category[], max: number): CategoryLink[] =>
-  items
-    .filter((c) => c.name && c.slug && !isAllProducts(c.slug))
+  inLaunchOrder(items.filter((c) => c.name && c.slug && !isAllProducts(c.slug)))
     .map((c) => ({ name: c.name as string, slug: c.slug as string }))
     .slice(0, max);
 

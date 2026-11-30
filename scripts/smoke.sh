@@ -23,11 +23,12 @@ check() { # path, text the page must contain (may be empty), text it must not co
   rm -f "$body"
 }
 
-check / 'KES '
-check /shop 'KES '
-check /deals 'KES '
-check '/shop?cat=gents-watches' 'KES '
-# A name search must show matching products and hide others (names as of Oct 2026).
-check '/shop?name=Naviforce' 'Naviforce' 'Poedagar'
+check / 'Mwaleo'
+# A product shows its price, or "Price on request" until the owner approves prices.
+check /shop 'KES \|Price on request'
+check /deals ''
+check /shop/solar-panels 'Solar panels'
+# A model code search must show the matching product and hide others (names as of Nov 2026).
+check '/shop?name=EM620W' 'EM620W' 'IVEM6048'
 check /cart ''
 exit $fail

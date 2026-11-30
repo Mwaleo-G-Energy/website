@@ -3,8 +3,8 @@ import { describe, expect, it } from "vitest";
 import CategoryChips from "@/components/CategoryChips";
 
 const chips = [
-  { name: "Ladies Watches", slug: "ladies-watches" },
-  { name: "Gent's Watches", slug: "gents-watches" },
+  { name: "Solar panels", slug: "solar-panels" },
+  { name: "Gel batteries", slug: "gel-batteries" },
 ];
 const html = (activeSlug: string | null) => renderToStaticMarkup(<CategoryChips chips={chips} activeSlug={activeSlug} />);
 const compactHtml = renderToStaticMarkup(<CategoryChips chips={chips} activeSlug="" compact />);
@@ -12,16 +12,16 @@ const compactHtml = renderToStaticMarkup(<CategoryChips chips={chips} activeSlug
 describe("CategoryChips", () => {
   it("starts with All products, then one pill for each category, as links to the shop", () => {
     const out = html("");
-    expect(out.indexOf(">All products<")).toBeLessThan(out.indexOf(">Ladies Watches<"));
+    expect(out.indexOf(">All products<")).toBeLessThan(out.indexOf(">Solar panels<"));
     expect(out).toContain('href="/shop"');
-    expect(out).toContain('href="/shop/ladies-watches"');
-    expect(out).toContain('href="/shop/gents-watches"');
+    expect(out).toContain('href="/shop/solar-panels"');
+    expect(out).toContain('href="/shop/gel-batteries"');
   });
 
   it("marks exactly one pill as the page being viewed", () => {
-    expect(html("gents-watches").match(/aria-current="page"/g)).toHaveLength(1);
+    expect(html("gel-batteries").match(/aria-current="page"/g)).toHaveLength(1);
     expect(html("").match(/aria-current="page"/g)).toHaveLength(1);
-    const tag = html("gents-watches").match(/<a [^>]*href="\/shop\/gents-watches"[^>]*>/)?.[0] ?? "";
+    const tag = html("gel-batteries").match(/<a [^>]*href="\/shop\/gel-batteries"[^>]*>/)?.[0] ?? "";
     expect(tag).toContain('aria-current="page"');
   });
 
@@ -41,7 +41,7 @@ describe("CategoryChips", () => {
   });
 
   it("uses the shop's navy and gold, with no black or pink", () => {
-    const out = html("gents-watches");
+    const out = html("gel-batteries");
     expect(out).not.toMatch(/bg-black|pink|rose|fuchsia/);
     expect(out).toContain("bg-brand-navy");
   });

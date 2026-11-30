@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const LONG = "Executive Pens perfect for corporate gifting and PR campaigns";
+const LONG = "Solar panels perfect for homes, shops and small business use";
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
 vi.mock("@/hooks/useDelivery", () => ({
   default: () => ({ enabled: false, areas: [], loaded: true, unavailable: false, choose: async () => {}, clear: async () => {} }),

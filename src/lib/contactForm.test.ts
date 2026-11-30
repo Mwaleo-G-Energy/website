@@ -12,12 +12,12 @@ const form = {
   ],
 };
 
-const good = { name: "Jane Wanjiru", email: "jane@example.com", message: "Do you have the Naviforce green dial in stock?", c_ref_check: "" };
+const good = { name: "Jane Wanjiru", email: "jane@example.com", message: "Do you have the Felicity 6 kW inverter in stock?", c_ref_check: "" };
 
 describe("validateContact", () => {
   it("accepts a normal message and trims it", () => {
-    const result = validateContact({ ...good, name: "  Jane  ", message: "  Hello, is this watch available?  " });
-    expect(result).toEqual({ ok: true, values: { name: "Jane", email: "jane@example.com", message: "Hello, is this watch available?" } });
+    const result = validateContact({ ...good, name: "  Jane  ", message: "  Hello, is this inverter available?  " });
+    expect(result).toEqual({ ok: true, values: { name: "Jane", email: "jane@example.com", message: "Hello, is this inverter available?" } });
   });
 
   it("asks for each missing or poor part in plain words", () => {

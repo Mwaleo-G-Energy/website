@@ -7,7 +7,7 @@ vi.mock("@/hooks/useDelivery", () => ({
 }));
 vi.mock("@/hooks/useCartStore", () => ({
   useCartStore: () => ({
-    cart: { lineItems: [{ _id: "1", productName: { original: "Watch" }, quantity: 1, price: { amount: "100" } }], subtotal: { formattedAmount: "KES 100" } },
+    cart: { lineItems: [{ _id: "1", productName: { original: "Inverter" }, quantity: 1, price: { amount: "100" } }], subtotal: { formattedAmount: "KES 100" } },
     isLoading: false,
     removeItem: () => {},
     getCart: () => {},
