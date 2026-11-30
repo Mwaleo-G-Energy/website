@@ -176,6 +176,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
       if (!delivery || ids.length !== fees.length) throw new Error("The delivery fee could not be cleared.");
       await delivery.remove(ids);
       cart = await readSameCart();
+      if (!hasProductPrices(cart.lineItems)) return null;
       if (merchandiseSignature(cart.lineItems) !== refreshedMerchandise) throw new Error("Cart changed before checkout.");
     }
     if (!hasProductPrices(cart.lineItems)) return null;

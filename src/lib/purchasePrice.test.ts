@@ -308,12 +308,15 @@ describe("checkout from an existing cart", () => {
   });
 
   it("stops if merchandise changes while the delivery fee is being repriced", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
     const stale = cart([paid, fee]);
     const changedProduct = { ...paid, quantityInfo: { requestedQuantity: 3, confirmedQuantity: 3 } };
     const changed = cart([changedProduct, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
     const create = vi.fn(async () => created);
-    await expect(createPricedCheckout(wix(stale, changed), create, delivery()))
+    const options = delivery();
+    await expect(createPricedCheckout(wix(stale, changed), create, options))
       .rejects.toThrow("Cart changed before checkout.");
+    expect(options.choose).toHaveBeenCalledExactlyOnceWith(area);
     expect(create).not.toHaveBeenCalled();
   });
 
