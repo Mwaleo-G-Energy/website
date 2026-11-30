@@ -72,24 +72,6 @@ export const HomeIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
-// A wrist watch with a square face, for the gents' category.
-export const WatchSquareIcon = ({ className }: IconProps) => (
-  <Icon className={className}>
-    <rect x="6" y="6" width="12" height="12" rx="2.5" />
-    <path d="M8.5 6V3h7v3M8.5 18v3h7v-3" />
-    <path d="M12 9.5V12l1.8 1.2" />
-  </Icon>
-);
-
-// A wrist watch with a round face, for the ladies' category.
-export const WatchRoundIcon = ({ className }: IconProps) => (
-  <Icon className={className}>
-    <circle cx="12" cy="12" r="5.5" />
-    <path d="M9 7V3h6v4M9 17v4h6v-4" />
-    <path d="M12 9.5V12l1.8 1.2" />
-  </Icon>
-);
-
 export const BagIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
@@ -130,26 +112,10 @@ export const EyeOffIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
-// Finer icons for the phone tab bar: thin lines, with a crown and a strap on the watches.
+// Finer icons for the phone tab bar: thin lines.
 export const TabHomeIcon = ({ className }: IconProps) => (
   <Icon className={className} strokeWidth={1.5}>
     <path d="M4 10.5 12 4l8 6.5V19a1 1 0 0 1-1 1h-4.5v-5.5h-5V20H5a1 1 0 0 1-1-1z" />
-  </Icon>
-);
-
-export const TabGentsIcon = ({ className }: IconProps) => (
-  <Icon className={className} strokeWidth={1.5}>
-    <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-    <path d="M9 6.5 9.8 3h4.4L15 6.5M9 17.5l.8 3.5h4.4l.8-3.5" />
-    <path d="M17.5 11.2h1.2v1.6h-1.2M12 9.4V12l2 1.2" />
-  </Icon>
-);
-
-export const TabLadiesIcon = ({ className }: IconProps) => (
-  <Icon className={className} strokeWidth={1.5}>
-    <circle cx="12" cy="12" r="5" />
-    <path d="M9.2 7.3 9.8 3h4.4l.6 4.3M9.2 16.7l.6 4.3h4.4l.6-4.3" />
-    <path d="M12 9.6V12l1.8 1.1M12 6.9v.01" />
   </Icon>
 );
 

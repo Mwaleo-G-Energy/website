@@ -1,14 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import PasswordField from "@/components/auth/PasswordField";
-import AuthShowcase from "@/components/auth/AuthShowcase";
 import AuthForm from "@/components/auth/AuthForm";
 import LoginCallbackView from "@/components/auth/LoginCallbackView";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
 
 const noop = () => {};
-const watches = [1, 2, 3, 4].map((n) => ({ id: `w${n}`, name: `Watch ${n}`, imageUrl: `https://img/${n}.jpg`, priceLabel: `KES ${n}00`, slug: `watch-${n}` }));
 
 describe("PasswordField", () => {
   const field = (value = "", extra: Record<string, unknown> = {}) =>
@@ -47,68 +45,13 @@ describe("PasswordField", () => {
   });
 });
 
-describe("AuthShowcase", () => {
-  const html = renderToStaticMarkup(<AuthShowcase watches={watches} />);
-
-  it("shows the first watch and hides the others from screen readers", () => {
-    expect(html.match(/aria-hidden="false"/g)).toHaveLength(1);
-    expect(html.match(/data-slide/g)).toHaveLength(4);
-    expect(html).toContain("Watch 1");
-  });
-
-  it("lets the shopper pause the moving watches", () => {
-    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>[^<]*Pause/);
-  });
-
-  it("links each watch to its product page", () => {
-    for (const n of [1, 2, 3, 4]) expect(html).toContain(`href="/watch-${n}"`);
-    expect((html.match(/<a [^>]*href="\/watch-\d"/g) ?? []).length).toBe(4);
-  });
-
-  it("makes the picture, the name and the price one link, with a name for screen readers", () => {
-    const first = html.match(/<a [^>]*href="\/watch-1"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
-    expect(first).toContain("<img");
-    expect(first).toContain("Watch 1");
-    expect(first).toContain("KES 100");
-    expect(html.match(/<a [^>]*href="\/watch-1"[^>]*>/)?.[0]).toContain('aria-label="View Watch 1, KES 100"');
-  });
-
-  it("keeps the links of the hidden watches out of the tab order", () => {
-    expect(html.match(/<a [^>]*href="\/watch-1"[^>]*>/)?.[0]).not.toContain('tabindex="-1"');
-    for (const n of [2, 3, 4]) expect(html.match(new RegExp(`<a [^>]*href="/watch-${n}"[^>]*>`))?.[0]).toContain('tabindex="-1"');
-  });
-
-  it("lets taps through the faded-out watches stacked on top, so the visible watch can be pressed", () => {
-    const figures = html.match(/<figure[^>]*>/g) ?? [];
-    expect(figures).toHaveLength(4);
-    expect(figures[0]).not.toContain("pointer-events-none");
-    for (const f of figures.slice(1)) expect(f).toContain("pointer-events-none");
-  });
-
-  it("does not make the Pause button part of a link", () => {
-    expect(html).not.toMatch(/<a [^>]*>(?:(?!<\/a>)[\s\S])*Pause/);
-  });
-
-  it("shows a watch without a product address as before, with no link", () => {
-    const plain = renderToStaticMarkup(<AuthShowcase watches={[{ id: "x", name: "No link", imageUrl: "/x.jpg", priceLabel: "" }]} />);
-    expect(plain).toContain("No link");
-    expect(plain).not.toContain("<a ");
-  });
-
-  it("shows nothing moving for one watch or none", () => {
-    expect(renderToStaticMarkup(<AuthShowcase watches={watches.slice(0, 1)} />)).not.toContain("Pause");
-    expect(renderToStaticMarkup(<AuthShowcase watches={[]} />)).toBe("");
-  });
-});
-
 describe("AuthForm", () => {
-  const form = (mode?: string) => renderToStaticMarkup(<AuthForm initialMode={mode as never} watches={watches} />);
+  const form = (mode?: string) => renderToStaticMarkup(<AuthForm initialMode={mode as never} />);
 
   it("renders the login form without a product showcase when no products are supplied", () => {
     const html = renderToStaticMarkup(<AuthForm initialMode="LOGIN" />);
     expect(html).toContain("Log in");
     expect(html).not.toContain("Our solar equipment");
-    expect(html).not.toContain("Watch ");
     expect(html).toContain("max-w-xl");
   });
 
@@ -154,7 +97,7 @@ describe("AuthForm", () => {
   });
 
   it("shows the robot check when Wix asked for it, and keeps the button off until it is done", () => {
-    const html = renderToStaticMarkup(<AuthForm initialMode="LOGIN" watches={watches} initialCaptcha />);
+    const html = renderToStaticMarkup(<AuthForm initialMode="LOGIN" initialCaptcha />);
     expect(html).toContain("data-captcha-box");
     expect(html).toMatch(/<button[^>]*type="submit"[^>]*disabled/);
   });
@@ -166,10 +109,8 @@ describe("AuthForm", () => {
     expect(form("REGISTER")).not.toContain("Send a new code");
   });
 
-  it("puts the moving watches beside the form, and uses no pink", () => {
-    const html = form("LOGIN");
-    expect(html).toContain("data-slide");
-    expect(html).not.toMatch(/pink|rose|fuchsia/);
+  it("uses no pink", () => {
+    expect(form("LOGIN")).not.toMatch(/pink|rose|fuchsia/);
   });
 });
 
