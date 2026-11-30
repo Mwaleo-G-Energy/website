@@ -33,7 +33,9 @@ describe("prices for checkout", () => {
 
 describe("checkout from an existing cart", () => {
   const paid = {
-    source: { catalogReference: { catalogItemId: "inverter" } },
+    id: "p1",
+    source: { catalogReference: { appId: "stores", catalogItemId: "inverter" } },
+    quantityInfo: { requestedQuantity: 2, confirmedQuantity: 2 },
     pricing: { unitPrice: { amount: "5000" }, totalPrice: { amount: "10000" } },
   };
   const fee = {
@@ -104,13 +106,45 @@ describe("checkout from an existing cart", () => {
   });
 
   it.each([
-    ["10000", "450", "0"],
-    ["9999.99", "0", "450"],
-  ])("reprices delivery from the refreshed goods total of %s and verifies the change", async (total, stale, expected) => {
+    ["a unit price change", [{ ...paid, pricing: { ...paid.pricing, unitPrice: { amount: "5200" } } }]],
+    ["a line total change", [{ ...paid, pricing: { ...paid.pricing, totalPrice: { amount: "9500" } } }]],
+    ["a requested quantity change", [{ ...paid, quantityInfo: { ...paid.quantityInfo, requestedQuantity: 3 } }]],
+    ["a confirmed quantity change", [{ ...paid, quantityInfo: { ...paid.quantityInfo, confirmedQuantity: 1 } }]],
+    ["a different product", [{ ...paid, source: { catalogReference: { appId: "stores", catalogItemId: "battery" } } }]],
+    ["a new variant", [{ ...paid, source: { catalogReference: { ...paid.source.catalogReference, options: { variantId: "other" } } } }]],
+    ["an added product", [paid, { ...paid, id: "p2" }]],
+  ])("holds the redirect after %s even though all prices are still positive", async (_change, items) => {
+    const fetch = wix(cart([paid]), cart(items));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(fetch, create)).rejects.toThrow("Cart changed before checkout.");
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("compares merchandise without depending on line order, option key order, or price formatting", async () => {
+    const reference = paid.source.catalogReference;
+    const second = { ...paid, id: "p2" };
+    const before = {
+      ...paid, source: { catalogReference: { ...reference, options: { variantId: "1", text: { first: "A", last: "B" } } } },
+    };
+    const after = {
+      ...paid, source: { catalogReference: { ...reference, options: { text: { last: "B", first: "A" }, variantId: "1" } } },
+      pricing: { unitPrice: { amount: "5000.00" }, totalPrice: { amount: "10000.00" } },
+    };
+    const fetch = wix(cart([before, second], { revision: "12" }), cart([second, after], { revision: "12" }));
+
+    await expect(createPricedCheckout(fetch, async () => created)).resolves.toEqual(created);
+  });
+
+  it("holds the redirect when the cart revision changes even if the current items match", async () => {
+    const fetch = wix(cart([paid], { revision: "12" }), cart([paid], { revision: "14" }));
+    await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Cart changed before checkout.");
+  });
+
+  it("recalculates free delivery using the refreshed goods total and verifies the change", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
-    const goods = { pricing: { ...paid.pricing, totalPrice: { amount: total } } };
-    const staleCart = cart([goods, { ...fee, pricing: { unitPrice: { amount: stale } } }]);
-    const fixed = cart([goods, { ...fee, pricing: { unitPrice: { amount: expected } } }]);
+    const staleCart = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }], { revision: "12" });
+    const fixed = cart([paid, fee], { revision: "14" });
     const fetch = wix(staleCart, fixed, fixed);
     const choose = vi.fn(async () => {});
     const create = vi.fn(async () => created);
@@ -119,6 +153,20 @@ describe("checkout from an existing cart", () => {
     expect(fetch.mock.invocationCallOrder[0]).toBeLessThan(choose.mock.invocationCallOrder[0]);
     expect(choose.mock.invocationCallOrder[0]).toBeLessThan(fetch.mock.invocationCallOrder[1]);
     expect(fetch.mock.invocationCallOrder[1]).toBeLessThan(create.mock.invocationCallOrder[0]);
+  });
+
+  it("asks the shopper to review the total if a cart no longer qualifies for free delivery", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "10000");
+    const goods = { ...paid, pricing: { ...paid.pricing, totalPrice: { amount: "9999.99" } } };
+    const staleCart = cart([goods, fee]);
+    const fixed = cart([goods, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const options = delivery();
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(wix(staleCart, fixed), create, options))
+      .rejects.toThrow("Delivery is now KES 450. Review your new total before checking out.");
+    expect(options.choose).toHaveBeenCalledExactlyOnceWith(area);
+    expect(create).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -259,7 +307,7 @@ describe("checkout from an existing cart", () => {
       .rejects.toThrow("could not be cleared");
   });
 
-  it("reprices a still-listed area using the rate returned at checkout", async () => {
+  it("saves a higher delivery rate and waits for the shopper to confirm the new total", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
     const stale = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
     const current = cart([paid, { ...fee, pricing: { unitPrice: { amount: "600" } } }]);
@@ -267,8 +315,28 @@ describe("checkout from an existing cart", () => {
     const options = delivery();
     options.loadOptions.mockResolvedValue({ enabled: true, areas: [changedArea] });
 
-    await expect(createPricedCheckout(wix(stale, current, current), async () => created, options)).resolves.toEqual(created);
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(stale, current), create, { ...options, displayedFee: 450 }))
+      .rejects.toThrow("Delivery is now KES 600. Review your new total before checking out.");
     expect(options.choose).toHaveBeenCalledExactlyOnceWith(changedArea);
+    expect(create).not.toHaveBeenCalled();
+
+    await expect(createPricedCheckout(wix(current, current), create, { ...options, displayedFee: 600 }))
+      .resolves.toEqual(created);
+    expect(options.choose).toHaveBeenCalledOnce();
+    expect(create).toHaveBeenCalledOnce();
+  });
+
+  it("asks the shopper to review an increase that was saved after they saw the earlier fee", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_FREE_DELIVERY_FROM", "20000");
+    const current = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const options = delivery();
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(wix(current), create, { ...options, displayedFee: 300 }))
+      .rejects.toThrow("Delivery is now KES 450. Review your new total before checking out.");
+    expect(options.choose).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 
   it("keeps checkout available when delivery is unavailable and the cart has no delivery fee", async () => {
