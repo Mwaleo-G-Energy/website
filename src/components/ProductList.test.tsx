@@ -18,8 +18,19 @@ vi.mock("next/navigation", () => ({
 
 import ProductList from "@/components/ProductList";
 import { SITE_URL } from "@/lib/site";
+import type { ProductCard } from "@/lib/storeProducts";
 
-const card = { id: "1", slug: "a", name: "A", imageUrl: null, hoverImageUrl: null, priceLabel: "KES 1", compareAtLabel: null, discountPercent: null };
+const card: ProductCard = {
+    id: "1",
+    slug: "a",
+    name: "A",
+    imageUrl: null,
+    hoverImageUrl: null,
+    priceLabel: "KES 1",
+    compareAtLabel: null,
+    discountPercent: null,
+    stockStatus: "in_stock",
+};
 const render = async (props: Record<string, unknown>) =>
   renderToStaticMarkup(await ProductList({ categoryId: "", ...props }));
 
@@ -42,6 +53,11 @@ describe("ProductList", () => {
     expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
     expect(html).not.toContain("Call Mwaleo");
     expect(html).not.toContain("tel:");
+  });
+
+  it("shows the product stock status in the rendered listing card", async () => {
+    listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
+    expect(await render({})).toContain("In stock");
   });
 
   it("says so when the list is empty, using the page's own message when it has one", async () => {
