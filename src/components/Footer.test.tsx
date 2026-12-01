@@ -79,7 +79,7 @@ describe("Footer", () => {
     const html = await render();
     expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");
     expect(html).toContain("Saturday: 10:00 AM–6:00 PM");
-    expect(html).toContain("Sunday: Contact us to confirm hours.");
+    expect(html).toContain("Sunday: Hours are not confirmed. Contact us before visiting.");
   });
 
   it("carries the copyright line without a year that could go stale on a page built months ago", async () => {

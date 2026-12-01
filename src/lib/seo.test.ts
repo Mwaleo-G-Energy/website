@@ -234,6 +234,9 @@ describe("organizationJsonLd", () => {
         closes: "18:00",
       },
     ]);
+    expect(ld.openingHoursSpecification.some((spec: { dayOfWeek: string[] }) =>
+      spec.dayOfWeek.includes("https://schema.org/Sunday")
+    )).toBe(false);
   });
 });
 

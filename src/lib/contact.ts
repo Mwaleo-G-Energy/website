@@ -17,7 +17,7 @@ const displayTime = (time: string): string => {
   return `${hour % 12 || 12}:${minute} ${period}`;
 };
 
-export const SUNDAY_HOURS_NOTE = "Sunday: Contact us to confirm hours.";
+export const SUNDAY_HOURS_NOTE = "Sunday: Hours are not confirmed. Contact us before visiting.";
 
 // Store times are local to the Nairobi business location.
 const confirmedOpeningHours = [
