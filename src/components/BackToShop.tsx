@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
-import { backTarget, clearPlace, handleProductPageNavigation, markForRestore, readPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, handleProductPageNavigation, isWebNavigationHref, markForRestore, readPlace } from "@/lib/shopPlace";
 
 const session = (): Storage | null => {
   try {
@@ -38,6 +38,7 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
       ) return;
       const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      if (!isWebNavigationHref(link.href)) return;
       const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
       preservePlace = handleProductPageNavigation(store, currentProductPath, destination, {
         isProductLink: link.hasAttribute("data-product-link"),

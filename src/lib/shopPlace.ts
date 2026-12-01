@@ -118,6 +118,15 @@ export const clearPlaceForProduct = (store: Store, product: string): void => {
   }
 };
 
+export const isWebNavigationHref = (href: string): boolean => {
+  try {
+    const protocol = new URL(href, URL_BASE).protocol;
+    return protocol === "http:" || protocol === "https:";
+  } catch {
+    return false;
+  }
+};
+
 // Keep the saved list only while the shopper stays in the product flow or follows its return link.
 export const handleProductPageNavigation = (
   store: Store,
@@ -142,7 +151,7 @@ export const handleProductPageNavigation = (
     return false;
   }
 
-  if (destinationPath === currentProduct) return true;
+  if (destinationPath === currentProduct) return false;
   if (options.isProductLink && place.product === currentProduct && PRODUCT.test(destinationPath)) {
     savePlace(store, { href: place.href, y: place.y, product: destinationPath });
     return true;

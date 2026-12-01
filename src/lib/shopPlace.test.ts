@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTarget, clearPlace, clearPlaceForProduct, handleProductPageNavigation, isRestorable, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, clearPlaceForProduct, handleProductPageNavigation, isRestorable, isWebNavigationHref, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -141,8 +141,19 @@ describe("handleProductPageNavigation", () => {
   it("keeps the list while following a same-page anchor", () => {
     const store = memory();
     savePlace(store, { href: "/shop?type=inverter", y: 650, product: "/p-1" });
-    expect(handleProductPageNavigation(store, "/p-1", "/p-1#specs", { isProductLink: false, isReturnLink: false })).toBe(true);
+    expect(handleProductPageNavigation(store, "/p-1", "/p-1#specs", { isProductLink: false, isReturnLink: false })).toBe(false);
     expect(readPlace(store)?.product).toBe("/p-1");
+    handleProductPageNavigation(store, "/p-1", "/contact", { isProductLink: false, isReturnLink: false });
+    expect(readPlace(store)).toBeNull();
+  });
+});
+
+describe("isWebNavigationHref", () => {
+  it("handles web links while leaving phone and email actions alone", () => {
+    expect(isWebNavigationHref("/contact")).toBe(true);
+    expect(isWebNavigationHref("https://mwaleogreenenergy.co.ke/shop")).toBe(true);
+    expect(isWebNavigationHref("tel:+254717338060")).toBe(false);
+    expect(isWebNavigationHref("mailto:shop@example.com")).toBe(false);
   });
 });
 
