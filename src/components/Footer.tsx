@@ -43,15 +43,17 @@ const Footer = () => {
             <h2 className={heading}>Visit us</h2>
             <address className="text-sm not-italic">
               <p>{SHOP_ADDRESS}</p>
-              <p className="mt-3 font-medium text-white">Opening hours</p>
-              <ul>
-                {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
-              </ul>
               {WHATSAPP_URL && (
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={link}>WhatsApp</a>
               )}
               {PHONE_URL && <a href={PHONE_URL} className={link}>Call Mwaleo</a>}
             </address>
+            <section className="mt-3" aria-labelledby="footer-opening-hours">
+              <h3 id="footer-opening-hours" className="text-sm font-medium text-white">Opening hours</h3>
+              <ul className="text-sm">
+                {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
+              </ul>
+            </section>
           </div>
         </div>
 

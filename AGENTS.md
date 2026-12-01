@@ -16,6 +16,7 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
 - **Brand design (logo, colours, type) comes later, as a separate step.** Build with neutral placeholder design tokens that are easy to swap.
 - **Location:** Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD (confirmed 2026-11-30).
   - Phone and WhatsApp: 0717 338 060 (confirmed 2026-11-30).
+  - Shop hours: Monday–Friday 8:00 AM–6:30 PM; Saturday 10:00 AM–6:00 PM (owner-confirmed 2026-11-30). Sunday hours: TBC.
   - EPRA licence class and number: TBC.
 - **Previous site:** hosted on Odoo, and possibly a WordPress site at mwaleosolarsolution.co.ke. It had corrupted prices and leftover template demo pages. Do not copy its content without checking it first.
 
