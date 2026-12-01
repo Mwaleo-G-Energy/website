@@ -11,7 +11,7 @@ const env = (readyAfter: number) => {
     timers,
     checks: () => checks,
     api: {
-      ready: () => ++checks > readyAfter,
+      ready: (): "ready" | "empty" | "error" | null => ++checks > readyAfter ? "ready" : null,
       scrollTo: (y: number) => void scrolls.push(y),
       wait: (fn: () => void) => {
         nextTimer += 1;
@@ -105,6 +105,17 @@ describe("restoreScroll", () => {
     restoreScroll(840, e.api, onRestored);
     expect(onRestored).toHaveBeenCalledOnce();
   });
+
+  it.each(["empty", "error"] as const)("clears a pending restore when the list is %s without scrolling", (state) => {
+    const e = env(2);
+    const onRestored = vi.fn();
+    let checks = 0;
+    e.api.ready = () => ++checks > 2 ? state : null;
+    restoreScroll(840, e.api, onRestored);
+    run(e);
+    expect(e.scrolls).toEqual([]);
+    expect(onRestored).toHaveBeenCalledOnce();
+  });
 });
 
 describe("restoreScroll in a page", () => {
@@ -113,13 +124,13 @@ describe("restoreScroll in a page", () => {
     const scrollTo = vi.fn();
     let productsReady = false;
     vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout, innerHeight: 800 });
-    vi.stubGlobal("document", { querySelector: () => productsReady ? {} : null });
+    vi.stubGlobal("document", { querySelector: () => productsReady ? { getAttribute: () => "ready" } : null });
     restoreScroll(500);
     expect(scrollTo).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(scrollTo).not.toHaveBeenCalled();
     productsReady = true;
-    vi.stubGlobal("document", { querySelector: () => productsReady ? {} : null });
+    vi.stubGlobal("document", { querySelector: () => productsReady ? { getAttribute: () => "ready" } : null });
     vi.advanceTimersByTime(100);
     expect(scrollTo).toHaveBeenCalledWith(0, 500);
     vi.useRealTimers();

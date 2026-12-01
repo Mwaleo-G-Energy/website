@@ -31,6 +31,7 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     let cancelRestore: (() => void) | undefined;
     let restoreFinished = false;
     let removeInputListeners: () => void = () => undefined;
+    let navigatingToProduct: string | null = null;
     let returnFromPhoneAction = false;
     let phoneActionTimer: number | undefined;
     const resetPhoneAction = () => {
@@ -63,18 +64,22 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
         return;
       }
       if (!product) return;
+      navigatingToProduct = product;
       savePlace(store, { href, y: window.scrollY, product });
     };
     document.addEventListener("click", onClick, true);
 
-    const onPageHide = () => {
-      if (returnFromPhoneAction) return;
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (event.persisted || returnFromPhoneAction || navigatingToProduct) return;
       restoreFinished = true;
       cancelRestore?.();
       removeInputListeners();
       clearPlace(store);
     };
-    const onPageShow = () => resetPhoneAction();
+    const onPageShow = (event: PageTransitionEvent) => {
+      resetPhoneAction();
+      if (event.persisted) navigatingToProduct = null;
+    };
     const onVisibilityChange = () => {
       if (!document.hidden) resetPhoneAction();
     };
@@ -122,10 +127,10 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
           clearPlace(store);
         };
         removeInputListeners = removeListeners;
-        window.addEventListener("pointerdown", stopForInput, { once: true });
-        window.addEventListener("wheel", stopForInput, { passive: true, once: true });
-        window.addEventListener("touchstart", stopForInput, { passive: true, once: true });
-        window.addEventListener("keydown", stopForInput, { once: true });
+        window.addEventListener("pointerdown", stopForInput);
+        window.addEventListener("wheel", stopForInput, { passive: true });
+        window.addEventListener("touchstart", stopForInput, { passive: true });
+        window.addEventListener("keydown", stopForInput);
         cancelRestore = restoreScroll(place.y, undefined, () => {
           restoreFinished = true;
           removeListeners();

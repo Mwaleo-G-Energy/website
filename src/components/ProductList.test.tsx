@@ -37,7 +37,7 @@ describe("ProductList", () => {
   it("puts a product-specific WhatsApp quote link under each listing card", async () => {
     listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
     const html = await render({});
-    expect(html).toContain('data-product-list-ready="true"');
+    expect(html).toContain('data-product-list-ready="ready"');
     expect(html).toContain("WhatsApp quote");
     expect(html).not.toContain("Get a WhatsApp quote");
     expect(html).toContain(encodeURIComponent(`${SITE_URL}/a`));
@@ -49,7 +49,7 @@ describe("ProductList", () => {
     listProducts.mockResolvedValue({ items: [], page: 0, hasPrev: false, hasNext: false });
     const html = await render({});
     expect(html).toContain("No products found.");
-    expect(html).toContain('data-product-list-ready="true"');
+    expect(html).toContain('data-product-list-ready="empty"');
     expect(await render({ emptyMessage: "No offers today." })).toContain("No offers today.");
   });
 

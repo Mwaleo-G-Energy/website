@@ -23,8 +23,12 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
 
   useEffect(() => {
     const store = session();
-    const place = store ? readPlace(store) : null;
     const currentProductPath = new URL(productPath, window.location.href).pathname;
+    let place = store ? readPlace(store) : null;
+    if (store && place && (place.restore || place.product !== currentProductPath)) {
+      clearPlace(store);
+      place = null;
+    }
     effectMounted.current = true;
     effectProductPath.current = currentProductPath;
     const where = backTarget(place, currentProductPath);
@@ -51,13 +55,15 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
         return;
       }
       resetPhoneAction();
+      preservePlaceFor = null;
       if (link.target && link.target !== "_self") return;
       const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
       const preservePlace = handleProductPageNavigation(store, currentProductPath, destination, link.hasAttribute("data-product-return"));
       preservePlaceFor = preservePlace ? destination : null;
     };
-    const onPageHide = () => {
-      if (!returnFromPhoneAction) clearPlace(store);
+    const onPageHide = (event: PageTransitionEvent) => {
+      if (event.persisted || returnFromPhoneAction || preservePlaceFor) return;
+      clearPlace(store);
     };
     const onPageShow = () => resetPhoneAction();
     const onVisibilityChange = () => {
