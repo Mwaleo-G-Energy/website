@@ -10,6 +10,7 @@ const STOCK_STATUS_LABELS: Record<ProductCard["stockStatus"], string> = {
     partially_out_of_stock: "Some options out of stock",
     preorder_available: "Available for preorder",
     some_preorder: "Some options available for preorder",
+    in_stock_and_preorder: "In stock or available for preorder",
     unknown: "Check availability",
 };
 
@@ -58,7 +59,7 @@ const ProductCardView = ({ product }: { product: ProductCard }) => {
                 )}
             </p>
             <p className="text-xs text-gray-600 dark:text-white">
-                {STOCK_STATUS_LABELS[product.stockStatus] ?? STOCK_STATUS_LABELS.unknown}
+                {STOCK_STATUS_LABELS[product.stockStatus]}
             </p>
             <span aria-hidden="true" className="mt-auto flex min-h-11 w-full items-center justify-between border border-brand-black px-3 text-xs font-semibold text-brand-black transition-colors duration-300 md:group-hover:bg-brand-black md:group-hover:text-white motion-reduce:transition-none dark:border-gray-300 dark:text-white md:dark:group-hover:bg-brand-gold md:dark:group-hover:text-brand-black sm:px-4 sm:text-sm">
                 <span>View product</span><ChevronRightIcon className="h-4 w-4" />

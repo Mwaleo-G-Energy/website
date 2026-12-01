@@ -181,16 +181,36 @@ describe("listProducts", () => {
     expect((await listProducts(fakeFetch([wixProduct(1)]).fetchLike, {})).items[0].stockStatus).toBe("unknown");
   });
 
-  it("shows Wix preorder availability in preference to its out-of-stock status", async () => {
+  it("prioritizes in-stock availability over preorder eligibility", async () => {
+    const product = wixProduct(1, {
+      inventory: { availabilityStatus: "IN_STOCK", preorderAvailability: "SOME_VARIANTS" },
+    });
+    expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe("in_stock");
+  });
+
+  it("shows preorder availability when all variants are out of stock", async () => {
     for (const [preorderAvailability, expected] of [
       ["ALL_VARIANTS", "preorder_available"],
       ["SOME_VARIANTS", "some_preorder"],
+      ["NO_VARIANTS", "out_of_stock"],
+      ["UNRECOGNIZED", "out_of_stock"],
     ] as const) {
       const product = wixProduct(1, {
         inventory: { availabilityStatus: "OUT_OF_STOCK", preorderAvailability },
       });
       expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe(expected);
     }
+  });
+
+  it("shows a combined label when some variants are in stock and others can be preordered", async () => {
+    const product = wixProduct(1, {
+      inventory: { availabilityStatus: "PARTIALLY_OUT_OF_STOCK", preorderAvailability: "SOME_VARIANTS" },
+    });
+    expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe("in_stock_and_preorder");
+    const noPreorder = wixProduct(2, {
+      inventory: { availabilityStatus: "PARTIALLY_OUT_OF_STOCK", preorderAvailability: "NO_VARIANTS" },
+    });
+    expect((await listProducts(fakeFetch([noPreorder]).fetchLike, {})).items[0].stockStatus).toBe("partially_out_of_stock");
   });
 
   it("marks a product on sale when its compare-at price is above its price", async () => {

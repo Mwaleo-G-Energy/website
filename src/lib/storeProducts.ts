@@ -48,6 +48,7 @@ export type ProductCard = {
     | "partially_out_of_stock"
     | "preorder_available"
     | "some_preorder"
+    | "in_stock_and_preorder"
     | "unknown";
 };
 
@@ -209,12 +210,18 @@ type WixProduct = {
 };
 
 const stockStatus = (product: WixProduct): ProductCard["stockStatus"] => {
-  if (product.inventory?.preorderAvailability === "ALL_VARIANTS") return "preorder_available";
-  if (product.inventory?.preorderAvailability === "SOME_VARIANTS") return "some_preorder";
-  switch (product.inventory?.availabilityStatus) {
+  const inventory = product.inventory;
+  if (!inventory) return "unknown";
+  switch (inventory.availabilityStatus) {
     case "IN_STOCK": return "in_stock";
-    case "OUT_OF_STOCK": return "out_of_stock";
-    case "PARTIALLY_OUT_OF_STOCK": return "partially_out_of_stock";
+    case "OUT_OF_STOCK":
+      if (inventory.preorderAvailability === "ALL_VARIANTS") return "preorder_available";
+      if (inventory.preorderAvailability === "SOME_VARIANTS") return "some_preorder";
+      return "out_of_stock";
+    case "PARTIALLY_OUT_OF_STOCK":
+      return inventory.preorderAvailability === "ALL_VARIANTS" || inventory.preorderAvailability === "SOME_VARIANTS"
+        ? "in_stock_and_preorder"
+        : "partially_out_of_stock";
     default: return "unknown";
   }
 };
