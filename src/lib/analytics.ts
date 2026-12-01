@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/lib/site";
+
 export type EnquiryEvent = "whatsapp_click" | "phone_click" | "contact_form_submit";
 export type CampaignParams = {
   campaign_source?: string;
@@ -21,7 +23,8 @@ type AnalyticsWindow = Window & {
 const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  if (!value || value.length > 100 || /@|https?:|(?:\+?\d[\d ()-]{7,}\d)/i.test(value)) return undefined;
+  const phoneLikeValue = /^\+?[\d ()-]+$/.test(value ?? "") && (value?.replace(/\D/g, "").length ?? 0) >= 9;
+  if (!value || value.length > 100 || /@|https?:/i.test(value) || phoneLikeValue) return undefined;
   const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
   return cleaned || undefined;
 };
@@ -54,6 +57,17 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   }
 };
 
+export const sanitizeReferrerUrl = (value: string | null | undefined): string | undefined => {
+  const sanitized = sanitizePageUrl(value);
+  if (!sanitized) return undefined;
+  try {
+    const url = new URL(sanitized);
+    return url.origin === new URL(SITE_URL).origin ? sanitized : url.origin;
+  } catch {
+    return undefined;
+  }
+};
+
 export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
   try {
     const url = new URL(href, "https://mwaleo.invalid");
@@ -73,7 +87,7 @@ export const trackAnalyticsEvent = (eventName: EnquiryEvent, measurementId = GA_
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageLocation = sanitizePageUrl(target.location?.href);
-  const pageReferrer = sanitizePageUrl(target.document?.referrer);
+  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer);
   target.gtag("set", {
     ...(pageLocation ? { page_location: pageLocation } : {}),
     ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
@@ -91,7 +105,7 @@ export const initializeAnalytics = (measurementId = GA_MEASUREMENT_ID): void => 
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageLocation = sanitizePageUrl(target.location?.href);
-  const pageReferrer = sanitizePageUrl(target.document?.referrer);
+  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer);
   target.gtag("js", new Date());
   target.gtag("config", measurementId, {
     send_page_view: false,
@@ -108,7 +122,7 @@ export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, 
   const target = window as AnalyticsWindow;
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
-  const pageReferrer = sanitizePageUrl(referrerUrl);
+  const pageReferrer = sanitizeReferrerUrl(referrerUrl);
   target.gtag("set", {
     page_location: pageLocation,
     ...(pageReferrer ? { page_referrer: pageReferrer } : {}),

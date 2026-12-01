@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
 import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
@@ -9,6 +9,8 @@ type AnalyticsTrackerProps = { measurementId?: string };
 
 const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTrackerProps) => {
   const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams?.toString() ?? "";
   const previousPage = useRef<string>();
 
   useEffect(() => {
@@ -17,7 +19,7 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
     const pageUrl = window.location.href;
     trackPageView(pageUrl, previousPage.current ?? document.referrer, measurementId);
     previousPage.current = pageUrl;
-  }, [measurementId, pathname]);
+  }, [measurementId, pathname, search]);
 
   useEffect(() => {
     if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;

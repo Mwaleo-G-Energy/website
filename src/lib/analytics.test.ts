@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
+import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, sanitizeReferrerUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -15,6 +15,11 @@ describe("campaignParamsFromSearch", () => {
     expect(campaignParamsFromSearch("?utm_source=jane%40example.com&utm_medium=%2B254717338060&utm_campaign=solar"))
       .toEqual({ campaign_name: "solar" });
     expect(campaignParamsFromSearch("?utm_source=" )).toEqual({});
+  });
+
+  it("keeps date-based campaign names while dropping phone-number values", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01&utm_source=254717338060"))
+      .toEqual({ campaign_name: "winter-2026-12-01" });
   });
 });
 
@@ -45,6 +50,15 @@ describe("sanitizePageUrl", () => {
   });
 });
 
+describe("sanitizeReferrerUrl", () => {
+  it("keeps internal page paths but reduces external referrers to their origin", () => {
+    expect(sanitizeReferrerUrl("https://www.google.com/search?q=personal+search"))
+      .toBe("https://www.google.com");
+    expect(sanitizeReferrerUrl("https://www.mwaleogreenenergy.co.ke/orders/order-123?email=private@example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+  });
+});
+
 describe("trackAnalyticsEvent", () => {
   it("does not send events without a valid GA4 measurement ID", () => {
     const gtag = vi.fn();
@@ -63,11 +77,11 @@ describe("trackAnalyticsEvent", () => {
     trackAnalyticsEvent("whatsapp_click", "G-ABC123");
     expect(gtag).toHaveBeenNthCalledWith(1, "set", {
       page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
-      page_referrer: "https://www.google.com/search",
+      page_referrer: "https://www.google.com",
     });
     expect(gtag).toHaveBeenNthCalledWith(2, "event", "whatsapp_click", {
       page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
-      page_referrer: "https://www.google.com/search",
+      page_referrer: "https://www.google.com",
     });
   });
 });
@@ -92,7 +106,7 @@ describe("initializeAnalytics", () => {
       {
         send_page_view: false,
         page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
-        page_referrer: "https://www.google.com/search",
+        page_referrer: "https://www.google.com",
       },
     ]);
   });
@@ -109,11 +123,11 @@ describe("trackPageView", () => {
     );
     expect(gtag).toHaveBeenCalledWith("event", "page_view", {
       page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
-      page_referrer: "https://www.google.com/search",
+      page_referrer: "https://www.google.com",
     });
     expect(gtag).toHaveBeenNthCalledWith(1, "set", {
       page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
-      page_referrer: "https://www.google.com/search",
+      page_referrer: "https://www.google.com",
     });
   });
 

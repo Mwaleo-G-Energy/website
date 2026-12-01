@@ -6,6 +6,11 @@ vi.mock("next/script", () => ({
     <span data-script-id={id} data-script-src={src}>{dangerouslySetInnerHTML?.__html}</span>,
 }));
 
+vi.mock("next/navigation", () => ({
+  usePathname: () => "/shop",
+  useSearchParams: () => new URLSearchParams("type=off-grid&utm_source=google"),
+}));
+
 afterEach(() => {
   vi.unstubAllEnvs();
   vi.resetModules();

@@ -86,7 +86,9 @@ export default function RootLayout({
           {children}
           <Footer />
           <WhatsAppButton />
-          <AnalyticsTracker />
+          <Suspense fallback={null}>
+            <AnalyticsTracker />
+          </Suspense>
           <Suspense fallback={null}>
             <BottomTabBar />
           </Suspense>
