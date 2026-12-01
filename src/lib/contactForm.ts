@@ -56,44 +56,42 @@ export const targetsFromForm = (form: WixForm): { name: string; email: string; m
 type Known = { at: number; formId: string; targets: { name: string; email: string; message: string } };
 let known: Known | null = null;
 let missingUntil = 0; // after the form is found missing, Wix is not asked again for a little while
+let failedUntil = 0; // avoid repeating Wix calls during a short service or permission failure
 const MISSING_FOR = 30_000;
+const FAILED_FOR = 5_000;
 
 // The owner types the form's name in the Wix dashboard, so "Contact form", "Contact Form" and a stray space all count as the same name.
 const normalizeName = (name: unknown): string => typeof name === "string" ? name.trim().replace(/\s+/g, " ").toLowerCase() : "";
 const sameName = (name: unknown): boolean => normalizeName(name) === normalizeName(CONTACT_FORM_NAME);
-const MAX_FORM_CANDIDATES = 5;
-
 const findForm = async (deps: ContactDeps) => {
   const list = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}`, { method: "GET" });
   if (!list.ok) throw new Error(`Wix form list failed (${list.status})`);
   const forms = ((await list.json())?.forms as WixForm[] | undefined) ?? [];
-  const candidates = forms
-    .filter((form): form is WixForm & { id: string } => sameName(form.name) && Boolean(form.id))
-    .sort((left, right) => Number(right.name?.trim() === CONTACT_FORM_NAME) - Number(left.name?.trim() === CONTACT_FORM_NAME))
-    .slice(0, MAX_FORM_CANDIDATES);
-  const exactForm = candidates.find((form) => form.name?.trim() === CONTACT_FORM_NAME);
-  const formsToRead = exactForm ? [exactForm] : candidates;
-  let readFailures = 0;
-  for (const summary of formsToRead) {
-    const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
-    if (!full.ok) {
-      if (full.status === 404) {
-        readFailures += 1;
-        if (exactForm) throw new Error("Wix could not read the confirmed contact form");
-        continue;
-      }
-      throw new Error(`Wix form read failed (${full.status})`);
-    }
-    const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
-    const targets = form ? targetsFromForm(form) : null;
-    if (targets) {
-      if (readFailures > 0) console.error("Contact form: skipped matching form reads that Wix refused", readFailures);
-      return { at: Date.now(), formId: summary.id, targets };
-    }
-    if (exactForm) return null;
+  const matches = forms.filter((form) => sameName(form.name));
+  const exactForms = matches.filter((form) => form.name?.trim() === CONTACT_FORM_NAME);
+  if (exactForms.length > 1) {
+    console.error("Contact form: multiple Wix forms use the confirmed name");
+    return null;
   }
-  if (readFailures > 0) throw new Error("Wix could not read matching contact forms");
-  return null;
+
+  const aliases = matches.filter((form) => form.name?.trim() !== CONTACT_FORM_NAME);
+  let summary = exactForms[0];
+  if (summary && !summary.id) throw new Error("Wix did not return an ID for the confirmed contact form");
+  if (!summary) {
+    if (aliases.length > 1) {
+      console.error("Contact form: multiple Wix forms match the name; refusing to guess");
+      return null;
+    }
+    summary = aliases[0];
+    if (summary && !summary.id) throw new Error("Wix did not return an ID for the matching contact form");
+  }
+  if (!summary?.id) return null;
+
+  const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
+  if (!full.ok) throw new Error(`Wix form read failed (${full.status})`);
+  const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
+  const targets = form ? targetsFromForm(form) : null;
+  return targets ? { at: Date.now(), formId: summary.id, targets } : null;
 };
 
 // The shop's form, remembered for a few minutes. Null when it is missing or does not fit this page.
@@ -101,10 +99,16 @@ const lookup = async (deps: ContactDeps, fresh = false): Promise<Known | null> =
   if (fresh) {
     known = null;
     missingUntil = 0;
+    failedUntil = 0;
   }
   if (known && Date.now() - known.at <= KEEP_FOR) return known;
-  if (Date.now() < missingUntil) return null;
-  known = await findForm(deps);
+  if (Date.now() < missingUntil || Date.now() < failedUntil) return null;
+  try {
+    known = await findForm(deps);
+  } catch (error) {
+    failedUntil = Date.now() + FAILED_FOR;
+    throw error;
+  }
   if (!known) missingUntil = Date.now() + MISSING_FOR;
   return known;
 };

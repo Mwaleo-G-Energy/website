@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { CONTACT_FORM_NAME, contactFormAvailable, submitContact, targetsFromForm, validateContact, type ContactDeps } from "@/lib/contactForm";
 
 const form = {
@@ -13,6 +13,8 @@ const form = {
 };
 
 const good = { name: "Jane Wanjiru", email: "jane@example.com", message: "Do you have the Felicity 6 kW inverter in stock?", c_ref_check: "" };
+
+afterEach(() => vi.useRealTimers());
 
 describe("validateContact", () => {
   it("accepts a normal message and trims it", () => {
@@ -166,7 +168,7 @@ describe("finding the shop's form by name", () => {
     expect(calls.some((c) => c.path.includes("/form-submission-service/v4/submissions") && c.method === "POST")).toBe(true);
   });
 
-  it("tries another matching form when the first one has unsupported required fields", async () => {
+  it("prefers the confirmed form over a case-variant duplicate", async () => {
     const unsupportedField = { id: "phone", identifier: "CONTACTS_PHONE", fieldType: "INPUT", inputOptions: { target: "phone_1", required: true } };
     const { deps, calls } = setup({
       forms: [{ id: "old-form", name: "contact form" }, { id: "good-form", name: "Contact Form" }],
@@ -203,15 +205,33 @@ describe("finding the shop's form by name", () => {
     });
   });
 
-  it("continues when Wix refuses to read one matching form", async () => {
+  it("refuses ambiguous case-variant forms instead of choosing an inbox", async () => {
     const { deps, calls } = setup({
       forms: [{ id: "stale-form", name: "contact form" }, { id: "usable-form", name: "CONTACT FORM" }],
       readStatuses: { "stale-form": 404 },
     });
     const result = await submitContact(deps, good, { fresh: true });
-    expect(result.status).toBe(200);
-    expect(calls.some((call) => call.method === "GET" && call.path.includes("formIds=usable-form"))).toBe(true);
-    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ submission: { formId: "usable-form" } });
+    expect(result.status).toBe(503);
+    expect(calls.some((call) => call.path.includes("formIds="))).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("refuses duplicate exact names instead of choosing the first Wix result", async () => {
+    const { deps, calls } = setup({
+      forms: [{ id: "old-form", name: "Contact Form" }, { id: "confirmed-form", name: "Contact Form" }],
+    });
+    expect((await submitContact(deps, good, { fresh: true })).status).toBe(503);
+    expect(calls.some((call) => call.path.includes("formIds="))).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("does not use an alias when the exact form summary has no ID", async () => {
+    const { deps, calls } = setup({
+      forms: [{ name: "Contact Form" }, { id: "alias-form", name: "contact form" }],
+    });
+    expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
+    expect(calls.some((call) => call.path.includes("formIds=alias-form"))).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
   it("does not send to a duplicate form when reading the confirmed form has a transient failure", async () => {
@@ -236,6 +256,17 @@ describe("finding the shop's form by name", () => {
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
+  it.each([404, 503])("retries a confirmed form after a %s read failure without caching it as missing", async (status) => {
+    vi.useFakeTimers();
+    const options = { forms: [{ id: "confirmed-form", name: "Contact Form" }], readStatuses: { "confirmed-form": status } };
+    const { deps } = setup(options);
+    expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
+    expect((await submitContact(deps, good)).status).toBe(503);
+    await vi.advanceTimersByTimeAsync(5_001);
+    options.readStatuses["confirmed-form"] = 0;
+    expect((await submitContact(deps, good)).status).toBe(200);
+  });
+
   it("does not use an alias when the confirmed form has unsupported required fields", async () => {
     const unsupportedField = { id: "phone", identifier: "CONTACTS_PHONE", fieldType: "INPUT", inputOptions: { target: "phone_1", required: true } };
     const { deps, calls } = setup({
@@ -251,6 +282,7 @@ describe("finding the shop's form by name", () => {
   });
 
   it("does not cache a temporary failure to read every matching form", async () => {
+    vi.useFakeTimers();
     let unavailable = true;
     const deps: ContactDeps = {
       adminFetch: async (path, init) => {
@@ -262,11 +294,14 @@ describe("finding the shop's form by name", () => {
       },
     };
     expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
+    expect((await submitContact(deps, good)).status).toBe(503);
+    await vi.advanceTimersByTimeAsync(5_001);
     unavailable = false;
     expect((await submitContact(deps, good)).status).toBe(200);
   });
 
   it("does not cache a 404 from all alias reads as a missing form", async () => {
+    vi.useFakeTimers();
     let missing = true;
     const deps: ContactDeps = {
       adminFetch: async (path, init) => {
@@ -278,6 +313,8 @@ describe("finding the shop's form by name", () => {
       },
     };
     expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
+    expect((await submitContact(deps, good)).status).toBe(503);
+    await vi.advanceTimersByTimeAsync(5_001);
     missing = false;
     expect((await submitContact(deps, good)).status).toBe(200);
   });
