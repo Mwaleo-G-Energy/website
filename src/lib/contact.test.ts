@@ -6,6 +6,14 @@ afterEach(() => {
 });
 
 describe("Mwaleo contact configuration", () => {
+  it("keeps the owner-confirmed opening hours for pages and structured data", async () => {
+    const { SHOP_OPENING_HOURS } = await import("./contact");
+    expect(SHOP_OPENING_HOURS.map(({ display }) => display)).toEqual([
+      "Monday–Friday: 8:00 AM–6:30 PM",
+      "Saturday: 10:00 AM–6:00 PM",
+    ]);
+  });
+
   it("uses the confirmed shop number for WhatsApp and calls by default", async () => {
     vi.stubEnv("NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER", undefined);
     vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", undefined);

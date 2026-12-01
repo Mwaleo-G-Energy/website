@@ -1,6 +1,6 @@
 import { pageShare } from "@/lib/seo";
 import ContactForm from "@/components/ContactForm";
-import { PHONE_URL, SHOP_ADDRESS, WHATSAPP_URL } from "@/lib/contact";
+import { PHONE_URL, SHOP_ADDRESS, SHOP_OPENING_HOURS, WHATSAPP_URL } from "@/lib/contact";
 
 export const metadata = {
   title: "Contact",
@@ -15,6 +15,12 @@ export default function ContactPage() {
       <h1 className="font-display text-4xl font-extrabold md:text-5xl">Contact Mwaleo Green Energy</h1>
       <h2 className="mt-6 font-display text-xl font-bold">Visit us</h2>
       <address className="mt-2 text-lg text-gray-700 not-italic">{SHOP_ADDRESS}</address>
+      <section className="mt-5" aria-labelledby="opening-hours">
+        <h2 id="opening-hours" className="font-display text-xl font-bold">Opening hours</h2>
+        <ul className="mt-2 space-y-1 text-gray-700">
+          {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
+        </ul>
+      </section>
       {WHATSAPP_URL && (
         <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className="mt-6 inline-flex min-h-11 items-center rounded bg-brand-gold px-5 py-3 font-medium text-brand-black hover:bg-brand-gold-dark">
           Chat on WhatsApp

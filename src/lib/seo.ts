@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { seoOf, type SeoTag } from "@/lib/categoryPages";
+import { SHOP_OPENING_HOURS } from "@/lib/contact";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 
 // What search engines and link previews are told about a page. The shop's own wording from the store (the SEO title and description
@@ -138,6 +139,12 @@ export const organizationJsonLd = (): object => ({
   description: SITE_DESCRIPTION,
   currenciesAccepted: "KES",
   address: { "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi", addressCountry: "KE" },
+  openingHoursSpecification: SHOP_OPENING_HOURS.map(({ dayOfWeek, opens, closes }) => ({
+    "@type": "OpeningHoursSpecification",
+    dayOfWeek: dayOfWeek.map((day) => `https://schema.org/${day}`),
+    opens,
+    closes,
+  })),
 });
 
 export const websiteJsonLd = (): object => ({

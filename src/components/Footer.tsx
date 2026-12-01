@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 import FooterShopLinks from "@/components/FooterShopLinks";
-import { PHONE_URL, SHOP_ADDRESS, WHATSAPP_URL } from "@/lib/contact";
+import { PHONE_URL, SHOP_ADDRESS, SHOP_OPENING_HOURS, WHATSAPP_URL } from "@/lib/contact";
 
 const heading = "mb-4 text-sm font-semibold uppercase tracking-wider text-white";
 const link = "block py-1.5 text-sm text-gray-400 transition-colors hover:text-white";
@@ -43,6 +43,10 @@ const Footer = () => {
             <h2 className={heading}>Visit us</h2>
             <address className="text-sm not-italic">
               <p>{SHOP_ADDRESS}</p>
+              <p className="mt-3 font-medium text-white">Opening hours</p>
+              <ul>
+                {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
+              </ul>
               {WHATSAPP_URL && (
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={link}>WhatsApp</a>
               )}

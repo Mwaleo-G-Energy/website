@@ -216,9 +216,23 @@ describe("organizationJsonLd", () => {
     expect(ld.name).toBe(SITE_NAME);
     expect(ld.url).toBe(SITE_URL);
     expect(ld.address).toEqual({ "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi", addressCountry: "KE" });
-    for (const field of ["telephone", "email", "sameAs", "openingHoursSpecification"]) {
+    for (const field of ["telephone", "email", "sameAs"]) {
       expect(ld).not.toHaveProperty(field);
     }
+    expect(ld.openingHoursSpecification).toEqual([
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Monday", "https://schema.org/Tuesday", "https://schema.org/Wednesday", "https://schema.org/Thursday", "https://schema.org/Friday"],
+        opens: "08:00",
+        closes: "18:30",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Saturday"],
+        opens: "10:00",
+        closes: "18:00",
+      },
+    ]);
   });
 });
 
