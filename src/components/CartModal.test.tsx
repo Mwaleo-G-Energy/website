@@ -16,7 +16,7 @@ import CartModal from "@/components/CartModal";
 
 const product = { _id: "p1", productName: { original: "Felicity IVEM6048-II" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
 const fee = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
-const render = () => renderToStaticMarkup(<CartModal onClose={() => {}} />);
+const render = (checkoutEnabled?: boolean) => renderToStaticMarkup(<CartModal onClose={() => {}} checkoutEnabled={checkoutEnabled} />);
 
 beforeEach(() => {
   state.delivery = { enabled: true, loaded: true, unavailable: false };
@@ -53,7 +53,18 @@ describe("CartModal", () => {
   it("keeps the old wording when delivery fees are off", () => {
     state.delivery = { enabled: false, loaded: true, unavailable: false };
     state.cart = { lineItems: [product], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
-    expect(render()).toContain("Shipping and taxes calculated at checkout.");
+    expect(render(true)).toContain("Shipping and taxes calculated at checkout.");
+  });
+
+  it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
+    const html = render();
+    expect(html).toContain("WhatsApp quote");
+    expect(html).toContain("wa.me/254717338060");
+    expect(html).not.toContain(">Checkout</button>");
+  });
+
+  it("shows checkout only when the owner-approved setting is enabled", () => {
+    expect(render(true)).toContain(">Checkout</button>");
   });
 });
 
@@ -61,6 +72,7 @@ it("keeps a saved quote-only item removable and blocks checkout", () => {
   state.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
   const html = render();
   expect(html).toContain("Price on request");
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+  expect(html).not.toContain(">Checkout</button>");
+  expect(html).toContain("WhatsApp quote");
   expect(html).toContain("Remove");
 });

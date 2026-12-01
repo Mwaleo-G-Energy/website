@@ -1,9 +1,22 @@
 import { deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
+import { WHATSAPP_URL } from "./contact";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
 export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
+export const checkoutEnabledFromSetting = (value: string | undefined): boolean => value?.trim().toLowerCase() === "true";
+export const MWALEO_CHECKOUT_ENABLED = checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
+
+export const cartQuoteHref = (
+  lines: Array<{ productName?: { original?: string | null }; quantity?: number }>,
+  whatsappUrl: string | null | undefined = WHATSAPP_URL
+): string => {
+  if (!whatsappUrl) return "/contact";
+  const items = lines.map((line) => `- ${line.productName?.original || "Solar product"} (qty ${line.quantity ?? 1})`).join("\n");
+  const quote = `Hello, I would like a quote for these items:\n${items}`;
+  return `${whatsappUrl}?text=${encodeURIComponent(quote)}`;
+};
 
 function moneyAmount(value: string | number | undefined | null): number | null {
   if (value == null) return null;

@@ -1,7 +1,35 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
+import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
+
+describe("checkout launch setting", () => {
+  it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
+    expect(checkoutEnabledFromSetting(value)).toBe(false);
+  });
+
+  it("enables checkout only when the setting explicitly says true", () => {
+    expect(checkoutEnabledFromSetting("true")).toBe(true);
+    expect(checkoutEnabledFromSetting(" TRUE ")).toBe(true);
+  });
+});
+
+describe("cartQuoteHref", () => {
+  it("starts a WhatsApp quote with cart product names and quantities", () => {
+    const href = cartQuoteHref([
+      { productName: { original: "Felicity IVEM6048-II" }, quantity: 2 },
+      { productName: { original: "48V battery" }, quantity: 1 },
+    ], "https://wa.me/254717338060");
+    const url = new URL(href);
+    expect(url.origin + url.pathname).toBe("https://wa.me/254717338060");
+    expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2)");
+    expect(url.searchParams.get("text")).toContain("48V battery (qty 1)");
+  });
+
+  it("uses the contact page if no WhatsApp URL is configured", () => {
+    expect(cartQuoteHref([], null)).toBe("/contact");
+  });
+});
 
 describe("prices for checkout", () => {
   it.each([undefined, null, 0, "", -5, "0.00", "0.00001", "x", "0x20", Infinity])("treats %s as quote-only", value => {

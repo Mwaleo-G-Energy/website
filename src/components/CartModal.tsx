@@ -9,16 +9,17 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, MWALEO_CHECKOUT_ENABLED, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
 interface CartModalProps {
   onClose: () => void;
+  checkoutEnabled?: boolean;
 }
 
-const CartModal = ({ onClose }: CartModalProps) => {
+const CartModal = ({ onClose, checkoutEnabled = MWALEO_CHECKOUT_ENABLED }: CartModalProps) => {
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -39,6 +40,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
   const displayedFee = delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
 
   const handleCheckout = async () => {
+    if (!checkoutEnabled) return;
     setCheckoutError(null);
     // With delivery fees on, the shopper picks a delivery area on the cart page first.
     if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
@@ -214,7 +216,7 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
+                  {delivery.enabled ? "Delivery fee is added on the cart page." : checkoutEnabled ? "Shipping and taxes calculated at checkout." : "Confirm delivery details with your quote."}
                 </p>
               )}
 
@@ -232,13 +234,24 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 >
                   View Cart
                 </button>
-                <button
-                  className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={isLoading || !delivery.loaded || !pricedCart}
-                  onClick={handleCheckout}
-                >
-                  {isLoading ? "Loading..." : "Checkout"}
-                </button>
+                {checkoutEnabled ? (
+                  <button
+                    className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={isLoading || !delivery.loaded || !pricedCart}
+                    onClick={handleCheckout}
+                  >
+                    {isLoading ? "Loading..." : "Checkout"}
+                  </button>
+                ) : (
+                  <a
+                    href={cartQuoteHref(products)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
+                  >
+                    WhatsApp quote
+                  </a>
+                )}
               </div>
             </div>
           </>

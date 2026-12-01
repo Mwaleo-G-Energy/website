@@ -30,12 +30,15 @@ beforeEach(() => {
 });
 
 describe("Cart page when delivery fees are off", () => {
-  it("works as before: no picker and checkout is open", () => {
+  it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
     const html = render();
     expect(html).not.toContain('role="combobox"');
-    expect(html).toMatch(/<button[^>]*>Proceed to Checkout<\/button>/);
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).not.toContain("Proceed to Checkout");
+    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("wa.me/254717338060");
+    expect(html).toContain("Confirm with your quote");
   });
+
 });
 
 describe("Cart page when delivery fees are on", () => {
@@ -43,51 +46,46 @@ describe("Cart page when delivery fees are on", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: false };
   });
 
-  it("asks where to deliver and holds checkout back until an area is chosen", () => {
+  it("offers a quote without requiring a delivery area", () => {
     const html = render();
-    expect(html).toContain('role="combobox"');
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
-    expect(html).toMatch(/Choose a delivery area to continue/i);
+    expect(html).not.toContain('role="combobox"');
+    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Confirm with your quote");
   });
 
-  it("keeps checkout shut until the shop has said whether delivery fees are on, so a quick tap cannot skip the fee", () => {
+  it("keeps quote requests available while delivery settings are loading", () => {
     store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
-    expect(render()).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(render()).toContain("Request a quote on WhatsApp");
   });
 
-  it("lets the shopper check out, with a plain notice, when the fee could not be added", () => {
+  it("lets the shopper request a quote, with a plain notice, when the fee could not be added", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = render();
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).toContain("Request a quote on WhatsApp");
     expect(html).toMatch(/could not add the delivery fee/i);
     expect(html).toContain("WhatsApp");
   });
 
-  it("shows the chosen area, the fee as its own row, and opens checkout", () => {
+  it("shows a saved delivery fee and leaves the remaining delivery details to the quote", () => {
     store.cart = {
       lineItems: [product, delivery],
       subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
     };
     const html = render();
-    expect(html).toContain("Delivering to");
-    expect(html).toContain("Gigiri, Limuru Road");
     expect(html).toMatch(/Delivery<\/span><span[^>]*>KES 450/);
     expect(html).toMatch(/Subtotal \(1 item\)/);
     expect(html).toContain("KES 3,500");
     expect(html).toContain("KES 3,950");
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).toContain("Request a quote on WhatsApp");
   });
 
-  it("opens the picker with the current areas when the saved area has retired", () => {
+  it("lets the shopper request a quote when a saved delivery area has retired", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);
 
     const html = render();
-    expect(html).toContain('role="combobox"');
-    expect(html).toContain("Choose a current delivery area to continue.");
-    expect(html).not.toContain("Gigiri");
-    expect(html).not.toContain("KES 3,950");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).not.toContain('role="combobox"');
+    expect(html).toContain("Request a quote on WhatsApp");
   });
 
   it("lists only products as cart items, with no Remove button on the delivery fee", () => {
@@ -103,7 +101,7 @@ describe("Cart page when delivery fees are on", () => {
     const html = render();
     expect(html).toContain("Delivery: Portable inverter");
     expect(html).toContain("Remove");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).toContain("Request a quote on WhatsApp");
   });
 
   it("no longer says shipping is calculated at checkout, since the fee is already in the total", () => {
@@ -145,6 +143,7 @@ it("keeps a saved quote-only item removable and blocks checkout", () => {
   store.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
   const html = render();
   expect(html).toContain("Price on request");
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  expect(html).not.toContain("Proceed to Checkout");
+  expect(html).toContain("Request a quote on WhatsApp");
   expect(html).toContain("Remove");
 });

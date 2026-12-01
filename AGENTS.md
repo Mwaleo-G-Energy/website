@@ -129,6 +129,7 @@ Values live in Vercel (Preview and Production) and `.env.local`. Wix settings af
 | `WIX_CLIENT_SECRET` | only for delivery fees and the contact form | Those features stay off. Server-only: never prefix with `NEXT_PUBLIC_`, never log it. |
 | `NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
 | `NEXT_PUBLIC_MWALEO_PHONE_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
+| `NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED` | optional | Wix checkout stays off and carts offer a WhatsApp quote. Set to `true` only after the owner approves the payment method and an operator verifies the full order flow. |
 | `MWALEO_MAINTENANCE_MODE` | no | The storefront runs normally. Set to `true` in Vercel Production and redeploy to show the maintenance notice. Remove the variable or set it to `false` and redeploy to reopen. |
 | `FEATURED_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
 | `NEW_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
