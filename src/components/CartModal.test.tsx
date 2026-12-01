@@ -66,6 +66,17 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not include a malformed saved delivery fee in the quote subtotal", () => {
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render();
+    expect(html).toContain("Awaiting quote");
+    expect(html).toContain("Confirm delivery details with your quote.");
+    expect(html).not.toContain("KES 3,950");
+  });
+
   it("shows checkout only when the owner-approved setting is enabled", () => {
     expect(render(true)).toContain(">Checkout</button>");
   });

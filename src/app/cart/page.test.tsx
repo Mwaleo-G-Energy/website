@@ -112,6 +112,15 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("Request a quote on WhatsApp");
   });
 
+  it("does not include a malformed saved delivery fee in quote totals", () => {
+    const malformedDelivery = { ...delivery, price: { amount: "unknown", formattedAmount: "" } };
+    store.cart = { lineItems: [product, malformedDelivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    const html = render();
+    expect(html).toContain("Awaiting quote");
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES 3,950");
+  });
+
   it("shows saved delivery and holds checkout when the saved area is no longer available", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);
@@ -120,6 +129,14 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("Choose a current delivery area to continue.");
     expect(html).not.toContain("Gigiri");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
+  it("includes a valid saved delivery fee in the total when checkout is enabled", () => {
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    store.delivery.areas = areas;
+    const html = renderEnabled();
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>KES 450/);
+    expect(html).toMatch(/Total<\/span><span[^>]*>KES 3,950/);
   });
 
   it("lets the shopper request a quote when a saved delivery area has retired", () => {

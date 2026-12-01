@@ -37,6 +37,9 @@ const CartPage = () => {
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
     deliveryFee !== null && Number.isFinite(deliveryFee) && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
+  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Awaiting quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const quoteTotal = deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const displayedSubtotal = checkoutEnabled ? pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote" : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
@@ -58,6 +61,7 @@ const CartPage = () => {
   const deliveryName = deliveryLine?.productName?.original;
   const retiredArea = Boolean(deliveryLine) && delivery.enabled
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
+  const displayedTotal = checkoutEnabled ? pricedCart ? (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote" : quoteTotal;
   const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
   const holdCheckout = !delivery.loaded || areaRequired;
 
@@ -217,7 +221,7 @@ const CartPage = () => {
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between text-gray-600">
                 <span>Subtotal ({products.length} {products.length === 1 ? "item" : "items"})</span>
-                <span className="font-semibold text-gray-900">{pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
+                <span className="font-semibold text-gray-900">{displayedSubtotal}</span>
               </div>
               {delivery.enabled && checkoutEnabled ? (
                 <div className="flex justify-between text-gray-600">
@@ -245,7 +249,7 @@ const CartPage = () => {
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{pricedCart ? ((retiredArea || !checkoutEnabled ? productsSubtotal : null) ?? cart.subtotal?.formattedAmount ?? "KES 0.00") : "Awaiting quote"}</span>
+              <span>{displayedTotal}</span>
             </div>
 
             {delivery.enabled && checkoutEnabled && (

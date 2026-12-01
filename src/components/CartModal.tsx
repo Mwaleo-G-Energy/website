@@ -36,7 +36,9 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? Number(fee.price?.amount) : NaN;
   const total = Number(cart.subtotal?.amount);
-  const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
+  const subtotalLabel = !checkoutEnabled && fee
+    ? Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : "Awaiting quote"
+    : Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
   const displayedFee = checkoutEnabled && delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
 
   const handleCheckout = async () => {
