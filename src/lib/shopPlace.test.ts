@@ -9,7 +9,7 @@ const place = (over: Partial<ShopPlace> = {}): ShopPlace => ({ href: "/shop/sola
 
 describe("parsePlace", () => {
   it("accepts a listing address inside the shop, with its search and filters", () => {
-    for (const href of ["/", "/shop", "/shop/solar-panels", "/shop/solar-panels?sort=asc+price&page=2", "/shop?name=EM620W", "/deals"]) {
+    for (const href of ["/", "/shop", "/shop/solar-panels", "/shop/solar-panels?sort=asc+price&page=2", "/shop?name=EM620W", "/shop?cat[]=solar|panels", "/deals"]) {
       expect(parsePlace(JSON.stringify(place({ href })))?.href).toBe(href);
     }
   });
@@ -17,6 +17,12 @@ describe("parsePlace", () => {
   it("rejects an address that could lead anywhere else", () => {
     for (const href of ["//evil.example", "https://evil.example/shop", "javascript:alert(1)", "/cart", "/login", "/shopping", "/shop/../cart", "shop", "", "/\\evil.example"]) {
       expect(parsePlace(JSON.stringify(place({ href })))).toBeNull();
+    }
+  });
+
+  it("allows encoded, bracketed and Unicode query values on supported listings", () => {
+    for (const href of ["/shop?cat%5B%5D=panels", "/shop?name=%E6%96%B0%E8%83%BD%E6%BA%90", "/deals?sort=price%7Casc"]) {
+      expect(parsePlace(JSON.stringify(place({ href })))?.href).toBe(href);
     }
   });
 
@@ -114,15 +120,15 @@ describe("backTarget", () => {
 
 describe("isRestorable", () => {
   it("is true only for a place the shopper chose to go back to, on the same address", () => {
-    expect(isRestorable(place({ restore: true }), "/shop/solar-panels", "?sort=asc+price&page=2")).toBe(true);
-    expect(isRestorable(place({ restore: false }), "/shop/solar-panels", "?sort=asc+price&page=2")).toBe(false);
-    expect(isRestorable(place({ restore: true }), "/shop/gel-batteries-1", "?sort=asc+price&page=2")).toBe(false);
-    expect(isRestorable(place({ restore: true }), "/shop/solar-panels", "")).toBe(false);
-    expect(isRestorable(null, "/shop", "")).toBe(false);
+    expect(isRestorable(place({ restore: true }), "/shop/solar-panels?sort=asc+price&page=2")).toBe(true);
+    expect(isRestorable(place({ restore: false }), "/shop/solar-panels?sort=asc+price&page=2")).toBe(false);
+    expect(isRestorable(place({ restore: true }), "/shop/gel-batteries-1?sort=asc+price&page=2")).toBe(false);
+    expect(isRestorable(place({ restore: true }), "/shop/solar-panels")).toBe(false);
+    expect(isRestorable(null, "/shop")).toBe(false);
   });
 
   it("matches the home page and an address with no search", () => {
-    expect(isRestorable(place({ href: "/", restore: true }), "/", "")).toBe(true);
-    expect(isRestorable(place({ href: "/shop", restore: true }), "/shop", "")).toBe(true);
+    expect(isRestorable(place({ href: "/", restore: true }), "/")).toBe(true);
+    expect(isRestorable(place({ href: "/shop", restore: true }), "/shop")).toBe(true);
   });
 });

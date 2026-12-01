@@ -4,7 +4,8 @@
 type ScrollApi = {
   reachable: (y: number) => boolean;
   scrollTo: (y: number) => void;
-  wait: (fn: () => void, ms: number) => void;
+  wait: (fn: () => void, ms: number) => number;
+  cancelWait: (timer: number) => void;
 };
 
 const MAX_WAITS = 30;
@@ -13,19 +14,32 @@ const WAIT_MS = 100;
 const inBrowser = (): ScrollApi => ({
   reachable: (y) => document.documentElement.scrollHeight - window.innerHeight >= y,
   scrollTo: (y) => window.scrollTo(0, y),
-  wait: (fn, ms) => void setTimeout(fn, ms),
+  wait: (fn, ms) => window.setTimeout(fn, ms),
+  cancelWait: (timer) => window.clearTimeout(timer),
 });
 
-export const restoreScroll = (y: number, api: ScrollApi = inBrowser()): void => {
-  if (!Number.isFinite(y) || y <= 0) return;
+export const restoreScroll = (
+  y: number,
+  api: ScrollApi = inBrowser(),
+  onRestored: () => void = () => undefined
+): (() => void) => {
+  if (!Number.isFinite(y) || y <= 0) return () => undefined;
   let waits = 0;
+  let cancelled = false;
+  let timer: number | undefined;
   const attempt = () => {
+    if (cancelled) return;
     if (api.reachable(y) || waits >= MAX_WAITS) {
       api.scrollTo(y);
+      onRestored();
       return;
     }
     waits += 1;
-    api.wait(attempt, WAIT_MS);
+    timer = api.wait(attempt, WAIT_MS);
   };
   attempt();
+  return () => {
+    cancelled = true;
+    if (timer !== undefined) api.cancelWait(timer);
+  };
 };

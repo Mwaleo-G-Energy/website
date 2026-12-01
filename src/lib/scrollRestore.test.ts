@@ -3,21 +3,35 @@ import { restoreScroll } from "@/lib/scrollRestore";
 
 const env = (tallEnoughAfter: number) => {
   let checks = 0;
+  let nextTimer = 0;
   const scrolls: number[] = [];
-  const timers: (() => void)[] = [];
-  return {
+  const timers: { id: number; fn: () => void; cancelled: boolean }[] = [];
+  const e = {
     scrolls,
     timers,
     checks: () => checks,
     api: {
       reachable: () => ++checks > tallEnoughAfter,
       scrollTo: (y: number) => void scrolls.push(y),
-      wait: (fn: () => void) => void timers.push(fn),
+      wait: (fn: () => void) => {
+        nextTimer += 1;
+        const timer = { id: nextTimer, fn, cancelled: false };
+        timers.push(timer);
+        return nextTimer;
+      },
+      cancelWait: (handle: number) => {
+        const timer = timers.find(({ id }) => id === handle);
+        if (timer) timer.cancelled = true;
+      },
     },
   };
+  return e;
 };
 const run = (e: ReturnType<typeof env>) => {
-  while (e.timers.length > 0) e.timers.shift()!();
+  while (e.timers.length > 0) {
+    const timer = e.timers.shift()!;
+    if (!timer.cancelled) timer.fn();
+  }
 };
 
 describe("restoreScroll", () => {
@@ -56,13 +70,28 @@ describe("restoreScroll", () => {
     restoreScroll(Number.NaN, e.api);
     expect(e.scrolls).toEqual([]);
   });
+
+  it("cancels the pending wait without scrolling", () => {
+    const e = env(10_000);
+    const cancel = restoreScroll(840, e.api);
+    cancel();
+    run(e);
+    expect(e.scrolls).toEqual([]);
+  });
+
+  it("reports when the position was restored", () => {
+    const e = env(0);
+    const onRestored = vi.fn();
+    restoreScroll(840, e.api, onRestored);
+    expect(onRestored).toHaveBeenCalledOnce();
+  });
 });
 
 describe("restoreScroll in a page", () => {
   it("uses the real timers by default", () => {
     vi.useFakeTimers();
     const scrollTo = vi.fn();
-    vi.stubGlobal("window", { scrollTo, innerHeight: 800 });
+    vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout, innerHeight: 800 });
     vi.stubGlobal("document", { documentElement: { scrollHeight: 100 } });
     restoreScroll(500);
     expect(scrollTo).not.toHaveBeenCalled();

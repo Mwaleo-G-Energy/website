@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import BackToShop from "@/components/BackToShop";
 
 describe("BackToShop", () => {
-  const html = renderToStaticMarkup(<BackToShop />);
+  const html = renderToStaticMarkup(<BackToShop productPath="/felicity-ivem6048-ii" />);
 
   it("is a link to the main shop until the page knows where the shopper came from, so it works without scripts", () => {
     expect(html).toMatch(/<a [^>]*href="\/shop"/);

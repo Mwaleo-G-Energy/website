@@ -16,22 +16,25 @@ const session = (): Storage | null => {
 // The way back from a product to the list it was opened from, with that list's category, search and filters and the shopper's place on
 // it. A product opened directly (a link from a message, a search engine) has no list behind it, so this goes to the main shop.
 // Until the page knows which, it is a plain link to the shop, so it works before any script runs.
-const BackToShop = () => {
+const BackToShop = ({ productPath }: { productPath: string }) => {
   const [target, setTarget] = useState({ href: "/shop", label: "Back to shop", fromList: false });
 
   useEffect(() => {
     const store = session();
     const place = store ? readPlace(store) : null;
-    const where = backTarget(place, window.location.pathname);
-    setTarget({ ...where, fromList: place !== null && place.product === window.location.pathname });
-  }, []);
+    const where = backTarget(place, productPath);
+    setTarget({ ...where, fromList: place !== null && place.product === productPath });
+  }, [productPath]);
 
   return (
     <Link
       href={target.href}
-      onClick={() => {
+      onClick={(event) => {
         const store = session();
-        if (store && target.fromList) markForRestore(store);
+        if (
+          store && target.fromList && event.button === 0 && !event.metaKey && !event.ctrlKey &&
+          !event.shiftKey && !event.altKey && !event.defaultPrevented
+        ) markForRestore(store);
       }}
       className="inline-flex min-h-11 items-center gap-1.5 rounded-sm pr-3 text-sm font-medium text-gray-800 hover:text-brand-leaf-ink focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold"
     >

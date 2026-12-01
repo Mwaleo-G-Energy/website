@@ -8,6 +8,7 @@ import { getPriceBounds } from "@/lib/storeProducts";
 import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
 import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
+import { listingHref } from "@/lib/shopPlace";
 
 type Params = { [key: string]: string | string[] | undefined };
 
@@ -21,10 +22,11 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
 
   // The categories the store has, each once and in the shop's order. One with no products stays out of the tabs until it has some.
   const chips = categoryChips(categories, { counts: await getCategoryCountsForRequest(), keep: category?.slug });
+  const currentHref = listingHref(embedded ? "/" : category ? categoryHref(category.slug) : "/shop", searchParams);
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">
-      <ShopPlaceKeeper />
+      <ShopPlaceKeeper href={currentHref} />
       {!embedded && <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

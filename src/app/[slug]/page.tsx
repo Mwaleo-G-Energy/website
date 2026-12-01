@@ -120,7 +120,7 @@ const SinglePage = async ({ params }: Props) => {
             />
             {/* The way back to the list the product was opened from */}
             <div className="mb-1 sm:mb-2">
-                <BackToShop />
+                <BackToShop productPath={`/${slug}`} />
             </div>
             {/* IMG */}
             <div className="mb-5 flex items-center gap-2 text-xs text-gray-500 sm:mb-8">

@@ -9,11 +9,33 @@ const MAX_HREF = 2000;
 
 // A list in the shop: the home page, the shop, a category, or the deals, with any search or filters after a "?". Nothing else is
 // accepted, so a saved address can never send a shopper to another site or another part of this one.
-const LISTING = /^\/(?:shop(?:\/[\w~%.-]+)?|deals)?(?:\?[\w~%.+=&,:@!$'()*;/?-]*)?$/;
+const LISTING = /^\/(?:shop(?:\/[\w~%.-]+)?|deals)?$/;
 const PRODUCT = /^\/[\w~%.-]+$/;
 
-const isListingHref = (href: unknown): href is string =>
-  typeof href === "string" && href.length <= MAX_HREF && LISTING.test(href) && !href.includes("..");
+const isListingHref = (href: unknown): href is string => {
+  if (typeof href !== "string" || href.length > MAX_HREF) return false;
+  try {
+    const parsed = new URL(href, "https://mwaleo.invalid");
+    return (
+      parsed.origin === "https://mwaleo.invalid" &&
+      !parsed.hash &&
+      LISTING.test(parsed.pathname) &&
+      href === `${parsed.pathname}${parsed.search}`
+    );
+  } catch {
+    return false;
+  }
+};
+
+export const listingHref = (pathname: string, params: Record<string, string | string[] | undefined>): string => {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (Array.isArray(value)) value.forEach((item) => search.append(key, item));
+    else if (typeof value === "string") search.append(key, value);
+  }
+  const query = search.toString();
+  return `${pathname}${query ? `?${query}` : ""}`;
+};
 
 export const parsePlace = (raw: string | null): ShopPlace | null => {
   if (!raw) return null;
@@ -63,8 +85,8 @@ export const backTarget = (place: ShopPlace | null, productPath: string): { href
 };
 
 // True for the list the shopper chose to go back to, so the page scrolls to where they were once.
-export const isRestorable = (place: ShopPlace | null, pathname: string, search: string): boolean =>
-  Boolean(place && place.restore && place.href === `${pathname}${search}`);
+export const isRestorable = (place: ShopPlace | null, href: string): boolean =>
+  Boolean(place && place.restore && place.href === href);
 
 export const clearRestore = (store: Store): void => {
   try {

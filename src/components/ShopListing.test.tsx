@@ -3,10 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 const products = vi.hoisted(() => vi.fn());
 const categoryProps = vi.hoisted(() => vi.fn());
+const placeKeeper = vi.hoisted(() => vi.fn());
 const counts = vi.hoisted(() => vi.fn(async (): Promise<Map<string, number> | null> => null));
 vi.mock("@/components/ProductList", () => ({ default: (props: unknown) => { products(props); return <div>Product grid</div>; } }));
 vi.mock("@/components/Filter", () => ({ default: () => <div>Price and sort controls</div> }));
-vi.mock("@/components/ShopPlaceKeeper", () => ({ default: () => <i data-place-keeper /> }));
+vi.mock("@/components/ShopPlaceKeeper", () => ({ default: (props: unknown) => { placeKeeper(props); return <i data-place-keeper />; } }));
 vi.mock("@/components/CategoryChips", () => ({ default: (props: unknown) => { categoryProps(props); return <nav>Category links</nav>; } }));
 vi.mock("@/lib/wixClientServer", () => ({ wixClientServer: async () => ({ fetchWithAuth: vi.fn() }) }));
 vi.mock("@/lib/storeProducts", () => ({ getPriceBounds: async () => undefined, getCategoryCounts: () => counts(), categoryHasProducts: async () => true }));
@@ -23,6 +24,7 @@ describe("embedded shop listing", () => {
     expect(html).toContain("text-3xl md:text-5xl");
     expect(categoryProps).toHaveBeenLastCalledWith(expect.objectContaining({ compact: true }));
     expect(products).toHaveBeenLastCalledWith(expect.objectContaining({ searchParams }));
+    expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?min=100&sort=asc+price&page=2" });
   });
 
   it("remembers where the shopper was when they open a product, on the shop, a category and the home page", async () => {
