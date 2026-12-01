@@ -12,11 +12,11 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, MWALEO_CHECKOUT_ENABLED, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
-  const checkoutEnabled = MWALEO_CHECKOUT_ENABLED;
+  const checkoutEnabled = isCheckoutEnabled();
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -40,7 +40,7 @@ const CartPage = () => {
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, delivery, reloadCart);
+  useDeliveryFeeSync(allLines, checkoutEnabled ? delivery : { ...delivery, enabled: false }, reloadCart);
 
   // A delivery fee left behind after the last product is removed would charge for nothing, so it goes too.
   const { clear } = delivery;
@@ -219,12 +219,17 @@ const CartPage = () => {
                 <span>Subtotal ({products.length} {products.length === 1 ? "item" : "items"})</span>
                 <span className="font-semibold text-gray-900">{pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
               </div>
-              {delivery.enabled ? (
+              {delivery.enabled && checkoutEnabled ? (
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
-                    {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : checkoutEnabled ? freeDelivery ? "Free once you choose an area" : "Choose an area" : "Confirm with your quote"}
+                    {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
                   </span>
+                </div>
+              ) : delivery.enabled ? (
+                <div className="flex justify-between text-gray-600">
+                  <span>Delivery</span>
+                  <span className="font-semibold text-gray-900">Confirm with your quote</span>
                 </div>
               ) : (
                 <div className="flex justify-between text-gray-400 text-xs">
@@ -240,7 +245,7 @@ const CartPage = () => {
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{pricedCart ? (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote"}</span>
+              <span>{pricedCart ? (retiredArea || !checkoutEnabled ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote"}</span>
             </div>
 
             {delivery.enabled && checkoutEnabled && (
@@ -276,7 +281,7 @@ const CartPage = () => {
               </p>
             )}
 
-            {(checkoutError || !pricedCart) && (
+            {checkoutEnabled && (checkoutError || !pricedCart) && (
               <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
             )}
 

@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, MWALEO_CHECKOUT_ENABLED, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
@@ -19,7 +19,7 @@ interface CartModalProps {
   checkoutEnabled?: boolean;
 }
 
-const CartModal = ({ onClose, checkoutEnabled = MWALEO_CHECKOUT_ENABLED }: CartModalProps) => {
+const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModalProps) => {
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
@@ -33,11 +33,11 @@ const CartModal = ({ onClose, checkoutEnabled = MWALEO_CHECKOUT_ENABLED }: CartM
   const fee = allLines.find(isDeliveryLine);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, delivery, reloadCart);
+  useDeliveryFeeSync(allLines, checkoutEnabled ? delivery : { ...delivery, enabled: false }, reloadCart);
   const feeAmount = fee ? Number(fee.price?.amount) : NaN;
   const total = Number(cart.subtotal?.amount);
   const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
+  const displayedFee = checkoutEnabled && delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
 
   const handleCheckout = async () => {
     if (!checkoutEnabled) return;
@@ -216,12 +216,12 @@ const CartModal = ({ onClose, checkoutEnabled = MWALEO_CHECKOUT_ENABLED }: CartM
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {delivery.enabled ? "Delivery fee is added on the cart page." : checkoutEnabled ? "Shipping and taxes calculated at checkout." : "Confirm delivery details with your quote."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
               {/* Checkout error */}
-              {(checkoutError || !pricedCart) && (
+              {checkoutEnabled && (checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
                   {checkoutError || QUOTE_CART_NOTICE}
                 </p>

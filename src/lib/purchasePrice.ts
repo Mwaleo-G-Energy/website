@@ -6,7 +6,7 @@ import { WHATSAPP_URL } from "./contact";
 export const QUOTE_PRICE_LABEL = "Price on request";
 export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
 export const checkoutEnabledFromSetting = (value: string | undefined): boolean => value?.trim().toLowerCase() === "true";
-export const MWALEO_CHECKOUT_ENABLED = checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
+export const isCheckoutEnabled = (): boolean => checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
 
 export const cartQuoteHref = (
   lines: Array<{ productName?: { original?: string | null }; quantity?: number }>,

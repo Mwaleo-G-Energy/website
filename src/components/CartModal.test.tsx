@@ -39,7 +39,7 @@ describe("CartModal", () => {
   });
 
   it("shows the merchandise subtotal, saved delivery fee, and total as separate amounts", () => {
-    const html = render();
+    const html = render(true);
     expect(html).toMatch(/Subtotal<\/span><span>KES 3,500/);
     expect(html).toMatch(/Delivery<\/span><span>KES 450/);
     expect(html).toMatch(/Total<\/span><span>KES 3,950/);
@@ -61,6 +61,9 @@ describe("CartModal", () => {
     expect(html).toContain("WhatsApp quote");
     expect(html).toContain("wa.me/254717338060");
     expect(html).not.toContain(">Checkout</button>");
+    expect(html).toContain("Confirm delivery details with your quote.");
+    expect(html).not.toContain("Delivery fee is added on the cart page.");
+    expect(html).not.toContain("KES 3,950");
   });
 
   it("shows checkout only when the owner-approved setting is enabled", () => {
@@ -75,4 +78,10 @@ it("keeps a saved quote-only item removable and blocks checkout", () => {
   expect(html).not.toContain(">Checkout</button>");
   expect(html).toContain("WhatsApp quote");
   expect(html).toContain("Remove");
+  expect(html).not.toContain("before checking out");
+});
+
+it("shows the price-on-request warning when enabled checkout is unavailable", () => {
+  state.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
+  expect(render(true)).toContain("before checking out");
 });
