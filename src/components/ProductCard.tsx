@@ -49,7 +49,7 @@ const ProductCardView = ({ product }: { product: ProductCard }) => {
                     <span className="font-bold text-brand-leaf dark:text-brand-gold">{product.priceLabel}</span>
                 )}
             </p>
-            <p className="text-xs text-gray-600 dark:text-white" aria-label="Stock availability">
+            <p className="text-xs text-gray-600 dark:text-white">
                 {product.stockStatus === "in_stock" && "In stock"}
                 {product.stockStatus === "out_of_stock" && "Out of stock"}
                 {product.stockStatus === "partially_out_of_stock" && "Some options out of stock"}
