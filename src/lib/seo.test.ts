@@ -13,6 +13,7 @@ import {
   websiteJsonLd,
 } from "@/lib/seo";
 import { SITE_NAME, SITE_URL } from "@/lib/site";
+import { SHOP_OPENING_HOURS } from "@/lib/contact";
 
 const html =
   "<p>A 6 kW off-grid inverter with a built-in solar charger, a 48 V battery input and a clear LCD display.</p><p>Key features</p><ul><li>Pure sine wave output</li><li>Built-in MPPT solar charger</li></ul><p>Specifications</p><ul><li>Rated output: 6 kW</li></ul>";
@@ -216,9 +217,26 @@ describe("organizationJsonLd", () => {
     expect(ld.name).toBe(SITE_NAME);
     expect(ld.url).toBe(SITE_URL);
     expect(ld.address).toEqual({ "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi", addressCountry: "KE" });
-    for (const field of ["telephone", "email", "sameAs", "openingHoursSpecification"]) {
+    for (const field of ["telephone", "email", "sameAs"]) {
       expect(ld).not.toHaveProperty(field);
     }
+    expect(ld.openingHoursSpecification).toEqual([
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Monday", "https://schema.org/Tuesday", "https://schema.org/Wednesday", "https://schema.org/Thursday", "https://schema.org/Friday"],
+        opens: "08:00",
+        closes: "18:30",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Saturday"],
+        opens: "10:00",
+        closes: "18:00",
+      },
+    ]);
+    expect(ld.openingHoursSpecification.some((spec: { dayOfWeek: string[] }) =>
+      spec.dayOfWeek.includes("https://schema.org/Sunday")
+    )).toBe(false);
   });
 });
 
