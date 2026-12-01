@@ -12,7 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
@@ -21,7 +21,7 @@ const CartPage = () => {
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const delivery = useDelivery(true);
+  const delivery = useDelivery(true, checkoutEnabled);
 
   useEffect(() => {
     getCart(wixClient);
@@ -32,11 +32,11 @@ const CartPage = () => {
   const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
   const deliveryLine = allLines.find(isDeliveryLine);
-  const deliveryFee = deliveryLine ? Number(deliveryLine.price?.amount) : null;
+  const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
-    deliveryFee !== null && Number.isFinite(deliveryFee) && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
+    deliveryFee !== null && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Awaiting quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const quoteTotal = deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const displayedSubtotal = checkoutEnabled ? pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote" : quoteSubtotal;
@@ -47,7 +47,7 @@ const CartPage = () => {
 
   // A delivery fee left behind after the last product is removed would charge for nothing, so it goes too.
   const { clear } = delivery;
-  const strandedFee = Boolean(deliveryLine) && products.length === 0;
+  const strandedFee = checkoutEnabled && Boolean(deliveryLine) && products.length === 0;
   const triedClearing = useRef(false);
   useEffect(() => {
     if (!strandedFee) {
@@ -299,7 +299,7 @@ const CartPage = () => {
               </button>
             ) : (
               <a
-                href={cartQuoteHref(products)}
+                href={cartQuoteHref(products, undefined, deliveryLine?.productName?.original)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-4 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

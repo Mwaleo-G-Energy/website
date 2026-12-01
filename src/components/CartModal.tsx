@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
@@ -24,7 +24,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const router = useRouter();
-  const delivery = useDelivery();
+  const delivery = useDelivery(false, checkoutEnabled);
 
   // The delivery fee is a line in the cart, shown on the cart page and not here as a product.
   const allLines = cart.lineItems ?? [];
@@ -34,12 +34,12 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
-  const feeAmount = fee ? Number(fee.price?.amount) : NaN;
+  const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
   const subtotalLabel = !checkoutEnabled && fee
-    ? Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : "Awaiting quote"
-    : Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = checkoutEnabled && delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
+    ? feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : "Awaiting quote"
+    : feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
+  const displayedFee = checkoutEnabled && delivery.enabled ? feeAmount : null;
 
   const handleCheckout = async () => {
     if (!checkoutEnabled) return;
@@ -246,7 +246,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </button>
                 ) : (
                   <a
-                    href={cartQuoteHref(products)}
+                    href={cartQuoteHref(products, undefined, fee?.productName?.original)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

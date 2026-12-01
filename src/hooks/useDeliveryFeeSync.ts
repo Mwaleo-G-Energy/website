@@ -11,7 +11,7 @@ const useDeliveryFeeSync = (
   lines: Line[],
   delivery: { enabled: boolean; loaded: boolean; areas: DeliveryArea[]; choose: (area: DeliveryArea) => Promise<void> },
   getCart: () => unknown,
-  checkoutEnabled = true
+  checkoutEnabled = false
 ) => {
   const tried = useRef<string | null>(null);
   const [again, setAgain] = useState(0);

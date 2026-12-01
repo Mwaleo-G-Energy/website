@@ -121,6 +121,15 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it.each(["", "-450", null])("does not subtract an invalid saved delivery fee (%s)", (amount) => {
+    const malformedDelivery = { ...delivery, price: { amount: amount as string | null, formattedAmount: "" } };
+    store.cart = { lineItems: [product, malformedDelivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    const html = render();
+    expect(html).toContain("Awaiting quote");
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES 3,950");
+  });
+
   it("shows saved delivery and holds checkout when the saved area is no longer available", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);

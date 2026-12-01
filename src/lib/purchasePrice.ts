@@ -1,4 +1,4 @@
-import { deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
+import { DELIVERY_PREFIX, deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
 import { WHATSAPP_URL } from "./contact";
@@ -8,13 +8,33 @@ export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” bef
 export const checkoutEnabledFromSetting = (value: string | undefined): boolean => value?.trim().toLowerCase() === "true";
 export const isCheckoutEnabled = (): boolean => checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
 
+export function deliveryFeeAmount(value: string | number | undefined | null): number | null {
+  if (value == null || (typeof value === "string" && value.trim() === "")) return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+}
+
 export const cartQuoteHref = (
-  lines: Array<{ productName?: { original?: string | null }; quantity?: number }>,
-  whatsappUrl: string | null | undefined = WHATSAPP_URL
+  lines: Array<{
+    productName?: { original?: string | null };
+    quantity?: number;
+    descriptionLines?: Array<{ name?: { original?: string | null }; plainText?: { original?: string | null } }>;
+  }>,
+  whatsappUrl: string | null | undefined = WHATSAPP_URL,
+  deliveryDescription?: string | null
 ): string => {
   if (!whatsappUrl) return "/contact";
-  const items = lines.map((line) => `- ${line.productName?.original || "Solar product"} (qty ${line.quantity ?? 1})`).join("\n");
-  const quote = `Hello, I would like a quote for these items:\n${items}`;
+  const items = lines.map((line) => {
+    const options = line.descriptionLines?.flatMap(description => {
+      const name = description.name?.original?.trim();
+      const value = description.plainText?.original?.trim();
+      return name && value ? [`${name}: ${value}`] : [];
+    }) ?? [];
+    const details = options.length ? ` (${options.join(", ")})` : "";
+    return `- ${line.productName?.original || "Solar product"}${details} (qty ${line.quantity ?? 1})`;
+  }).join("\n");
+  const delivery = deliveryDescription?.trim().replace(DELIVERY_PREFIX, "") || "To be confirmed";
+  const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: ${delivery}`;
   return `${whatsappUrl}?text=${encodeURIComponent(quote)}`;
 };
 

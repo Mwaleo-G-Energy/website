@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
+import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -24,10 +24,32 @@ describe("cartQuoteHref", () => {
     expect(url.origin + url.pathname).toBe("https://wa.me/254717338060");
     expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2)");
     expect(url.searchParams.get("text")).toContain("48V battery (qty 1)");
+    expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+  });
+
+  it("includes selected product options and a saved delivery area in the quote", () => {
+    const href = cartQuoteHref([{
+      productName: { original: "Hybrid inverter" }, quantity: 1,
+      descriptionLines: [{ name: { original: "Capacity" }, plainText: { original: "8 kW" } }],
+    }], "https://wa.me/254717338060", "Delivery: CBD");
+    const text = new URL(href).searchParams.get("text");
+    expect(text).toContain("Hybrid inverter (Capacity: 8 kW) (qty 1)");
+    expect(text).toContain("Delivery: CBD");
   });
 
   it("uses the contact page if no WhatsApp URL is configured", () => {
     expect(cartQuoteHref([], null)).toBe("/contact");
+  });
+});
+
+describe("delivery fee display amount", () => {
+  it.each([undefined, null, "", "   ", "-450", "unknown", Infinity])("rejects invalid fee amount %s", value => {
+    expect(deliveryFeeAmount(value)).toBeNull();
+  });
+
+  it("accepts non-negative numeric fees", () => {
+    expect(deliveryFeeAmount("450")).toBe(450);
+    expect(deliveryFeeAmount(0)).toBe(0);
   });
 });
 
