@@ -42,6 +42,7 @@ export type ProductCard = {
   // Set only when the product is on sale: the old price, and how much cheaper the new one is.
   compareAtLabel: string | null;
   discountPercent: number | null;
+  stockStatus: "in_stock" | "out_of_stock" | "partially_out_of_stock" | "unknown";
 };
 
 export type ProductPage = {
@@ -198,6 +199,16 @@ type WixProduct = {
     main?: { image?: { url?: string } };
     itemsInfo?: { items?: { image?: { url?: string } }[] };
   };
+  inventory?: { availabilityStatus?: string };
+};
+
+const stockStatus = (product: WixProduct): ProductCard["stockStatus"] => {
+  switch (product.inventory?.availabilityStatus) {
+    case "IN_STOCK": return "in_stock";
+    case "OUT_OF_STOCK": return "out_of_stock";
+    case "PARTIALLY_OUT_OF_STOCK": return "partially_out_of_stock";
+    default: return "unknown";
+  }
 };
 
 const formatKes = (n: number) => n.toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -232,6 +243,7 @@ const toCard = (product: WixProduct): ProductCard => ({
   imageUrl: product.media?.main?.image?.url ?? null,
   hoverImageUrl: product.media?.itemsInfo?.items?.[1]?.image?.url ?? null,
   priceLabel: priceLabel(product),
+  stockStatus: stockStatus(product),
   ...saleInfo(product),
 });
 

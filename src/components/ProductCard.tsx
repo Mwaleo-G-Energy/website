@@ -49,6 +49,12 @@ const ProductCardView = ({ product }: { product: ProductCard }) => {
                     <span className="font-bold text-brand-leaf dark:text-brand-gold">{product.priceLabel}</span>
                 )}
             </p>
+            <p className="text-xs text-gray-600 dark:text-white" aria-label="Stock availability">
+                {product.stockStatus === "in_stock" && "In stock"}
+                {product.stockStatus === "out_of_stock" && "Out of stock"}
+                {product.stockStatus === "partially_out_of_stock" && "Some options out of stock"}
+                {product.stockStatus === "unknown" && "Check availability"}
+            </p>
             <span aria-hidden="true" className="mt-auto flex min-h-11 w-full items-center justify-between border border-brand-black px-3 text-xs font-semibold text-brand-black transition-colors duration-300 md:group-hover:bg-brand-black md:group-hover:text-white motion-reduce:transition-none dark:border-gray-300 dark:text-white md:dark:group-hover:bg-brand-gold md:dark:group-hover:text-brand-black sm:px-4 sm:text-sm">
                 <span>View product</span><ChevronRightIcon className="h-4 w-4" />
             </span>

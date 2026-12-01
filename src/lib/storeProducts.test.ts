@@ -164,7 +164,21 @@ describe("listProducts", () => {
       priceLabel: "KES 3,500",
       compareAtLabel: null,
       discountPercent: null,
+      stockStatus: "unknown",
     });
+  });
+
+  it("maps Wix inventory availability to a stock status without guessing when it is missing", async () => {
+    for (const [wixStatus, expected] of [
+      ["IN_STOCK", "in_stock"],
+      ["OUT_OF_STOCK", "out_of_stock"],
+      ["PARTIALLY_OUT_OF_STOCK", "partially_out_of_stock"],
+      ["UNKNOWN_STATUS", "unknown"],
+    ] as const) {
+      const product = wixProduct(1, { inventory: { availabilityStatus: wixStatus } });
+      expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe(expected);
+    }
+    expect((await listProducts(fakeFetch([wixProduct(1)]).fetchLike, {})).items[0].stockStatus).toBe("unknown");
   });
 
   it("marks a product on sale when its compare-at price is above its price", async () => {
