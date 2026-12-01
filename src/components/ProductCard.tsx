@@ -19,7 +19,7 @@ const ProductCardView = ({ product }: { product: ProductCard }) => {
     const onSale = product.compareAtLabel !== null && product.discountPercent !== null;
 
     return (
-        <Link href={"/" + product.slug} className="group flex h-full flex-col gap-2.5 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-4">
+        <Link href={"/" + product.slug} data-product-link className="group flex h-full flex-col gap-2.5 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-4">
             <div className="relative w-full aspect-square overflow-hidden bg-brand-cream">
                 <Image
                     src={product.imageUrl || "/product.png"}

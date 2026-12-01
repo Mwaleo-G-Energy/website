@@ -55,7 +55,7 @@ const ProductList = async ({
     } catch (e) {
         console.error("ProductList: product search failed", e);
         return (
-            <p className="mt-12 text-gray-500">
+            <p data-product-list-ready="error" className="mt-12 text-gray-500">
                 We could not load the products right now. Please refresh in a moment.
             </p>
         );
@@ -63,7 +63,7 @@ const ProductList = async ({
 
     if (page.items.length === 0) {
         return (
-            <div className="mt-6">
+            <div data-product-list-ready="empty" className="mt-6">
                 <p className="text-gray-600">{emptyMessage ?? "No products found."}</p>
                 {/* A filter can leave the shopper on a page past the end, so keep a way back. */}
                 {page.hasPrev && (
@@ -76,7 +76,7 @@ const ProductList = async ({
     }
 
     return (
-        <div className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-12">
+        <div data-product-list-ready="ready" className="mt-6 grid grid-cols-2 lg:grid-cols-4 gap-x-4 gap-y-12">
             {page.items.map((product) => (
                 <div key={product.id} className="flex min-w-0 flex-col gap-2">
                     <ProductCardView product={product} />

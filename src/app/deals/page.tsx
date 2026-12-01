@@ -1,7 +1,9 @@
 import { pageShare } from "@/lib/seo";
 import ProductList from "@/components/ProductList";
+import ShopPlaceKeeper from "@/components/ShopPlaceKeeper";
 import Link from "next/link";
 import { Suspense } from "react";
+import { listingHref } from "@/lib/shopPlace";
 
 export const metadata = {
     title: "Deals",
@@ -21,6 +23,7 @@ export default async function DealsPage({
 
     return (
         <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64">
+            <ShopPlaceKeeper href={listingHref("/deals", resolvedParams)} />
             <div className="py-8 md:py-12">
                 <div className="rounded-2xl bg-brand-panel p-8 text-white md:p-12">
                     <h1 className="font-display text-4xl font-bold md:text-5xl">Deals</h1>

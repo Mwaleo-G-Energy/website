@@ -2,10 +2,17 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
 const productList = vi.hoisted(() => vi.fn());
+const placeKeeper = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ProductList", () => ({
   default: (props: Record<string, unknown>) => {
     productList(props);
     return <div data-testid="product-list" />;
+  },
+}));
+vi.mock("@/components/ShopPlaceKeeper", () => ({
+  default: (props: { href: string }) => {
+    placeKeeper(props);
+    return <div data-place-keeper />;
   },
 }));
 
@@ -25,6 +32,11 @@ describe("Deals page", () => {
   it("lists only products that are really on sale", async () => {
     await render();
     expect(productList).toHaveBeenCalledWith(expect.objectContaining({ onSale: true }));
+  });
+
+  it("remembers the deals list address when opening a product", async () => {
+    renderToStaticMarkup(await DealsPage({ searchParams: Promise.resolve({ sort: "price|asc", type: ["panel", "battery"] }) }));
+    expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/deals?sort=price%7Casc&type=panel&type=battery" });
   });
 
   it("explains what to expect when nothing is on offer", async () => {
