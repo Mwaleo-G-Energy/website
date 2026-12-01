@@ -173,6 +173,8 @@ describe("Cart page when delivery fees are on", () => {
     const html = renderEnabled();
     expect(html).toContain("Confirm delivery");
     expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toContain("Request a quote on WhatsApp.");
+    expect(html).toContain("wa.me/254717338060");
     expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>Confirm with your quote/);
     expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);

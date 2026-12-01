@@ -77,7 +77,7 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || !pricedCart || invalidDeliveryFee || holdCheckout) return;
     setCheckoutError(null);
     try {
       const checkout = await createPricedCheckout(
@@ -287,7 +287,9 @@ const CartPage = () => {
             )}
 
             {checkoutEnabled && invalidDeliveryFee && (
-              <p role="status" className="mt-3 text-xs text-gray-600">Delivery needs confirmation. Request a quote before checkout.</p>
+              <p role="status" className="mt-3 text-xs text-gray-600">
+                Delivery needs confirmation. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
+              </p>
             )}
 
             {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (

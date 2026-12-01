@@ -43,7 +43,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const displayedFee = checkoutEnabled && delivery.enabled ? feeAmount : null;
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || !pricedCart || !delivery.loaded || invalidDeliveryFee) return;
     setCheckoutError(null);
     // With delivery fees on, the shopper picks a delivery area on the cart page first.
     if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
@@ -230,7 +230,9 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </p>
               )}
               {checkoutEnabled && invalidDeliveryFee && (
-                <p role="status" className="text-xs text-gray-600">Delivery needs confirmation. Request a quote before checkout.</p>
+                <p role="status" className="text-xs text-gray-600">
+                  Delivery needs confirmation. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
+                </p>
               )}
 
               <div className="flex gap-3">
