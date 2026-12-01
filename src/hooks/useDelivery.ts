@@ -6,7 +6,7 @@ import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableE
 
 type State = { enabled: boolean; areas: DeliveryArea[]; loaded: boolean; unavailable: boolean };
 
-// The delivery areas offered by the shop, and the two actions on a cart: set an area and clear it.
+// The delivery areas offered by the shop, and the two cart actions: set an area and clear it. When inactive, the hook does not fetch rates.
 // When the server says delivery fees are off, `enabled` stays false and the cart page works as it always did.
 // When the shop could not add a fee (`unavailable`), the cart page lets the shopper check out anyway.
 const useDelivery = (freshRates = false, active = true) => {

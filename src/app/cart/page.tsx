@@ -33,15 +33,15 @@ const CartPage = () => {
   const products = allLines.filter((item) => !isDeliveryLine(item));
   const deliveryLine = allLines.find(isDeliveryLine);
   const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
+  const invalidDeliveryFee = Boolean(deliveryLine) && deliveryFee === null;
   const total = Number(cart.subtotal?.amount);
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
     deliveryFee !== null && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
-  const quoteTotal = !pricedCart
-    ? "Confirm with your quote"
-    : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
-  const displayedSubtotal = checkoutEnabled ? pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote" : quoteSubtotal;
+  const displayedSubtotal = checkoutEnabled
+    ? !pricedCart ? "Awaiting quote" : invalidDeliveryFee ? "Confirm with your quote" : productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00"
+    : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
@@ -63,9 +63,11 @@ const CartPage = () => {
   const deliveryName = deliveryLine?.productName?.original;
   const retiredArea = Boolean(deliveryLine) && delivery.enabled
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
-  const displayedTotal = checkoutEnabled ? pricedCart ? (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote" : quoteTotal;
+  const displayedTotal = checkoutEnabled
+    ? !pricedCart ? "Awaiting quote" : invalidDeliveryFee ? "Confirm with your quote" : (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00"
+    : "Confirm with your quote";
   const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
-  const holdCheckout = !delivery.loaded || areaRequired;
+  const holdCheckout = !delivery.loaded || areaRequired || invalidDeliveryFee;
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -229,7 +231,10 @@ const CartPage = () => {
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
-                    {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
+                    {deliveryLine && !retiredArea && deliveryFee !== null
+                      ? deliveryFee === 0 ? "Free" : deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee)
+                      : invalidDeliveryFee ? "Confirm delivery"
+                        : freeDelivery ? "Free once you choose an area" : "Choose an area"}
                   </span>
                 </div>
               ) : !checkoutEnabled ? (
@@ -279,6 +284,10 @@ const CartPage = () => {
               <p className="mt-3 text-xs text-gray-600">
                 {retiredArea ? "Choose a current delivery area to continue." : "Choose a delivery area to continue."}
               </p>
+            )}
+
+            {checkoutEnabled && invalidDeliveryFee && (
+              <p role="status" className="mt-3 text-xs text-gray-600">Delivery needs confirmation. Request a quote before checkout.</p>
             )}
 
             {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (

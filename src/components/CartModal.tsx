@@ -35,9 +35,10 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
+  const invalidDeliveryFee = Boolean(fee) && feeAmount === null;
   const total = Number(cart.subtotal?.amount);
-  const subtotalLabel = !checkoutEnabled && fee
-    ? feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : "Confirm with your quote"
+  const subtotalLabel = invalidDeliveryFee
+    ? "Confirm with your quote"
     : feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
   const displayedFee = checkoutEnabled && delivery.enabled ? feeAmount : null;
 
@@ -228,6 +229,9 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   {checkoutError || QUOTE_CART_NOTICE}
                 </p>
               )}
+              {checkoutEnabled && invalidDeliveryFee && (
+                <p role="status" className="text-xs text-gray-600">Delivery needs confirmation. Request a quote before checkout.</p>
+              )}
 
               <div className="flex gap-3">
                 <button
@@ -239,7 +243,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 {checkoutEnabled ? (
                   <button
                     className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isLoading || !delivery.loaded || !pricedCart}
+                    disabled={isLoading || !delivery.loaded || !pricedCart || invalidDeliveryFee}
                     onClick={handleCheckout}
                   >
                     {isLoading ? "Loading..." : "Checkout"}

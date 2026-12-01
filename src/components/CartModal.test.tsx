@@ -77,6 +77,18 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("holds enabled checkout when a saved delivery fee has no valid amount", () => {
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render(true);
+    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+    expect(html).not.toContain("KES 3,950");
+  });
+
   it.each(["", "-450", null])("does not subtract an invalid saved delivery fee (%s)", (amount) => {
     state.cart = {
       lineItems: [product, { ...fee, price: { amount: amount as string | null, formattedAmount: "" } }],
