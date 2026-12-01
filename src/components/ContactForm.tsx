@@ -62,10 +62,10 @@ const ContactForm = ({ initialAvailable = null }: { initialAvailable?: boolean |
         }),
       });
       const answer = await response.json().catch(() => ({}));
+      if (shouldTrackContactSubmission(response.ok, botTrapFilled)) trackAnalyticsEvent("contact_form_submit");
       if (response.ok) {
         form.current?.reset();
         setStatus("sent");
-        if (shouldTrackContactSubmission(response.ok, botTrapFilled)) trackAnalyticsEvent("contact_form_submit");
         return;
       }
       setStatus("idle");

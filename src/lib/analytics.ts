@@ -6,7 +6,6 @@ export type CampaignParams = {
 };
 
 export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "";
-const CAMPAIGN_KEY = "mwaleo-analytics-campaign";
 const CAMPAIGN_FIELDS = [
   ["utm_source", "campaign_source"],
   ["utm_medium", "campaign_medium"],
@@ -36,6 +35,23 @@ export const campaignParamsFromSearch = (search: string): CampaignParams => {
   return result;
 };
 
+export const sanitizePageUrl = (value: string | null | undefined): string | undefined => {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    const pathname = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id");
+    const campaigns = campaignParamsFromSearch(url.search);
+    const query = new URLSearchParams();
+    if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
+    if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
+    if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
+    return `${url.origin}${pathname}${query.size ? `?${query.toString()}` : ""}`;
+  } catch {
+    return undefined;
+  }
+};
+
 export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
   try {
     const url = new URL(href, "https://mwaleo.invalid");
@@ -49,45 +65,31 @@ export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
   return null;
 };
 
-export const captureCampaign = (search: string): void => {
-  if (typeof window === "undefined") return;
-  const campaign = campaignParamsFromSearch(search);
-  if (Object.keys(campaign).length === 0) return;
-  try {
-    window.sessionStorage.setItem(CAMPAIGN_KEY, JSON.stringify(campaign));
-  } catch {
-    // Tracking still works when browser storage is unavailable; campaign fields will be omitted.
-  }
-};
-
-const savedCampaign = (store: Storage): CampaignParams => {
-  try {
-    const value = JSON.parse(store.getItem(CAMPAIGN_KEY) ?? "null") as CampaignParams | null;
-    if (!value || typeof value !== "object") return {};
-    const result: CampaignParams = {};
-    for (const key of ["campaign_source", "campaign_medium", "campaign_name"] as const) {
-      const candidate = value[key];
-      const clean = cleanCampaignValue(typeof candidate === "string" ? candidate : null);
-      if (clean) result[key] = clean;
-    }
-    return result;
-  } catch {
-    return {};
-  }
-};
-
 export const trackAnalyticsEvent = (eventName: EnquiryEvent, measurementId = GA_MEASUREMENT_ID): void => {
   if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
   const target = window as AnalyticsWindow;
   target.dataLayer = target.dataLayer ?? [];
-  target.gtag = target.gtag ?? ((...args: unknown[]) => target.dataLayer?.push(args));
-  let campaign: CampaignParams = {};
-  try {
-    campaign = savedCampaign(target.sessionStorage);
-  } catch {
-    // Campaign attribution is optional; the conversion event can still be recorded.
-  }
-  target.gtag("event", eventName, campaign);
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageLocation = sanitizePageUrl(target.location?.href);
+  const pageReferrer = sanitizePageUrl(target.document?.referrer);
+  target.gtag("event", eventName, {
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
+};
+
+export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, measurementId = GA_MEASUREMENT_ID): void => {
+  if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
+  const pageLocation = sanitizePageUrl(pageUrl);
+  if (!pageLocation) return;
+  const target = window as AnalyticsWindow;
+  target.dataLayer = target.dataLayer ?? [];
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageReferrer = sanitizePageUrl(referrerUrl);
+  target.gtag("event", "page_view", {
+    page_location: pageLocation,
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
 };
 
 export const shouldTrackContactSubmission = (responseOk: boolean, botTrapFilled: boolean): boolean => responseOk && !botTrapFilled;

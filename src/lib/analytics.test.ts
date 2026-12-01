@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { campaignParamsFromSearch, enquiryEventForHref, shouldTrackContactSubmission, trackAnalyticsEvent } from "@/lib/analytics";
+import { campaignParamsFromSearch, enquiryEventForHref, sanitizePageUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -27,6 +27,22 @@ describe("enquiryEventForHref", () => {
   });
 });
 
+describe("sanitizePageUrl", () => {
+  it("keeps the page path and safe UTM fields while dropping other query data and fragments", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar&email=jane%40example.com&token=secret#top"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar");
+  });
+
+  it("removes order IDs from page paths before sending them to analytics", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/orders/private-order-id?secret=123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+  });
+
+  it("rejects non-web URLs", () => {
+    expect(sanitizePageUrl("tel:+254717338060")).toBeUndefined();
+  });
+});
+
 describe("trackAnalyticsEvent", () => {
   it("does not send events without a valid GA4 measurement ID", () => {
     const gtag = vi.fn();
@@ -35,16 +51,43 @@ describe("trackAnalyticsEvent", () => {
     expect(gtag).not.toHaveBeenCalled();
   });
 
-  it("sends the event with campaign fields and no link or enquiry details", () => {
+  it("sends the event with a sanitized page URL and no clicked link or enquiry details", () => {
     const gtag = vi.fn();
-    const store = { getItem: () => JSON.stringify({ campaign_source: "google", campaign_medium: "cpc", campaign_name: "solar" }) };
-    vi.stubGlobal("window", { gtag, sessionStorage: store });
+    vi.stubGlobal("window", {
+      gtag,
+      location: { href: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar&email=jane%40example.com" },
+      document: { referrer: "https://www.google.com/search?q=jane%40example.com" },
+    });
     trackAnalyticsEvent("whatsapp_click", "G-ABC123");
     expect(gtag).toHaveBeenCalledWith("event", "whatsapp_click", {
-      campaign_source: "google",
-      campaign_medium: "cpc",
-      campaign_name: "solar",
+      page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
+      page_referrer: "https://www.google.com/search",
     });
+  });
+});
+
+describe("trackPageView", () => {
+  it("sends a manual page view with only sanitized locations", () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("window", { gtag });
+    trackPageView(
+      "https://www.mwaleogreenenergy.co.ke/orders/order-123?email=jane%40example.com",
+      "https://www.google.com/search?q=jane%40example.com",
+      "G-ABC123"
+    );
+    expect(gtag).toHaveBeenCalledWith("event", "page_view", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+      page_referrer: "https://www.google.com/search",
+    });
+  });
+
+  it("queues gtag arguments in the format Google processes before its script loads", () => {
+    const dataLayer: unknown[] = [];
+    vi.stubGlobal("window", { dataLayer, location: { href: "https://www.mwaleogreenenergy.co.ke/contact" }, document: { referrer: "" } });
+    trackAnalyticsEvent("phone_click", "G-ABC123");
+    const queued = dataLayer[0] as IArguments;
+    expect(Array.isArray(queued)).toBe(false);
+    expect(Array.from(queued)).toEqual(["event", "phone_click", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
   });
 });
 
