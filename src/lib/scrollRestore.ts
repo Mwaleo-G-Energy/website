@@ -12,7 +12,7 @@ const MAX_WAITS = 30;
 const WAIT_MS = 100;
 
 const inBrowser = (): ScrollApi => ({
-  reachable: (y) => document.documentElement.scrollHeight - window.innerHeight >= y,
+  reachable: (y) => Boolean(document.querySelector("a[data-product-link]")) && document.documentElement.scrollHeight - window.innerHeight >= y,
   scrollTo: (y) => window.scrollTo(0, y),
   wait: (fn, ms) => window.setTimeout(fn, ms),
   cancelWait: (timer) => window.clearTimeout(timer),

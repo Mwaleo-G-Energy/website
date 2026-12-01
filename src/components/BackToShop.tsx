@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
-import { backTarget, markForRestore, readPlace } from "@/lib/shopPlace";
+import { backTarget, handleProductPageNavigation, markForRestore, readPlace } from "@/lib/shopPlace";
 
 const session = (): Storage | null => {
   try {
@@ -25,11 +25,27 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
     const currentProductPath = new URL(productPath, window.location.href).pathname;
     const where = backTarget(place, currentProductPath);
     setTarget({ ...where, fromList: place !== null && place.product === currentProductPath });
+
+    if (!store) return;
+    const onClick = (event: MouseEvent) => {
+      if (
+        event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
+      ) return;
+      const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
+      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      handleProductPageNavigation(store, currentProductPath, link.href, {
+        isProductLink: link.hasAttribute("data-product-link"),
+        isReturnLink: link.hasAttribute("data-product-return"),
+      });
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
   }, [productPath]);
 
   return (
     <Link
       href={target.href}
+      data-product-return={target.fromList ? "" : undefined}
       onClick={(event) => {
         const store = session();
         if (

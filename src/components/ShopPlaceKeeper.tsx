@@ -29,6 +29,9 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     const currentCleanup = { cancelled: false };
     cleanupState.current = currentCleanup;
     let navigatingToProduct: string | null = null;
+    let cancelRestore: (() => void) | undefined;
+    let restoreFinished = false;
+    let removeInputListeners: () => void = () => undefined;
 
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
@@ -55,6 +58,9 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     const onPageHide = () => {
       const place = readPlace(store);
       if (navigatingToProduct && place?.product === navigatingToProduct) return;
+      restoreFinished = true;
+      cancelRestore?.();
+      removeInputListeners();
       clearPlace(store);
     };
     const onAuxClick = (event: MouseEvent) => {
@@ -81,9 +87,6 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     window.addEventListener("pageshow", onPageShow);
 
     const place = readPlace(store);
-    let cancelRestore: (() => void) | undefined;
-    let restoreFinished = false;
-    let removeInputListeners: () => void = () => undefined;
     if (place?.restore && isRestorable(place, href)) {
       if (place.y <= 0) {
         clearPlace(store);

@@ -100,12 +100,17 @@ describe("restoreScroll in a page", () => {
   it("uses the real timers by default", () => {
     vi.useFakeTimers();
     const scrollTo = vi.fn();
+    let productsReady = false;
     vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout, innerHeight: 800 });
-    vi.stubGlobal("document", { documentElement: { scrollHeight: 100 } });
+    vi.stubGlobal("document", { documentElement: { scrollHeight: 100 }, querySelector: () => productsReady ? {} : null });
     restoreScroll(500);
     expect(scrollTo).not.toHaveBeenCalled();
-    vi.stubGlobal("document", { documentElement: { scrollHeight: 5000 } });
-    vi.advanceTimersByTime(150);
+    vi.stubGlobal("document", { documentElement: { scrollHeight: 5000 }, querySelector: () => null });
+    vi.advanceTimersByTime(200);
+    expect(scrollTo).not.toHaveBeenCalled();
+    productsReady = true;
+    vi.stubGlobal("document", { documentElement: { scrollHeight: 5000 }, querySelector: () => productsReady ? {} : null });
+    vi.advanceTimersByTime(100);
     expect(scrollTo).toHaveBeenCalledWith(0, 500);
     vi.useRealTimers();
     vi.unstubAllGlobals();

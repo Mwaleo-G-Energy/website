@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTarget, clearPlace, clearPlaceForProduct, isRestorable, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, clearPlaceForProduct, handleProductPageNavigation, isRestorable, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -113,6 +113,29 @@ describe("clearPlaceForProduct", () => {
     expect(readPlace(store)?.product).toBe("/p-1");
     clearPlaceForProduct(store, "/p-1");
     expect(readPlace(store)).toBeNull();
+  });
+});
+
+describe("handleProductPageNavigation", () => {
+  it("clears a saved list when the shopper leaves for a non-product page", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop?type=inverter", y: 650, product: "/p-1" });
+    handleProductPageNavigation(store, "/p-1", "/contact", { isProductLink: false, isReturnLink: false });
+    expect(readPlace(store)).toBeNull();
+  });
+
+  it("keeps the saved list when the shopper follows the product's return link", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop?type=inverter", y: 650, product: "/p-1" });
+    handleProductPageNavigation(store, "/p-1", "/shop?type=inverter", { isProductLink: false, isReturnLink: true });
+    expect(readPlace(store)?.href).toBe("/shop?type=inverter");
+  });
+
+  it("carries the saved list to another product opened from the product page", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop?type=inverter", y: 650, product: "/p-1" });
+    handleProductPageNavigation(store, "/p-1", "/p-2", { isProductLink: true, isReturnLink: false });
+    expect(readPlace(store)).toEqual({ href: "/shop?type=inverter", y: 650, product: "/p-2", restore: false });
   });
 });
 

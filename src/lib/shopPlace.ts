@@ -117,3 +117,34 @@ export const clearPlaceForProduct = (store: Store, product: string): void => {
     // Nothing to do.
   }
 };
+
+// Keep the saved list only while the shopper stays in the product flow or follows its return link.
+export const handleProductPageNavigation = (
+  store: Store,
+  currentProduct: string,
+  destination: string,
+  options: { isProductLink: boolean; isReturnLink: boolean },
+): void => {
+  const place = readPlace(store);
+  if (!place || options.isReturnLink) return;
+
+  let destinationPath: string;
+  try {
+    const parsed = new URL(destination, URL_BASE);
+    if (parsed.origin !== URL_BASE) {
+      clearPlace(store);
+      return;
+    }
+    destinationPath = parsed.pathname;
+  } catch {
+    clearPlace(store);
+    return;
+  }
+
+  if (destinationPath === currentProduct) return;
+  if (options.isProductLink && place.product === currentProduct && PRODUCT.test(destinationPath)) {
+    savePlace(store, { href: place.href, y: place.y, product: destinationPath });
+    return;
+  }
+  clearPlace(store);
+};
