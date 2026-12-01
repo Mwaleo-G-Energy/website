@@ -12,6 +12,10 @@ describe("Mwaleo contact configuration", () => {
       "Monday–Friday: 8:00 AM–6:30 PM",
       "Saturday: 10:00 AM–6:00 PM",
     ]);
+    expect(SHOP_OPENING_HOURS.map(({ opens, closes }) => [opens, closes])).toEqual([
+      ["08:00", "18:30"],
+      ["10:00", "18:00"],
+    ]);
   });
 
   it("uses the confirmed shop number for WhatsApp and calls by default", async () => {

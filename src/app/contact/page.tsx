@@ -1,6 +1,6 @@
 import { pageShare } from "@/lib/seo";
 import ContactForm from "@/components/ContactForm";
-import { PHONE_URL, SHOP_ADDRESS, SHOP_OPENING_HOURS, WHATSAPP_URL } from "@/lib/contact";
+import { PHONE_URL, SHOP_ADDRESS, SHOP_OPENING_HOURS, SUNDAY_HOURS_NOTE, WHATSAPP_URL } from "@/lib/contact";
 
 export const metadata = {
   title: "Contact",
@@ -19,6 +19,7 @@ export default function ContactPage() {
         <h2 id="opening-hours" className="font-display text-xl font-bold">Opening hours</h2>
         <ul className="mt-2 space-y-1 text-gray-700">
           {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
+          <li>{SUNDAY_HOURS_NOTE}</li>
         </ul>
       </section>
       {WHATSAPP_URL && (

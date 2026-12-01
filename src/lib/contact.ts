@@ -17,7 +17,9 @@ const displayTime = (time: string): string => {
   return `${hour % 12 || 12}:${minute} ${period}`;
 };
 
-// Sunday stays unlisted until the owner confirms its hours.
+export const SUNDAY_HOURS_NOTE = "Sunday: Contact us to confirm hours.";
+
+// Store times are local to the Nairobi business location.
 const confirmedOpeningHours = [
   {
     label: "Monday–Friday",

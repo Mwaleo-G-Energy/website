@@ -220,12 +220,20 @@ describe("organizationJsonLd", () => {
     for (const field of ["telephone", "email", "sameAs"]) {
       expect(ld).not.toHaveProperty(field);
     }
-    expect(ld.openingHoursSpecification).toEqual(SHOP_OPENING_HOURS.map(({ dayOfWeek, opens, closes }) => ({
-      "@type": "OpeningHoursSpecification",
-      dayOfWeek: dayOfWeek.map((day) => `https://schema.org/${day}`),
-      opens,
-      closes,
-    })));
+    expect(ld.openingHoursSpecification).toEqual([
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Monday", "https://schema.org/Tuesday", "https://schema.org/Wednesday", "https://schema.org/Thursday", "https://schema.org/Friday"],
+        opens: "08:00",
+        closes: "18:30",
+      },
+      {
+        "@type": "OpeningHoursSpecification",
+        dayOfWeek: ["https://schema.org/Saturday"],
+        opens: "10:00",
+        closes: "18:00",
+      },
+    ]);
   });
 });
 
