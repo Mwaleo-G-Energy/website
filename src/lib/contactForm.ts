@@ -59,18 +59,24 @@ let missingUntil = 0; // after the form is found missing, Wix is not asked again
 const MISSING_FOR = 30_000;
 
 // The owner types the form's name in the Wix dashboard, so "Contact form", "Contact Form" and a stray space all count as the same name.
-const sameName = (name: unknown): boolean => typeof name === "string" && name.trim().toLowerCase() === CONTACT_FORM_NAME.toLowerCase();
+const normalizeName = (name: unknown): string => typeof name === "string" ? name.trim().replace(/\s+/g, " ").toLowerCase() : "";
+const sameName = (name: unknown): boolean => normalizeName(name) === normalizeName(CONTACT_FORM_NAME);
 
 const findForm = async (deps: ContactDeps) => {
   const list = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}`, { method: "GET" });
   if (!list.ok) throw new Error(`Wix form list failed (${list.status})`);
-  const summary = ((await list.json())?.forms as WixForm[] | undefined)?.find((f) => sameName(f.name));
-  if (!summary?.id) return null;
-  const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
-  if (!full.ok) throw new Error(`Wix form read failed (${full.status})`);
-  const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
-  const targets = form ? targetsFromForm(form) : null;
-  return targets ? { at: Date.now(), formId: summary.id, targets } : null;
+  const forms = ((await list.json())?.forms as WixForm[] | undefined) ?? [];
+  const candidates = forms
+    .filter((form): form is WixForm & { id: string } => sameName(form.name) && Boolean(form.id))
+    .sort((left, right) => Number(right.name?.trim() === CONTACT_FORM_NAME) - Number(left.name?.trim() === CONTACT_FORM_NAME));
+  for (const summary of candidates) {
+    const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
+    if (!full.ok) throw new Error(`Wix form read failed (${full.status})`);
+    const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
+    const targets = form ? targetsFromForm(form) : null;
+    if (targets) return { at: Date.now(), formId: summary.id, targets };
+  }
+  return null;
 };
 
 // The shop's form, remembered for a few minutes. Null when it is missing or does not fit this page.

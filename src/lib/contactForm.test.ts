@@ -72,14 +72,18 @@ describe("targetsFromForm", () => {
 
 type Call = { path: string; method: string; body?: unknown };
 
-const setup = (opts: { forms?: unknown[]; submitStatus?: number; throws?: boolean } = {}) => {
+const setup = (opts: { forms?: unknown[]; fullForms?: Record<string, unknown>; submitStatus?: number; throws?: boolean } = {}) => {
   const calls: Call[] = [];
   const deps: ContactDeps = {
     adminFetch: async (path, init) => {
       const method = init?.method ?? "GET";
       calls.push({ path, method, body: init?.body ? JSON.parse(String(init.body)) : undefined });
       if (opts.throws) throw new Error("Wix admin token request failed (400 invalid_client)");
-      if (method === "GET" && path.includes("formIds=")) return new Response(JSON.stringify({ forms: [form] }), { status: 200 });
+      if (method === "GET" && path.includes("formIds=")) {
+        const requestedId = new URL(path, "https://wix.invalid").searchParams.get("formIds") ?? "form-1";
+        const detail = opts.fullForms?.[requestedId] ?? { ...form, id: requestedId };
+        return new Response(JSON.stringify({ forms: [detail] }), { status: 200 });
+      }
       if (method === "GET") return new Response(JSON.stringify({ forms: opts.forms ?? [{ id: "form-1", name: CONTACT_FORM_NAME }] }), { status: 200 });
       return new Response(JSON.stringify({ submission: { id: "s1" } }), { status: opts.submitStatus ?? 200 });
     },
@@ -146,8 +150,8 @@ describe("submitContact", () => {
 });
 
 describe("finding the shop's form by name", () => {
-  it("accepts the name with any capital letters and stray spaces, as the owner may type it in Wix", async () => {
-    for (const name of ["Contact Form", "contact form", "CONTACT FORM", "  Contact form  "]) {
+  it("accepts case and whitespace changes in the name, as the owner may type it in Wix", async () => {
+    for (const name of ["Contact Form", "contact form", "CONTACT FORM", "  Contact form  ", "Contact  form"]) {
       const { deps, calls } = setup({ forms: [{ id: "form-1", name }] });
       expect(await contactFormAvailable(deps, { fresh: true })).toBe(true);
       expect(calls.some((c) => c.path.includes("formIds=form-1"))).toBe(true);
@@ -159,6 +163,23 @@ describe("finding the shop's form by name", () => {
     const result = await submitContact(deps, good, { fresh: true });
     expect(result.status).toBe(200);
     expect(calls.some((c) => c.path.includes("/form-submission-service/v4/submissions") && c.method === "POST")).toBe(true);
+  });
+
+  it("tries another matching form when the first one has unsupported required fields", async () => {
+    const unsupportedField = { id: "phone", identifier: "CONTACTS_PHONE", fieldType: "INPUT", inputOptions: { target: "phone_1", required: true } };
+    const { deps, calls } = setup({
+      forms: [{ id: "old-form", name: "contact form" }, { id: "good-form", name: "Contact Form" }],
+      fullForms: {
+        "old-form": { ...form, id: "old-form", formFields: [...form.formFields, unsupportedField] },
+        "good-form": { ...form, id: "good-form", formFields: form.formFields.map((field) => ({ ...field, inputOptions: { ...field.inputOptions, target: `good_${field.inputOptions?.target}` } })) },
+      },
+    });
+    const result = await submitContact(deps, good, { fresh: true });
+    expect(result.status).toBe(200);
+    const post = calls.find((call) => call.method === "POST");
+    expect(post?.body).toEqual({
+      submission: { formId: "good-form", submissions: { good_name_4b1e: good.name, good_email_7c2d: good.email, good_message_9a3f: good.message } },
+    });
   });
 
   it("still ignores a form with a different name", async () => {
