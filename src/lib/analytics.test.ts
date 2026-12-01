@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, sanitizeReferrerUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackContactSubmissionSafely, trackPageView } from "@/lib/analytics";
+import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, sanitizeReferrerUrl, shouldTrackContactSubmission, shouldTrackPageView, trackAnalyticsEvent, trackContactSubmissionSafely, trackPageView } from "@/lib/analytics";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,7 +22,12 @@ describe("campaignParamsFromSearch", () => {
       .toEqual({ campaign_name: "winter-2026-12-01" });
   });
 
-  it.each(["call-0717338060", "wa-254717338060-promo", "winter-2026-12-01-0717-338-060"]) (
+  it("keeps campaign dates with a version suffix", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01-2"))
+      .toEqual({ campaign_name: "winter-2026-12-01-2" });
+  });
+
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "winter-2026-12-01-0717-338-060"]) (
     "drops a phone number embedded in campaign text: %s",
     (campaign) => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
@@ -48,8 +53,8 @@ describe("sanitizePageUrl", () => {
   });
 
   it("keeps only safe shop filter dimensions and never sends search text", () => {
-    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?name=personal+model+search&type=physical&min=25,000&max=100000&sort=asc+price&page=2&email=private%40example.com"))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop?search=1&type=physical&sort=asc+price&min=25000&max=100000&page=2");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?name=personal+model+search&type=off-grid&phase=single&voltage=48&power=8&min=25,000&max=100000&sort=asc+price&page=2&email=private%40example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?search=1&type=off-grid&phase=single&voltage=48&power=8&sort=asc+price&min=25000&max=100000&page=2");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {
@@ -68,6 +73,8 @@ describe("sanitizeReferrerUrl", () => {
       .toBe("https://www.google.com");
     expect(sanitizeReferrerUrl("https://www.mwaleogreenenergy.co.ke/orders/order-123?email=private@example.com"))
       .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+    expect(sanitizeReferrerUrl("https://website-preview.vercel.app/shop?name=private", "https://website-preview.vercel.app"))
+      .toBe("https://website-preview.vercel.app/shop?search=1");
   });
 });
 
@@ -141,6 +148,13 @@ describe("initializeAnalytics", () => {
 });
 
 describe("trackPageView", () => {
+  it("skips duplicate sanitized page locations", () => {
+    const previous = "https://www.mwaleogreenenergy.co.ke/shop?search=1";
+    expect(shouldTrackPageView(previous, previous)).toBe(false);
+    expect(shouldTrackPageView(previous, "https://www.mwaleogreenenergy.co.ke/shop?search=1&page=2")).toBe(true);
+    expect(shouldTrackPageView(previous, undefined)).toBe(false);
+  });
+
   it("sends a manual page view with only sanitized locations", () => {
     const gtag = vi.fn();
     vi.stubGlobal("window", { gtag });

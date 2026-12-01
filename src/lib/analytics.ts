@@ -22,9 +22,13 @@ type AnalyticsWindow = Window & {
 
 const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
 
+const containsPhoneNumber = (value: string): boolean => {
+  const withoutDates = value.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{8})\b/g, " ");
+  return withoutDates.replace(/\D/g, "").length >= 9;
+};
+
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  const phoneLikeValue = /\d(?:[\s()+.-]*\d){8,}/.test(value ?? "");
-  if (!value || value.length > 100 || /@|https?:/i.test(value) || phoneLikeValue) return undefined;
+  if (!value || value.length > 100 || /@|https?:/i.test(value) || containsPhoneNumber(value)) return undefined;
   const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
   return cleaned || undefined;
 };
@@ -54,7 +58,13 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const search = url.searchParams;
       if (search.get("name")?.trim()) query.set("search", "1");
       const type = search.get("type")?.toLowerCase();
-      if (type && ["physical", "digital"].includes(type)) query.set("type", type);
+      if (type && ["off-grid", "hybrid", "battery", "kit", "solar-panels", "physical", "digital"].includes(type)) query.set("type", type);
+      const phase = search.get("phase")?.toLowerCase();
+      if (phase && ["single", "three", "single-phase", "three-phase", "1", "3"].includes(phase)) query.set("phase", phase);
+      const voltage = search.get("voltage");
+      if (voltage && ["12", "24", "48"].includes(voltage)) query.set("voltage", voltage);
+      const power = search.get("power")?.replace(/[ ,]/g, "");
+      if (power && /^\d{1,3}(?:\.\d{1,2})?$/.test(power)) query.set("power", power);
       const sort = search.get("sort")?.toLowerCase();
       if (sort && ["asc price", "desc price", "asc name", "desc name", "asc lastupdated", "desc lastupdated", "asc created", "desc created"].includes(sort)) {
         query.set("sort", sort);
@@ -73,16 +83,19 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   }
 };
 
-export const sanitizeReferrerUrl = (value: string | null | undefined): string | undefined => {
+export const sanitizeReferrerUrl = (value: string | null | undefined, internalOrigin?: string): string | undefined => {
   const sanitized = sanitizePageUrl(value);
   if (!sanitized) return undefined;
   try {
     const url = new URL(sanitized);
-    return url.origin === new URL(SITE_URL).origin ? sanitized : url.origin;
+    return url.origin === new URL(SITE_URL).origin || url.origin === internalOrigin ? sanitized : url.origin;
   } catch {
     return undefined;
   }
 };
+
+export const shouldTrackPageView = (previousPage: string | undefined, nextPage: string | undefined): boolean =>
+  Boolean(nextPage && nextPage !== previousPage);
 
 export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
   try {
@@ -118,7 +131,7 @@ export const initializeAnalytics = (measurementId = GA_MEASUREMENT_ID): void => 
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageLocation = sanitizePageUrl(target.location?.href);
-  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer);
+  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer, target.location?.origin);
   target.gtag("js", new Date());
   target.gtag("config", measurementId, {
     send_page_view: false,
@@ -135,7 +148,7 @@ export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, 
   const target = window as AnalyticsWindow;
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
-  const pageReferrer = sanitizeReferrerUrl(referrerUrl);
+  const pageReferrer = sanitizeReferrerUrl(referrerUrl, target.location?.origin);
   target.gtag("set", {
     page_location: pageLocation,
     ...(pageReferrer ? { page_referrer: pageReferrer } : {}),

@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
-import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
+import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, sanitizePageUrl, shouldTrackPageView, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
 type AnalyticsTrackerProps = { measurementId?: string };
 
@@ -17,8 +17,10 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
     if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;
     initializeAnalytics(measurementId);
     const pageUrl = window.location.href;
+    const sanitizedPageUrl = sanitizePageUrl(pageUrl);
+    if (!shouldTrackPageView(previousPage.current, sanitizedPageUrl)) return;
     trackPageView(pageUrl, previousPage.current ?? document.referrer, measurementId);
-    previousPage.current = pageUrl;
+    previousPage.current = sanitizedPageUrl;
   }, [measurementId, pathname, search]);
 
   useEffect(() => {
