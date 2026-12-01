@@ -225,6 +225,31 @@ describe("finding the shop's form by name", () => {
     expect(calls.some((call) => call.method === "POST")).toBe(false);
   });
 
+  it("does not use an alias when the confirmed form has disappeared from Wix reads", async () => {
+    const { deps, calls } = setup({
+      forms: [{ id: "alias-form", name: "contact form" }, { id: "confirmed-form", name: "Contact Form" }],
+      readStatuses: { "confirmed-form": 404 },
+    });
+    const result = await submitContact(deps, good, { fresh: true });
+    expect(result.status).toBe(502);
+    expect(calls.some((call) => call.method === "GET" && call.path.includes("formIds=alias-form"))).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
+  it("does not use an alias when the confirmed form has unsupported required fields", async () => {
+    const unsupportedField = { id: "phone", identifier: "CONTACTS_PHONE", fieldType: "INPUT", inputOptions: { target: "phone_1", required: true } };
+    const { deps, calls } = setup({
+      forms: [{ id: "alias-form", name: "contact form" }, { id: "confirmed-form", name: "Contact Form" }],
+      fullForms: {
+        "confirmed-form": { ...form, id: "confirmed-form", formFields: [...form.formFields, unsupportedField] },
+        "alias-form": { ...form, id: "alias-form" },
+      },
+    });
+    expect((await submitContact(deps, good, { fresh: true })).status).toBe(503);
+    expect(calls.some((call) => call.method === "GET" && call.path.includes("formIds=alias-form"))).toBe(false);
+    expect(calls.some((call) => call.method === "POST")).toBe(false);
+  });
+
   it("does not cache a temporary failure to read every matching form", async () => {
     let unavailable = true;
     const deps: ContactDeps = {
@@ -238,6 +263,22 @@ describe("finding the shop's form by name", () => {
     };
     expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
     unavailable = false;
+    expect((await submitContact(deps, good)).status).toBe(200);
+  });
+
+  it("does not cache a 404 from all alias reads as a missing form", async () => {
+    let missing = true;
+    const deps: ContactDeps = {
+      adminFetch: async (path, init) => {
+        if ((init?.method ?? "GET") === "GET" && path.includes("formIds=")) {
+          return missing ? new Response("{}", { status: 404 }) : new Response(JSON.stringify({ forms: [form] }), { status: 200 });
+        }
+        if ((init?.method ?? "GET") === "GET") return new Response(JSON.stringify({ forms: [{ id: "form-1", name: "contact form" }] }), { status: 200 });
+        return new Response(JSON.stringify({ submission: { id: "s1" } }), { status: 200 });
+      },
+    };
+    expect((await submitContact(deps, good, { fresh: true })).status).toBe(502);
+    missing = false;
     expect((await submitContact(deps, good)).status).toBe(200);
   });
 
