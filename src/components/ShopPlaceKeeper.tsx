@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { clearPlace, clearPlaceForProduct, isRestorable, readPlace, savePlace } from "@/lib/shopPlace";
+import { clearPlace, clearPlaceForProduct, isRestorable, normalizeListingHref, readPlace, savePlace } from "@/lib/shopPlace";
 import { restoreScroll } from "@/lib/scrollRestore";
 
 // The browser's own storage can be switched off, so it is never taken for granted.
@@ -15,18 +15,23 @@ const session = (): Storage | null => {
 
 // Sits on every list of products. When the shopper opens a product it remembers which list and how far down they were, and when they
 // come back with the product page's way back it puts them at that spot. It shows nothing.
-const ShopPlaceKeeper = ({ href }: { href: string }) => {
+const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
   const cleanupState = useRef<{ cancelled: boolean } | null>(null);
 
   useEffect(() => {
     const store = session();
     if (!store) return;
+    if (!href) {
+      clearPlace(store);
+      return;
+    }
     if (cleanupState.current) cleanupState.current.cancelled = true;
     const currentCleanup = { cancelled: false };
     cleanupState.current = currentCleanup;
     let navigatingToProduct: string | null = null;
 
     const onClick = (event: MouseEvent) => {
+      if (event.defaultPrevented) return;
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
       const product = link ? new URL(link.href, window.location.href).pathname : null;
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -49,7 +54,7 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
 
     const onPageHide = () => {
       const place = readPlace(store);
-      if (navigatingToProduct && place?.product === navigatingToProduct && window.location.pathname === navigatingToProduct) return;
+      if (navigatingToProduct && place?.product === navigatingToProduct) return;
       clearPlace(store);
     };
     const onAuxClick = (event: MouseEvent) => {
@@ -114,7 +119,11 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
     return () => {
       cancelRestore?.();
       removeInputListeners();
-      if (place?.restore && !restoreFinished && `${window.location.pathname}${window.location.search}` !== href) {
+      const currentPlace = readPlace(store);
+      if (
+        currentPlace?.restore && currentPlace.href === href && !restoreFinished &&
+        normalizeListingHref(`${window.location.pathname}${window.location.search}`) !== normalizeListingHref(href)
+      ) {
         clearPlace(store);
       }
       document.removeEventListener("click", onClick, true);

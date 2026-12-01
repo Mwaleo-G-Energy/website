@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
-import { backTarget, clearPlace, markForRestore, readPlace } from "@/lib/shopPlace";
+import { backTarget, markForRestore, readPlace } from "@/lib/shopPlace";
 
 const session = (): Storage | null => {
   try {
@@ -23,7 +23,6 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
     const store = session();
     const place = store ? readPlace(store) : null;
     const currentProductPath = new URL(productPath, window.location.href).pathname;
-    if (store && place && place.product !== currentProductPath) clearPlace(store);
     const where = backTarget(place, currentProductPath);
     setTarget({ ...where, fromList: place !== null && place.product === currentProductPath });
   }, [productPath]);

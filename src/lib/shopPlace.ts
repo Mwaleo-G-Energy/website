@@ -13,7 +13,7 @@ const URL_BASE = "https://mwaleo.invalid";
 const LISTING = /^\/(?:shop(?:\/[\w~%.-]+)?|deals)?$/;
 const PRODUCT = /^\/[\w~%.-]+$/;
 
-const normalizeListingHref = (href: unknown): string | null => {
+export const normalizeListingHref = (href: unknown): string | null => {
   if (typeof href !== "string" || href.length > MAX_HREF || !href.startsWith("/")) return null;
   try {
     const parsed = new URL(href, URL_BASE);
@@ -31,17 +31,20 @@ const normalizeListingHref = (href: unknown): string | null => {
   }
 };
 
-export const listingHref = (pathname: string, params: Record<string, string | string[] | undefined>): string => {
-  const parsedPath = new URL(pathname, URL_BASE);
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(params)) {
-    if (Array.isArray(value)) value.forEach((item) => search.append(key, item));
-    else if (typeof value === "string") search.append(key, value);
+export const listingHref = (pathname: string, params: Record<string, string | string[] | undefined>): string | null => {
+  try {
+    const parsedPath = new URL(pathname, URL_BASE);
+    if (parsedPath.origin !== URL_BASE || parsedPath.hash) return null;
+    const search = new URLSearchParams();
+    for (const [key, value] of Object.entries(params)) {
+      if (Array.isArray(value)) value.forEach((item) => search.append(key, item));
+      else if (typeof value === "string") search.append(key, value);
+    }
+    const query = search.toString();
+    return normalizeListingHref(`${parsedPath.pathname}${query ? `?${query}` : ""}`);
+  } catch {
+    return null;
   }
-  const query = search.toString();
-  const normalized = normalizeListingHref(`${parsedPath.pathname}${query ? `?${query}` : ""}`);
-  if (!normalized) throw new Error("The listing address is not a supported shop page.");
-  return normalized;
 };
 
 export const parsePlace = (raw: string | null): ShopPlace | null => {

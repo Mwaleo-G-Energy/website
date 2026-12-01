@@ -58,6 +58,10 @@ describe("listingHref", () => {
     expect(isRestorable(place({ href: "/shop?q", restore: true }), "/shop?q=")).toBe(true);
     expect(isRestorable(place({ restore: true }), "//outside.example/shop")).toBe(false);
   });
+
+  it("skips saving a list address that is too large instead of throwing", () => {
+    expect(listingHref("/shop", { q: "a".repeat(3000) })).toBeNull();
+  });
 });
 
 describe("saving and reading the place", () => {
