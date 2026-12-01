@@ -24,7 +24,7 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
     if (cleanupState.current) cleanupState.current.cancelled = true;
     const currentCleanup = { cancelled: false };
     cleanupState.current = currentCleanup;
-    let navigatingToProduct = false;
+    let navigatingToProduct: string | null = null;
 
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
@@ -38,17 +38,18 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
         return;
       }
       if (!link) {
-        if (readPlace(store)) clearPlace(store);
+        if (readPlace(store)?.restore) clearPlace(store);
         return;
       }
       if (!product) return;
-      navigatingToProduct = true;
+      navigatingToProduct = product;
       savePlace(store, { href, y: window.scrollY, product });
     };
     document.addEventListener("click", onClick, true);
 
     const onPageHide = () => {
-      if (navigatingToProduct) return;
+      const place = readPlace(store);
+      if (navigatingToProduct && place?.product === navigatingToProduct && window.location.pathname === navigatingToProduct) return;
       clearPlace(store);
     };
     const onAuxClick = (event: MouseEvent) => {
@@ -56,8 +57,23 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
       if (link) clearPlaceForProduct(store, new URL(link.href, window.location.href).pathname);
     };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) navigatingToProduct = null;
+    };
+    const onContextMenu = (event: MouseEvent) => {
+      const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
+      if (link) clearPlaceForProduct(store, new URL(link.href, window.location.href).pathname);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)) return;
+      const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
+      if (link) clearPlaceForProduct(store, new URL(link.href, window.location.href).pathname);
+    };
     document.addEventListener("auxclick", onAuxClick, true);
+    document.addEventListener("contextmenu", onContextMenu, true);
+    document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
 
     const place = readPlace(store);
     let cancelRestore: (() => void) | undefined;
@@ -103,7 +119,10 @@ const ShopPlaceKeeper = ({ href }: { href: string }) => {
       }
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("auxclick", onAuxClick, true);
+      document.removeEventListener("contextmenu", onContextMenu, true);
+      document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       queueMicrotask(() => {
         const current = readPlace(store);
         if (!currentCleanup.cancelled && current?.restore && current.href === href) clearPlace(store);

@@ -6,36 +6,42 @@ type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
 const KEY = "mwaleo-shop-place";
 const MAX_HREF = 2000;
+const URL_BASE = "https://mwaleo.invalid";
 
 // A list in the shop: the home page, the shop, a category, or the deals, with any search or filters after a "?". Nothing else is
 // accepted, so a saved address can never send a shopper to another site or another part of this one.
 const LISTING = /^\/(?:shop(?:\/[\w~%.-]+)?|deals)?$/;
 const PRODUCT = /^\/[\w~%.-]+$/;
 
-const isListingHref = (href: unknown): href is string => {
-  if (typeof href !== "string" || href.length > MAX_HREF) return false;
+const normalizeListingHref = (href: unknown): string | null => {
+  if (typeof href !== "string" || href.length > MAX_HREF || !href.startsWith("/")) return null;
   try {
-    const parsed = new URL(href, "https://mwaleo.invalid");
-    return (
-      parsed.origin === "https://mwaleo.invalid" &&
-      !parsed.hash &&
-      LISTING.test(parsed.pathname) &&
-      href === `${parsed.pathname}${parsed.search}`
-    );
+    const parsed = new URL(href, URL_BASE);
+    if (parsed.origin !== URL_BASE || parsed.hash || !LISTING.test(parsed.pathname)) return null;
+    const entries = Array.from(parsed.searchParams.entries()).map(([key, value], order) => ({ key, value, order }));
+    entries.sort((left, right) => (left.key < right.key ? -1 : left.key > right.key ? 1 : left.order - right.order));
+    const search = new URLSearchParams();
+    entries.forEach(({ key, value }) => search.append(key, value));
+    const pathname = parsed.pathname.replace(/%[\da-f]{2}/gi, (escape) => escape.toUpperCase());
+    const query = search.toString();
+    const normalized = `${pathname}${query ? `?${query}` : ""}`;
+    return normalized.length <= MAX_HREF ? normalized : null;
   } catch {
-    return false;
+    return null;
   }
 };
 
 export const listingHref = (pathname: string, params: Record<string, string | string[] | undefined>): string => {
-  const parsedPath = new URL(pathname, "https://mwaleo.invalid");
+  const parsedPath = new URL(pathname, URL_BASE);
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (Array.isArray(value)) value.forEach((item) => search.append(key, item));
     else if (typeof value === "string") search.append(key, value);
   }
   const query = search.toString();
-  return `${parsedPath.pathname}${query ? `?${query}` : ""}`;
+  const normalized = normalizeListingHref(`${parsedPath.pathname}${query ? `?${query}` : ""}`);
+  if (!normalized) throw new Error("The listing address is not a supported shop page.");
+  return normalized;
 };
 
 export const parsePlace = (raw: string | null): ShopPlace | null => {
@@ -44,10 +50,11 @@ export const parsePlace = (raw: string | null): ShopPlace | null => {
     const value = JSON.parse(raw) as Partial<ShopPlace> | null;
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const { href, y, product, restore } = value;
-    if (!isListingHref(href)) return null;
+    const normalizedHref = normalizeListingHref(href);
+    if (!normalizedHref) return null;
     if (typeof y !== "number" || !Number.isFinite(y) || y < 0) return null;
     if (typeof product !== "string" || !PRODUCT.test(product)) return null;
-    return { href, y, product, restore: restore === true };
+    return { href: normalizedHref, y, product, restore: restore === true };
   } catch {
     return null;
   }
@@ -86,8 +93,11 @@ export const backTarget = (place: ShopPlace | null, productPath: string): { href
 };
 
 // True for the list the shopper chose to go back to, so the page scrolls to where they were once.
-export const isRestorable = (place: ShopPlace | null, href: string): boolean =>
-  Boolean(place && place.restore && place.href === href);
+export const isRestorable = (place: ShopPlace | null, href: string): boolean => {
+  const savedHref = place ? normalizeListingHref(place.href) : null;
+  const currentHref = normalizeListingHref(href);
+  return Boolean(place?.restore && savedHref && currentHref && savedHref === currentHref);
+};
 
 export const clearPlace = (store: Store): void => {
   try {

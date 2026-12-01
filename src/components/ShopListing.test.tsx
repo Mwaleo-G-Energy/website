@@ -24,7 +24,7 @@ describe("embedded shop listing", () => {
     expect(html).toContain("text-3xl md:text-5xl");
     expect(categoryProps).toHaveBeenLastCalledWith(expect.objectContaining({ compact: true }));
     expect(products).toHaveBeenLastCalledWith(expect.objectContaining({ searchParams }));
-    expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?min=100&sort=asc+price&page=2" });
+    expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?min=100&page=2&sort=asc+price" });
   });
 
   it("remembers where the shopper was when they open a product, on the shop, a category and the home page", async () => {

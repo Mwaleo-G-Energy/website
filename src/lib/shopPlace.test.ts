@@ -10,8 +10,11 @@ const place = (over: Partial<ShopPlace> = {}): ShopPlace => ({ href: "/shop/sola
 describe("parsePlace", () => {
   it("accepts a listing address inside the shop, with its search and filters", () => {
     for (const href of ["/", "/shop", "/shop/solar-panels", "/shop/solar-panels?sort=asc+price&page=2", "/shop?name=EM620W", "/shop?cat[]=solar|panels", "/deals"]) {
-      expect(parsePlace(JSON.stringify(place({ href })))?.href).toBe(href);
+      expect(parsePlace(JSON.stringify(place({ href })))).not.toBeNull();
     }
+    expect(parsePlace(JSON.stringify(place({ href: "/shop/solar-panels?sort=asc+price&page=2" })))?.href).toBe(
+      "/shop/solar-panels?page=2&sort=asc+price"
+    );
   });
 
   it("rejects an address that could lead anywhere else", () => {
@@ -45,8 +48,15 @@ describe("parsePlace", () => {
 describe("listingHref", () => {
   it("encodes category paths and preserves filters", () => {
     expect(listingHref("/shop/新しいパネル", { type: ["panel", "battery"], q: "solar & storage" })).toBe(
-      "/shop/%E6%96%B0%E3%81%97%E3%81%84%E3%83%91%E3%83%8D%E3%83%AB?type=panel&type=battery&q=solar+%26+storage"
+      "/shop/%E6%96%B0%E3%81%97%E3%81%84%E3%83%91%E3%83%8D%E3%83%AB?q=solar+%26+storage&type=panel&type=battery"
     );
+  });
+
+  it("normalizes equivalent query strings before comparing the returned list", () => {
+    const saved = place({ href: "/shop?q=solar+storage&type=panel&sort=price", restore: true });
+    expect(isRestorable(saved, "/shop?sort=price&type=panel&q=solar%20storage")).toBe(true);
+    expect(isRestorable(place({ href: "/shop?q", restore: true }), "/shop?q=")).toBe(true);
+    expect(isRestorable(place({ restore: true }), "//outside.example/shop")).toBe(false);
   });
 });
 
