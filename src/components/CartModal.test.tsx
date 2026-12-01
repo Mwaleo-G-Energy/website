@@ -66,6 +66,11 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not send a previously saved delivery area in a quote-only WhatsApp message", () => {
+    const html = render();
+    expect(html).not.toContain(encodeURIComponent("Gigiri"));
+  });
+
   it("does not include a malformed saved delivery fee in the quote subtotal", () => {
     state.cart = {
       lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],

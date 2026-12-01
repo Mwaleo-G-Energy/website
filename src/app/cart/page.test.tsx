@@ -121,6 +121,32 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not show a partial total when any item needs a quote", () => {
+    store.cart = {
+      lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }],
+      subtotal: { amount: "3500", formattedAmount: "KES 3,500" },
+    };
+    const html = render();
+    expect(html).toContain("Awaiting quote");
+    expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
+    expect(html).not.toMatch(/Total<\/span><span>KES 3,500/);
+  });
+
+  it("treats a delivery-only quote cart as empty", () => {
+    store.cart = { lineItems: [delivery], subtotal: { amount: "450", formattedAmount: "KES 450" } };
+    const html = render();
+    expect(html).toContain("Your cart is empty");
+    expect(html).not.toContain("KES 450");
+  });
+
+  it("does not send a previously saved delivery area in a quote-only WhatsApp message", () => {
+    store.cart = {
+      lineItems: [product, delivery],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    expect(render()).not.toContain(encodeURIComponent("Gigiri"));
+  });
+
   it.each(["", "-450", null])("does not subtract an invalid saved delivery fee (%s)", (amount) => {
     const malformedDelivery = { ...delivery, price: { amount: amount as string | null, formattedAmount: "" } };
     store.cart = { lineItems: [product, malformedDelivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
@@ -208,7 +234,7 @@ describe("Cart page when delivery fees are on", () => {
   });
 });
 
-it("keeps a saved quote-only item removable and blocks checkout", () => {
+it("keeps an unpriced item removable and offers a quote", () => {
   store.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
   const html = render();
   expect(html).not.toContain("Remove items marked");

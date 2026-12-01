@@ -246,7 +246,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </button>
                 ) : (
                   <a
-                    href={cartQuoteHref(products, undefined, fee?.productName?.original)}
+                    href={cartQuoteHref(products, undefined, checkoutEnabled ? fee?.productName?.original : undefined)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

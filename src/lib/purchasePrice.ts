@@ -10,6 +10,7 @@ export const isCheckoutEnabled = (): boolean => checkoutEnabledFromSetting(proce
 
 export function deliveryFeeAmount(value: string | number | undefined | null): number | null {
   if (value == null || (typeof value === "string" && value.trim() === "")) return null;
+  if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
   const amount = Number(value);
   return Number.isFinite(amount) && amount >= 0 ? amount : null;
 }

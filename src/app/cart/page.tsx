@@ -38,7 +38,9 @@ const CartPage = () => {
   const productsSubtotal =
     deliveryFee !== null && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Awaiting quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
-  const quoteTotal = deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const quoteTotal = !pricedCart
+    ? "Confirm with your quote"
+    : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const displayedSubtotal = checkoutEnabled ? pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote" : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
@@ -299,7 +301,7 @@ const CartPage = () => {
               </button>
             ) : (
               <a
-                href={cartQuoteHref(products, undefined, deliveryLine?.productName?.original)}
+                href={cartQuoteHref(products, undefined, checkoutEnabled ? deliveryLine?.productName?.original : undefined)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-4 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

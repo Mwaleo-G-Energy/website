@@ -43,7 +43,7 @@ describe("cartQuoteHref", () => {
 });
 
 describe("delivery fee display amount", () => {
-  it.each([undefined, null, "", "   ", "-450", "unknown", Infinity])("rejects invalid fee amount %s", value => {
+  it.each([undefined, null, "", "   ", "-450", "unknown", "0x1C2", "1e3", Infinity])("rejects invalid fee amount %s", value => {
     expect(deliveryFeeAmount(value)).toBeNull();
   });
 
