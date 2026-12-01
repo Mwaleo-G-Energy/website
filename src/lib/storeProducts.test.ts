@@ -181,6 +181,18 @@ describe("listProducts", () => {
     expect((await listProducts(fakeFetch([wixProduct(1)]).fetchLike, {})).items[0].stockStatus).toBe("unknown");
   });
 
+  it("shows Wix preorder availability in preference to its out-of-stock status", async () => {
+    for (const [preorderAvailability, expected] of [
+      ["ALL_VARIANTS", "preorder_available"],
+      ["SOME_VARIANTS", "some_preorder"],
+    ] as const) {
+      const product = wixProduct(1, {
+        inventory: { availabilityStatus: "OUT_OF_STOCK", preorderAvailability },
+      });
+      expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe(expected);
+    }
+  });
+
   it("marks a product on sale when its compare-at price is above its price", async () => {
     const product = wixProduct(1, {
       compareAtPriceRange: { minValue: { amount: "4375.00" }, maxValue: { amount: "4375.00" } },

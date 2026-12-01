@@ -42,7 +42,13 @@ export type ProductCard = {
   // Set only when the product is on sale: the old price, and how much cheaper the new one is.
   compareAtLabel: string | null;
   discountPercent: number | null;
-  stockStatus: "in_stock" | "out_of_stock" | "partially_out_of_stock" | "unknown";
+  stockStatus:
+    | "in_stock"
+    | "out_of_stock"
+    | "partially_out_of_stock"
+    | "preorder_available"
+    | "some_preorder"
+    | "unknown";
 };
 
 export type ProductPage = {
@@ -199,10 +205,12 @@ type WixProduct = {
     main?: { image?: { url?: string } };
     itemsInfo?: { items?: { image?: { url?: string } }[] };
   };
-  inventory?: { availabilityStatus?: string };
+  inventory?: { availabilityStatus?: string; preorderAvailability?: string };
 };
 
 const stockStatus = (product: WixProduct): ProductCard["stockStatus"] => {
+  if (product.inventory?.preorderAvailability === "ALL_VARIANTS") return "preorder_available";
+  if (product.inventory?.preorderAvailability === "SOME_VARIANTS") return "some_preorder";
   switch (product.inventory?.availabilityStatus) {
     case "IN_STOCK": return "in_stock";
     case "OUT_OF_STOCK": return "out_of_stock";

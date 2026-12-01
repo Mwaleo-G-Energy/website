@@ -49,6 +49,8 @@ describe("ProductCardView", () => {
     expect(render(card({ stockStatus: "in_stock" }))).toContain("In stock");
     expect(render(card({ stockStatus: "out_of_stock" }))).toContain("Out of stock");
     expect(render(card({ stockStatus: "partially_out_of_stock" }))).toContain("Some options out of stock");
+    expect(render(card({ stockStatus: "preorder_available" }))).toContain("Available for preorder");
+    expect(render(card({ stockStatus: "some_preorder" }))).toContain("Some options available for preorder");
     expect(render(card())).toContain("Check availability");
   });
 
