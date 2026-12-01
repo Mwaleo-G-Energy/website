@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTarget, clearPlace, clearPlaceForProduct, handleProductPageNavigation, isRestorable, isWebNavigationHref, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, clearPlaceForListNavigation, clearPlaceForProduct, handleProductPageNavigation, isRestorable, isWebNavigationHref, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -112,6 +112,22 @@ describe("clearPlaceForProduct", () => {
     clearPlaceForProduct(store, "/p-2");
     expect(readPlace(store)?.product).toBe("/p-1");
     clearPlaceForProduct(store, "/p-1");
+    expect(readPlace(store)).toBeNull();
+  });
+});
+
+describe("clearPlaceForListNavigation", () => {
+  it("keeps the place while opening a product", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop?type=inverter", y: 600, product: "/p-1" });
+    clearPlaceForListNavigation(store, true);
+    expect(readPlace(store)).toMatchObject({ href: "/shop?type=inverter", product: "/p-1" });
+  });
+
+  it("clears an abandoned product place when the shopper follows another list link", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop?type=inverter", y: 600, product: "/p-1" });
+    clearPlaceForListNavigation(store, false);
     expect(readPlace(store)).toBeNull();
   });
 });

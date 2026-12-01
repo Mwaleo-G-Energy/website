@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { clearPlace, clearPlaceForProduct, isRestorable, isWebNavigationHref, normalizeListingHref, readPlace, savePlace } from "@/lib/shopPlace";
+import { clearPlace, clearPlaceForListNavigation, clearPlaceForProduct, isRestorable, isWebNavigationHref, normalizeListingHref, readPlace, savePlace } from "@/lib/shopPlace";
 import { restoreScroll } from "@/lib/scrollRestore";
 
 // The browser's own storage can be switched off, so it is never taken for granted.
@@ -49,7 +49,10 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
         return;
       }
       resetPhoneAction();
+      navigatingToProduct = null;
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
+      const webAnchor = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
+      if (webAnchor) clearPlaceForListNavigation(store, Boolean(link));
       const product = link ? new URL(link.href, window.location.href).pathname : null;
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
         if (product) clearPlaceForProduct(store, product);

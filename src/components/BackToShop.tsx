@@ -36,49 +36,22 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
 
     if (!store) return;
     let preservePlaceFor: string | null = null;
-    let returnFromPhoneAction = false;
-    let phoneActionTimer: number | undefined;
-    const resetPhoneAction = () => {
-      returnFromPhoneAction = false;
-      if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
-    };
     const onClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
       ) return;
       const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
       if (!link || link.hasAttribute("download")) return;
-      if (!isWebNavigationHref(link.href)) {
-        returnFromPhoneAction = true;
-        if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
-        phoneActionTimer = window.setTimeout(resetPhoneAction, 30_000);
-        return;
-      }
-      resetPhoneAction();
+      if (!isWebNavigationHref(link.href)) return;
       preservePlaceFor = null;
       if (link.target && link.target !== "_self") return;
       const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
       const preservePlace = handleProductPageNavigation(store, currentProductPath, destination, link.hasAttribute("data-product-return"));
       preservePlaceFor = preservePlace ? destination : null;
     };
-    const onPageHide = (event: PageTransitionEvent) => {
-      if (event.persisted || returnFromPhoneAction || preservePlaceFor) return;
-      clearPlace(store);
-    };
-    const onPageShow = () => resetPhoneAction();
-    const onVisibilityChange = () => {
-      if (!document.hidden) resetPhoneAction();
-    };
     document.addEventListener("click", onClick, true);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("click", onClick, true);
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-      window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
-      resetPhoneAction();
       effectMounted.current = false;
       queueMicrotask(() => {
         if (effectMounted.current && effectProductPath.current === currentProductPath) return;

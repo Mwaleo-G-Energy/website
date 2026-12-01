@@ -110,6 +110,10 @@ export const clearPlace = (store: Store): void => {
   }
 };
 
+export const clearPlaceForListNavigation = (store: Store, isProductLink: boolean): void => {
+  if (!isProductLink) clearPlace(store);
+};
+
 export const clearPlaceForProduct = (store: Store, product: string): void => {
   try {
     if (readPlace(store)?.product === product) clearPlace(store);
