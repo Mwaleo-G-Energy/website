@@ -23,7 +23,7 @@ type AnalyticsWindow = Window & {
 const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  const phoneLikeValue = /^\+?[\d ()-]+$/.test(value ?? "") && (value?.replace(/\D/g, "").length ?? 0) >= 9;
+  const phoneLikeValue = /\d(?:[\s()+.-]*\d){8,}/.test(value ?? "");
   if (!value || value.length > 100 || /@|https?:/i.test(value) || phoneLikeValue) return undefined;
   const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
   return cleaned || undefined;
@@ -50,6 +50,22 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
     if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
+    if (url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
+      const search = url.searchParams;
+      if (search.get("name")?.trim()) query.set("search", "1");
+      const type = search.get("type")?.toLowerCase();
+      if (type && ["physical", "digital"].includes(type)) query.set("type", type);
+      const sort = search.get("sort")?.toLowerCase();
+      if (sort && ["asc price", "desc price", "asc name", "desc name", "asc lastupdated", "desc lastupdated", "asc created", "desc created"].includes(sort)) {
+        query.set("sort", sort);
+      }
+      for (const key of ["min", "max"] as const) {
+        const amount = search.get(key)?.replace(/[ ,]/g, "");
+        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount)) query.set(key, amount);
+      }
+      const page = search.get("page");
+      if (page && /^\d{1,5}$/.test(page) && Number(page) > 0) query.set("page", String(Number(page)));
+    }
     const queryString = query.toString();
     return `${url.origin}${pathname}${queryString ? `?${queryString}` : ""}`;
   } catch {
@@ -87,14 +103,11 @@ export const trackAnalyticsEvent = (eventName: EnquiryEvent, measurementId = GA_
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageLocation = sanitizePageUrl(target.location?.href);
-  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer);
   target.gtag("set", {
     ...(pageLocation ? { page_location: pageLocation } : {}),
-    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
   });
   target.gtag("event", eventName, {
     ...(pageLocation ? { page_location: pageLocation } : {}),
-    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
   });
 };
 
@@ -134,3 +147,16 @@ export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, 
 };
 
 export const shouldTrackContactSubmission = (responseOk: boolean, botTrapFilled: boolean): boolean => responseOk && !botTrapFilled;
+
+export const trackContactSubmissionSafely = (
+  responseOk: boolean,
+  botTrapFilled: boolean,
+  track: () => void = () => trackAnalyticsEvent("contact_form_submit")
+): void => {
+  if (!shouldTrackContactSubmission(responseOk, botTrapFilled)) return;
+  try {
+    track();
+  } catch {
+    // An analytics failure must not change the result of a successfully sent enquiry.
+  }
+};

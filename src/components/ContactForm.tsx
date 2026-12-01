@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { validateContact, type ContactErrors } from "@/lib/contactForm";
 import { PHONE_URL, WHATSAPP_URL } from "@/lib/contact";
-import { shouldTrackContactSubmission, trackAnalyticsEvent } from "@/lib/analytics";
+import { trackContactSubmissionSafely } from "@/lib/analytics";
 
 const field =
   "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
@@ -62,7 +62,7 @@ const ContactForm = ({ initialAvailable = null }: { initialAvailable?: boolean |
         }),
       });
       const answer = await response.json().catch(() => ({}));
-      if (shouldTrackContactSubmission(response.ok, botTrapFilled)) trackAnalyticsEvent("contact_form_submit");
+      trackContactSubmissionSafely(response.ok, botTrapFilled);
       if (response.ok) {
         form.current?.reset();
         setStatus("sent");

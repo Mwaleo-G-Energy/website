@@ -129,7 +129,7 @@ Values live in Vercel (Preview and Production) and `.env.local`. Wix settings af
 | `WIX_CLIENT_SECRET` | only for delivery fees and the contact form | Those features stay off. Server-only: never prefix with `NEXT_PUBLIC_`, never log it. |
 | `NEXT_PUBLIC_MWALEO_WHATSAPP_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
 | `NEXT_PUBLIC_MWALEO_PHONE_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
-| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | optional | No Google Analytics script or enquiry conversion events are sent. |
+| `NEXT_PUBLIC_GA_MEASUREMENT_ID` | optional | No Google Analytics script or enquiry conversion events are sent. Before setting it, confirm the site's privacy notice and consent approach, then turn off GA4 Enhanced Measurement for outbound clicks, site search, form interactions and browser-history pageviews in the web data stream; those automatic events can bypass this site's sanitised tracking. Use a Production property only unless Preview has its own approved property. |
 | `MWALEO_MAINTENANCE_MODE` | no | The storefront runs normally. Set to `true` in Vercel Production and redeploy to show the maintenance notice. Remove the variable or set it to `false` and redeploy to reopen. |
 | `FEATURED_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
 | `NEW_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
