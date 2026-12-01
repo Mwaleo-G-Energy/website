@@ -39,6 +39,7 @@ describe("cartQuoteHref", () => {
 
   it("uses the contact page if no WhatsApp URL is configured", () => {
     expect(cartQuoteHref([], null)).toBe("/contact");
+    expect(cartQuoteHref([], "not a URL")).toBe("/contact");
   });
 
   it("adds the quote message when the WhatsApp URL already has a query", () => {

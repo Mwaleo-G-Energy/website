@@ -6,6 +6,14 @@ import { syncFee, whenFeeSyncIdle } from "@/lib/feeSync";
 
 type Line = Parameters<typeof feeToRefresh>[0][number];
 
+export const deliveryAreaToSync = (
+  checkoutEnabled: boolean,
+  enabled: boolean,
+  loaded: boolean,
+  lines: Line[],
+  areas: DeliveryArea[]
+): DeliveryArea | null => checkoutEnabled && enabled && loaded ? feeToRefresh(lines, areas) : null;
+
 // Keeps the delivery fee in the cart in step with the basket (see feeSync). Used wherever a checkout can start.
 const useDeliveryFeeSync = (
   lines: Line[],
@@ -16,7 +24,7 @@ const useDeliveryFeeSync = (
   const tried = useRef<string | null>(null);
   const [again, setAgain] = useState(0);
   const { enabled, loaded, areas, choose } = delivery;
-  const area = checkoutEnabled && enabled && loaded ? feeToRefresh(lines, areas) : null;
+  const area = deliveryAreaToSync(checkoutEnabled, enabled, loaded, lines, areas);
   const free = isFreeDelivery(goodsTotal(lines.filter((l) => !isDeliveryLine(l))));
 
   useEffect(() => {

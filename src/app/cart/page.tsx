@@ -31,13 +31,19 @@ const CartPage = () => {
   const allLines = cart.lineItems ?? [];
   const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
+  const quoteHref = cartQuoteHref(products);
+  const quoteUsesWhatsApp = quoteHref !== "/contact";
+  const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
+  const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
+  const quoteLabel = quoteUsesWhatsApp ? "Request a quote on WhatsApp" : "Contact us for a quote";
   const deliveryLine = allLines.find(isDeliveryLine);
   const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
-  const invalidDeliveryFee = Boolean(deliveryLine) && deliveryFee === null;
   const total = Number(cart.subtotal?.amount);
+  const invalidDeliveryFee = Boolean(deliveryLine)
+    && (deliveryFee === null || !Number.isFinite(total) || total < deliveryFee);
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
-    deliveryFee !== null && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
+    !invalidDeliveryFee && deliveryFee !== null ? formatKes(total - deliveryFee) : null;
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const displayedSubtotal = checkoutEnabled
     ? !pricedCart ? "Awaiting quote" : invalidDeliveryFee ? "Confirm with your quote" : productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00"
@@ -77,8 +83,20 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled || !pricedCart || invalidDeliveryFee || holdCheckout) return;
+    if (!checkoutEnabled) return;
     setCheckoutError(null);
+    if (!pricedCart) {
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
+    if (invalidDeliveryFee) {
+      setCheckoutError("Delivery needs confirmation before checkout.");
+      return;
+    }
+    if (holdCheckout) {
+      setCheckoutError(areaRequired ? "Choose a delivery area to continue." : "Delivery options are still loading.");
+      return;
+    }
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -288,18 +306,20 @@ const CartPage = () => {
 
             {checkoutEnabled && invalidDeliveryFee && (
               <p role="status" className="mt-3 text-xs text-gray-600">
-                Delivery needs confirmation. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
+                Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 
             {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (
               <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
-                We could not add the delivery fee online. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
+                We could not add the delivery fee online. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 
             {checkoutEnabled && (checkoutError || !pricedCart) && (
-              <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
+              <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">
+                {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+              </p>
             )}
 
             {checkoutEnabled ? (
@@ -312,12 +332,12 @@ const CartPage = () => {
               </button>
             ) : (
               <a
-                href={cartQuoteHref(products)}
-                target="_blank"
-                rel="noopener noreferrer"
+                href={quoteHref}
+                target={quoteTarget}
+                rel={quoteRel}
                 className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-4 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
               >
-                Request a quote on WhatsApp
+                {quoteLabel}
               </a>
             )}
 

@@ -30,21 +30,38 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const allLines = cart.lineItems ?? [];
   const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
+  const quoteHref = cartQuoteHref(products);
+  const quoteUsesWhatsApp = quoteHref !== "/contact";
+  const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
+  const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
+  const quoteLabel = quoteUsesWhatsApp ? "WhatsApp quote" : "Contact for a quote";
   const fee = allLines.find(isDeliveryLine);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
-  const invalidDeliveryFee = Boolean(fee) && feeAmount === null;
   const total = Number(cart.subtotal?.amount);
+  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
   const subtotalLabel = invalidDeliveryFee
     ? "Confirm with your quote"
-    : feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = checkoutEnabled && delivery.enabled ? feeAmount : null;
+    : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
+  const displayedFee = checkoutEnabled && delivery.enabled && !invalidDeliveryFee ? feeAmount : null;
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled || !pricedCart || !delivery.loaded || invalidDeliveryFee) return;
+    if (!checkoutEnabled) return;
     setCheckoutError(null);
+    if (!pricedCart) {
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
+    if (invalidDeliveryFee) {
+      setCheckoutError("Delivery needs confirmation before checkout.");
+      return;
+    }
+    if (!delivery.loaded) {
+      setCheckoutError("Delivery options are still loading.");
+      return;
+    }
     // With delivery fees on, the shopper picks a delivery area on the cart page first.
     if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
       onClose();
@@ -226,12 +243,12 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
               {/* Checkout error */}
               {checkoutEnabled && (checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
-                  {checkoutError || QUOTE_CART_NOTICE}
+                  {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
               {checkoutEnabled && invalidDeliveryFee && (
                 <p role="status" className="text-xs text-gray-600">
-                  Delivery needs confirmation. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
+                  Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
 
@@ -252,12 +269,12 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </button>
                 ) : (
                   <a
-                    href={cartQuoteHref(products)}
-                    target="_blank"
-                    rel="noopener noreferrer"
+                    href={quoteHref}
+                    target={quoteTarget}
+                    rel={quoteRel}
                     className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
                   >
-                    WhatsApp quote
+                    {quoteLabel}
                   </a>
                 )}
               </div>

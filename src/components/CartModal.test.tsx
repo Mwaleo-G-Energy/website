@@ -85,9 +85,16 @@ describe("CartModal", () => {
     const html = render(true);
     expect(html).toContain("Confirm with your quote");
     expect(html).toContain("Delivery needs confirmation.");
-    expect(html).toContain("Request a quote on WhatsApp.");
+    expect(html).toContain("WhatsApp quote.");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
     expect(html).not.toContain("KES 3,950");
+  });
+
+  it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
+    state.cart = { lineItems: [product, fee], subtotal: { amount: "300", formattedAmount: "KES 300" } };
+    const html = render();
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES -150");
   });
 
   it.each(["", "-450", null])("does not subtract an invalid saved delivery fee (%s)", (amount) => {

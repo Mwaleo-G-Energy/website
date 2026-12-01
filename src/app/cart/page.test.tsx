@@ -147,6 +147,13 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "300", formattedAmount: "KES 300" } };
+    const html = render();
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES -150");
+  });
+
   it("shows saved delivery and holds checkout when the saved area is no longer available", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);
