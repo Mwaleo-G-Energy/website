@@ -51,12 +51,12 @@ describe("restoreScroll", () => {
     expect(e.checks()).toBe(4);
   });
 
-  it("gives up waiting after a few seconds and scrolls as far as it can", () => {
-    const e = env(10_000);
+  it("keeps waiting for products after three seconds", () => {
+    const e = env(35);
     restoreScroll(840, e.api);
     run(e);
     expect(e.scrolls).toEqual([840]);
-    expect(e.checks()).toBeLessThanOrEqual(31);
+    expect(e.checks()).toBe(36);
   });
 
   it("does not scroll for a position at the top", () => {

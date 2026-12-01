@@ -124,27 +124,29 @@ export const handleProductPageNavigation = (
   currentProduct: string,
   destination: string,
   options: { isProductLink: boolean; isReturnLink: boolean },
-): void => {
+): boolean => {
   const place = readPlace(store);
-  if (!place || options.isReturnLink) return;
+  if (!place) return false;
+  if (options.isReturnLink) return true;
 
   let destinationPath: string;
   try {
     const parsed = new URL(destination, URL_BASE);
     if (parsed.origin !== URL_BASE) {
       clearPlace(store);
-      return;
+      return false;
     }
     destinationPath = parsed.pathname;
   } catch {
     clearPlace(store);
-    return;
+    return false;
   }
 
-  if (destinationPath === currentProduct) return;
+  if (destinationPath === currentProduct) return true;
   if (options.isProductLink && place.product === currentProduct && PRODUCT.test(destinationPath)) {
     savePlace(store, { href: place.href, y: place.y, product: destinationPath });
-    return;
+    return true;
   }
   clearPlace(store);
+  return false;
 };

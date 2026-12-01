@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
-import { backTarget, handleProductPageNavigation, markForRestore, readPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, handleProductPageNavigation, markForRestore, readPlace } from "@/lib/shopPlace";
 
 const session = (): Storage | null => {
   try {
@@ -18,28 +18,46 @@ const session = (): Storage | null => {
 // Until the page knows which, it is a plain link to the shop, so it works before any script runs.
 const BackToShop = ({ productPath }: { productPath: string }) => {
   const [target, setTarget] = useState({ href: "/shop", label: "Back to shop", fromList: false });
+  const effectMounted = useRef(false);
+  const effectProductPath = useRef<string | null>(null);
 
   useEffect(() => {
     const store = session();
     const place = store ? readPlace(store) : null;
     const currentProductPath = new URL(productPath, window.location.href).pathname;
+    effectMounted.current = true;
+    effectProductPath.current = currentProductPath;
     const where = backTarget(place, currentProductPath);
     setTarget({ ...where, fromList: place !== null && place.product === currentProductPath });
 
     if (!store) return;
+    let preservePlace = false;
     const onClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
       ) return;
       const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
-      handleProductPageNavigation(store, currentProductPath, link.href, {
+      const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
+      preservePlace = handleProductPageNavigation(store, currentProductPath, destination, {
         isProductLink: link.hasAttribute("data-product-link"),
         isReturnLink: link.hasAttribute("data-product-return"),
       });
     };
+    const onPageHide = () => {
+      if (!preservePlace) clearPlace(store);
+    };
     document.addEventListener("click", onClick, true);
-    return () => document.removeEventListener("click", onClick, true);
+    window.addEventListener("pagehide", onPageHide);
+    return () => {
+      document.removeEventListener("click", onClick, true);
+      window.removeEventListener("pagehide", onPageHide);
+      effectMounted.current = false;
+      queueMicrotask(() => {
+        if (effectMounted.current && effectProductPath.current === currentProductPath) return;
+        if (!preservePlace) clearPlace(store);
+      });
+    };
   }, [productPath]);
 
   return (

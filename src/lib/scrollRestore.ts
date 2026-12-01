@@ -1,5 +1,5 @@
-// Scrolls a page to where the shopper was. The products of a list arrive a moment after the page, and scrolling before they are there
-// would stop short, so it waits until the page is tall enough, for up to about three seconds, and then scrolls as far as it can.
+// Scrolls a page to where the shopper was. The products arrive after the rest of the page, so it waits until product cards render and
+// the saved position is reachable. ShopPlaceKeeper cancels the wait when the shopper interacts or leaves.
 
 type ScrollApi = {
   reachable: (y: number) => boolean;
@@ -8,7 +8,6 @@ type ScrollApi = {
   cancelWait: (timer: number) => void;
 };
 
-const MAX_WAITS = 30;
 const WAIT_MS = 100;
 
 const inBrowser = (): ScrollApi => ({
@@ -32,13 +31,13 @@ export const restoreScroll = (
   let timer: number | undefined;
   const attempt = () => {
     if (cancelled) return;
-    if (api.reachable(y) || waits >= MAX_WAITS) {
+    if (api.reachable(y)) {
       api.scrollTo(y);
       onRestored();
       return;
     }
     waits += 1;
-    timer = api.wait(attempt, WAIT_MS);
+    timer = api.wait(attempt, waits <= 30 ? WAIT_MS : 1000);
   };
   attempt();
   return () => {
