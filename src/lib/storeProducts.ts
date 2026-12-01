@@ -217,7 +217,8 @@ const stockStatus = (product: WixProduct): ProductCard["stockStatus"] => {
     case "OUT_OF_STOCK":
       if (inventory.preorderAvailability === "ALL_VARIANTS") return "preorder_available";
       if (inventory.preorderAvailability === "SOME_VARIANTS") return "some_preorder";
-      return "out_of_stock";
+      if (inventory.preorderAvailability === "NO_VARIANTS") return "out_of_stock";
+      return "unknown";
     case "PARTIALLY_OUT_OF_STOCK":
       return inventory.preorderAvailability === "ALL_VARIANTS" || inventory.preorderAvailability === "SOME_VARIANTS"
         ? "in_stock_and_preorder"

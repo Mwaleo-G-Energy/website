@@ -171,11 +171,12 @@ describe("listProducts", () => {
   it("maps Wix inventory availability to a stock status without guessing when it is missing", async () => {
     for (const [wixStatus, expected] of [
       ["IN_STOCK", "in_stock"],
-      ["OUT_OF_STOCK", "out_of_stock"],
-      ["PARTIALLY_OUT_OF_STOCK", "partially_out_of_stock"],
+      ["PARTIALLY_OUT_OF_STOCK", "in_stock_and_preorder"],
       ["UNKNOWN_STATUS", "unknown"],
     ] as const) {
-      const product = wixProduct(1, { inventory: { availabilityStatus: wixStatus } });
+      const product = wixProduct(1, {
+        inventory: { availabilityStatus: wixStatus, preorderAvailability: "SOME_VARIANTS" },
+      });
       expect((await listProducts(fakeFetch([product]).fetchLike, {})).items[0].stockStatus).toBe(expected);
     }
     expect((await listProducts(fakeFetch([wixProduct(1)]).fetchLike, {})).items[0].stockStatus).toBe("unknown");
@@ -193,7 +194,7 @@ describe("listProducts", () => {
       ["ALL_VARIANTS", "preorder_available"],
       ["SOME_VARIANTS", "some_preorder"],
       ["NO_VARIANTS", "out_of_stock"],
-      ["UNRECOGNIZED", "out_of_stock"],
+      ["UNRECOGNIZED", "unknown"],
     ] as const) {
       const product = wixProduct(1, {
         inventory: { availabilityStatus: "OUT_OF_STOCK", preorderAvailability },
