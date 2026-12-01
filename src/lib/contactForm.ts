@@ -71,18 +71,22 @@ const findForm = async (deps: ContactDeps) => {
     .filter((form): form is WixForm & { id: string } => sameName(form.name) && Boolean(form.id))
     .sort((left, right) => Number(right.name?.trim() === CONTACT_FORM_NAME) - Number(left.name?.trim() === CONTACT_FORM_NAME))
     .slice(0, MAX_FORM_CANDIDATES);
+  const matchingForms = forms.filter((item) => sameName(item.name)).length;
   let readFailures = 0;
   for (const summary of candidates) {
     const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
     if (!full.ok) {
-      readFailures += 1;
-      continue;
+      if (full.status === 404) {
+        readFailures += 1;
+        continue;
+      }
+      throw new Error(`Wix form read failed (${full.status})`);
     }
     const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
     const targets = form ? targetsFromForm(form) : null;
     if (targets) {
       if (candidates.length > 1) {
-        console.info("Contact form: selected a supported name match", { matchingForms: forms.filter((item) => sameName(item.name)).length, formId: summary.id });
+        console.info("Contact form: selected a supported name match", { matchingForms, formId: summary.id });
       }
       if (readFailures > 0) console.error("Contact form: skipped matching form reads that Wix refused", readFailures);
       return { at: Date.now(), formId: summary.id, targets };
