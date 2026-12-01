@@ -83,7 +83,8 @@ describe("Cart page when delivery fees are on", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = renderEnabled();
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
-    expect(html).toMatch(/could not add the delivery fee/i);
+    expect(html).toContain("Request a quote on WhatsApp.");
+    expect(html).toContain('href="https://wa.me/254717338060?text=');
   });
 
   it("keeps quote requests available while delivery settings are loading", () => {

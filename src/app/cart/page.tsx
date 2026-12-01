@@ -294,7 +294,7 @@ const CartPage = () => {
 
             {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (
               <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
-                We could not add the delivery fee online. Request a quote and the team can confirm the fee with you on WhatsApp.
+                We could not add the delivery fee online. <a className="underline" href={cartQuoteHref(products)} target="_blank" rel="noopener noreferrer">Request a quote on WhatsApp.</a>
               </p>
             )}
 

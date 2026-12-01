@@ -40,6 +40,12 @@ describe("cartQuoteHref", () => {
   it("uses the contact page if no WhatsApp URL is configured", () => {
     expect(cartQuoteHref([], null)).toBe("/contact");
   });
+
+  it("adds the quote message when the WhatsApp URL already has a query", () => {
+    const url = new URL(cartQuoteHref([], "https://wa.me/254717338060?app_absent=0"));
+    expect(url.searchParams.get("app_absent")).toBe("0");
+    expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+  });
 });
 
 describe("delivery fee display amount", () => {

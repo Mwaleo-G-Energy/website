@@ -34,7 +34,9 @@ export const cartQuoteHref = (
     return `- ${line.productName?.original || "Solar product"}${details} (qty ${line.quantity ?? 1})`;
   }).join("\n");
   const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
-  return `${whatsappUrl}?text=${encodeURIComponent(quote)}`;
+  const url = new URL(whatsappUrl);
+  url.searchParams.set("text", quote);
+  return url.toString();
 };
 
 function moneyAmount(value: string | number | undefined | null): number | null {
