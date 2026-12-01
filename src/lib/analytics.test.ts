@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { campaignParamsFromSearch, enquiryEventForHref, sanitizePageUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
+import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, shouldTrackContactSubmission, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -22,6 +22,8 @@ describe("enquiryEventForHref", () => {
   it("maps WhatsApp and phone links to separate events", () => {
     expect(enquiryEventForHref("https://wa.me/254717338060?text=product%20details")).toBe("whatsapp_click");
     expect(enquiryEventForHref("https://api.whatsapp.com/send?phone=254717338060")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("whatsapp://send?phone=254717338060")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("http://wa.me/254717338060")).toBe("whatsapp_click");
     expect(enquiryEventForHref("tel:+254717338060")).toBe("phone_click");
     expect(enquiryEventForHref("mailto:shop@example.com")).toBeNull();
   });
@@ -59,10 +61,40 @@ describe("trackAnalyticsEvent", () => {
       document: { referrer: "https://www.google.com/search?q=jane%40example.com" },
     });
     trackAnalyticsEvent("whatsapp_click", "G-ABC123");
-    expect(gtag).toHaveBeenCalledWith("event", "whatsapp_click", {
+    expect(gtag).toHaveBeenNthCalledWith(1, "set", {
       page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
       page_referrer: "https://www.google.com/search",
     });
+    expect(gtag).toHaveBeenNthCalledWith(2, "event", "whatsapp_click", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
+      page_referrer: "https://www.google.com/search",
+    });
+  });
+});
+
+describe("initializeAnalytics", () => {
+  it("queues tag setup before page views and sets only sanitized automatic event locations", () => {
+    const dataLayer: unknown[] = [];
+    vi.stubGlobal("window", {
+      dataLayer,
+      location: { href: "https://www.mwaleogreenenergy.co.ke/orders/private-id?email=jane%40example.com" },
+      document: { referrer: "https://www.google.com/search?q=jane%40example.com" },
+    });
+
+    initializeAnalytics("G-ABC123");
+    initializeAnalytics("G-ABC123");
+
+    expect(dataLayer).toHaveLength(2);
+    expect(Array.from(dataLayer[0] as IArguments).slice(0, 1)).toEqual(["js"]);
+    expect(Array.from(dataLayer[1] as IArguments)).toEqual([
+      "config",
+      "G-ABC123",
+      {
+        send_page_view: false,
+        page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+        page_referrer: "https://www.google.com/search",
+      },
+    ]);
   });
 });
 
@@ -79,15 +111,21 @@ describe("trackPageView", () => {
       page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
       page_referrer: "https://www.google.com/search",
     });
+    expect(gtag).toHaveBeenNthCalledWith(1, "set", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+      page_referrer: "https://www.google.com/search",
+    });
   });
 
   it("queues gtag arguments in the format Google processes before its script loads", () => {
     const dataLayer: unknown[] = [];
     vi.stubGlobal("window", { dataLayer, location: { href: "https://www.mwaleogreenenergy.co.ke/contact" }, document: { referrer: "" } });
     trackAnalyticsEvent("phone_click", "G-ABC123");
-    const queued = dataLayer[0] as IArguments;
-    expect(Array.isArray(queued)).toBe(false);
-    expect(Array.from(queued)).toEqual(["event", "phone_click", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
+    expect(dataLayer).toHaveLength(2);
+    expect(Array.isArray(dataLayer[0])).toBe(false);
+    expect(Array.from(dataLayer[0] as IArguments)).toEqual(["set", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
+    expect(Array.isArray(dataLayer[1])).toBe(false);
+    expect(Array.from(dataLayer[1] as IArguments)).toEqual(["event", "phone_click", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
   });
 });
 

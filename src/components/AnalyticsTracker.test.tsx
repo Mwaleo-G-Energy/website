@@ -24,6 +24,6 @@ describe("AnalyticsTracker", () => {
     const html = renderToStaticMarkup(<AnalyticsTracker measurementId="G-ABC123" />);
     expect(html).toContain("G-ABC123");
     expect(html).toContain("googletagmanager.com/gtag/js?id=G-ABC123");
-    expect(html).toContain("send_page_view:false");
+    expect(html).not.toContain("dataLayer");
   });
 });

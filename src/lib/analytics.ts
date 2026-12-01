@@ -15,6 +15,7 @@ const CAMPAIGN_FIELDS = [
 type AnalyticsWindow = Window & {
   dataLayer?: unknown[];
   gtag?: (...args: unknown[]) => void;
+  __mwaleoAnalyticsMeasurementId?: string;
 };
 
 const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
@@ -46,7 +47,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
     if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
-    return `${url.origin}${pathname}${query.size ? `?${query.toString()}` : ""}`;
+    const queryString = query.toString();
+    return `${url.origin}${pathname}${queryString ? `?${queryString}` : ""}`;
   } catch {
     return undefined;
   }
@@ -56,7 +58,7 @@ export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
   try {
     const url = new URL(href, "https://mwaleo.invalid");
     if (url.protocol === "tel:") return "phone_click";
-    if (url.protocol === "https:" && ["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname.toLowerCase())) {
+    if (url.protocol === "whatsapp:" || ((url.protocol === "http:" || url.protocol === "https:") && ["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname.toLowerCase()))) {
       return "whatsapp_click";
     }
   } catch {
@@ -72,10 +74,31 @@ export const trackAnalyticsEvent = (eventName: EnquiryEvent, measurementId = GA_
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageLocation = sanitizePageUrl(target.location?.href);
   const pageReferrer = sanitizePageUrl(target.document?.referrer);
+  target.gtag("set", {
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
   target.gtag("event", eventName, {
     ...(pageLocation ? { page_location: pageLocation } : {}),
     ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
   });
+};
+
+export const initializeAnalytics = (measurementId = GA_MEASUREMENT_ID): void => {
+  if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
+  const target = window as AnalyticsWindow;
+  if (target.__mwaleoAnalyticsMeasurementId === measurementId) return;
+  target.dataLayer = target.dataLayer ?? [];
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageLocation = sanitizePageUrl(target.location?.href);
+  const pageReferrer = sanitizePageUrl(target.document?.referrer);
+  target.gtag("js", new Date());
+  target.gtag("config", measurementId, {
+    send_page_view: false,
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
+  target.__mwaleoAnalyticsMeasurementId = measurementId;
 };
 
 export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, measurementId = GA_MEASUREMENT_ID): void => {
@@ -86,6 +109,10 @@ export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, 
   target.dataLayer = target.dataLayer ?? [];
   target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
   const pageReferrer = sanitizePageUrl(referrerUrl);
+  target.gtag("set", {
+    page_location: pageLocation,
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
   target.gtag("event", "page_view", {
     page_location: pageLocation,
     ...(pageReferrer ? { page_referrer: pageReferrer } : {}),

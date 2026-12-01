@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import Script from "next/script";
-import { enquiryEventForHref, GA_MEASUREMENT_ID, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
+import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
 
 type AnalyticsTrackerProps = { measurementId?: string };
 
@@ -13,6 +13,7 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
 
   useEffect(() => {
     if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;
+    initializeAnalytics(measurementId);
     const pageUrl = window.location.href;
     trackPageView(pageUrl, previousPage.current ?? document.referrer, measurementId);
     previousPage.current = pageUrl;
@@ -20,7 +21,6 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
 
   useEffect(() => {
     if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;
-    let lastEvent: { name: string; at: number } | null = null;
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
       if (event.type === "auxclick" && event.button !== 1) return;
@@ -28,9 +28,6 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
       if (!anchor || anchor.hasAttribute("download")) return;
       const eventName = enquiryEventForHref(anchor.href);
       if (!eventName) return;
-      const now = Date.now();
-      if (lastEvent?.name === eventName && now - lastEvent.at < 1_000) return;
-      lastEvent = { name: eventName, at: now };
       trackAnalyticsEvent(eventName, measurementId);
     };
     document.addEventListener("click", onClick);
@@ -44,9 +41,6 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
   if (!/^G-[A-Z\d]+$/i.test(measurementId)) return null;
   return (
     <>
-      <Script id="google-analytics-init" strategy="afterInteractive" dangerouslySetInnerHTML={{
-        __html: `window.dataLayer=window.dataLayer||[];window.gtag=window.gtag||function(){window.dataLayer.push(arguments)};window.gtag('js',new Date());window.gtag('config','${measurementId}',{send_page_view:false});`,
-      }} />
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`} strategy="afterInteractive" />
     </>
   );
