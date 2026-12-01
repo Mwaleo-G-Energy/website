@@ -40,7 +40,7 @@ const CartPage = () => {
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, checkoutEnabled ? delivery : { ...delivery, enabled: false }, reloadCart);
+  useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
 
   // A delivery fee left behind after the last product is removed would charge for nothing, so it goes too.
   const { clear } = delivery;
@@ -245,7 +245,7 @@ const CartPage = () => {
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{pricedCart ? (retiredArea || !checkoutEnabled ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote"}</span>
+              <span>{pricedCart ? ((retiredArea || !checkoutEnabled ? productsSubtotal : null) ?? cart.subtotal?.formattedAmount ?? "KES 0.00") : "Awaiting quote"}</span>
             </div>
 
             {delivery.enabled && checkoutEnabled && (
@@ -275,7 +275,7 @@ const CartPage = () => {
               </p>
             )}
 
-            {delivery.enabled && delivery.unavailable && !deliveryLine && (
+            {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (
               <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
                 We could not add the delivery fee online. Request a quote and the team can confirm the fee with you on WhatsApp.
               </p>

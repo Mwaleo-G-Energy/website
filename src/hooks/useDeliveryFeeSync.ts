@@ -10,12 +10,13 @@ type Line = Parameters<typeof feeToRefresh>[0][number];
 const useDeliveryFeeSync = (
   lines: Line[],
   delivery: { enabled: boolean; loaded: boolean; areas: DeliveryArea[]; choose: (area: DeliveryArea) => Promise<void> },
-  getCart: () => unknown
+  getCart: () => unknown,
+  checkoutEnabled = true
 ) => {
   const tried = useRef<string | null>(null);
   const [again, setAgain] = useState(0);
   const { enabled, loaded, areas, choose } = delivery;
-  const area = enabled && loaded ? feeToRefresh(lines, areas) : null;
+  const area = checkoutEnabled && enabled && loaded ? feeToRefresh(lines, areas) : null;
   const free = isFreeDelivery(goodsTotal(lines.filter((l) => !isDeliveryLine(l))));
 
   useEffect(() => {

@@ -33,7 +33,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const fee = allLines.find(isDeliveryLine);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, checkoutEnabled ? delivery : { ...delivery, enabled: false }, reloadCart);
+  useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? Number(fee.price?.amount) : NaN;
   const total = Number(cart.subtotal?.amount);
   const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;

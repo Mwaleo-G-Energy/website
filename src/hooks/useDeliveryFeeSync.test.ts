@@ -10,7 +10,8 @@ describe("the hook that keeps the delivery fee in step with the basket", () => {
   });
 
   it("is used by both the cart page and the cart pop-up, since either can start a checkout", () => {
-    expect(readFileSync("src/app/cart/page.tsx", "utf8")).toContain("useDeliveryFeeSync");
-    expect(readFileSync("src/components/CartModal.tsx", "utf8")).toContain("useDeliveryFeeSync");
+    expect(readFileSync("src/app/cart/page.tsx", "utf8")).toContain("useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled)");
+    expect(readFileSync("src/components/CartModal.tsx", "utf8")).toContain("useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled)");
+    expect(source).toContain("checkoutEnabled && enabled && loaded");
   });
 });

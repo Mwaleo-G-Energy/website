@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { readFileSync } from "node:fs";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   cart: {} as Record<string, unknown>,
@@ -25,10 +25,14 @@ const areas = areasFromRates([{ id: "r1", places: "GIGIRI", road: "Limuru Road",
 const render = () => renderToStaticMarkup(<CartPage />);
 const renderEnabled = () => {
   vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "true");
-  const html = render();
-  vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "false");
-  return html;
+  try {
+    return render();
+  } finally {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "false");
+  }
 };
+
+afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "false");
@@ -44,6 +48,7 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).toContain("Request a quote on WhatsApp");
     expect(html).toContain("wa.me/254717338060");
     expect(html).toContain("Confirm with your quote");
+    expect(html).toMatch(/Total<\/span><span>KES 3,500/);
   });
 
   it("keeps checkout available when the operator explicitly enables it", () => {
@@ -86,11 +91,11 @@ describe("Cart page when delivery fees are on", () => {
     expect(render()).toContain("Request a quote on WhatsApp");
   });
 
-  it("lets the shopper request a quote, with a plain notice, when the fee could not be added", () => {
+  it("keeps quote-only mode free of a checkout fee error", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = render();
     expect(html).toContain("Request a quote on WhatsApp");
-    expect(html).toMatch(/could not add the delivery fee/i);
+    expect(html).not.toMatch(/could not add the delivery fee/i);
     expect(html).toContain("WhatsApp");
   });
 
