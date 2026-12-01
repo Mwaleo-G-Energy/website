@@ -132,11 +132,11 @@ export const handleProductPageNavigation = (
   store: Store,
   currentProduct: string,
   destination: string,
-  options: { isProductLink: boolean; isReturnLink: boolean },
+  isReturnLink: boolean,
 ): boolean => {
   const place = readPlace(store);
   if (!place) return false;
-  if (options.isReturnLink) return true;
+  if (isReturnLink) return true;
 
   let destinationPath: string;
   try {
@@ -152,10 +152,6 @@ export const handleProductPageNavigation = (
   }
 
   if (destinationPath === currentProduct) return false;
-  if (options.isProductLink && place.product === currentProduct && PRODUCT.test(destinationPath)) {
-    savePlace(store, { href: place.href, y: place.y, product: destinationPath });
-    return true;
-  }
   clearPlace(store);
   return false;
 };

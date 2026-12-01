@@ -31,40 +31,53 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
     setTarget({ ...where, fromList: place !== null && place.product === currentProductPath });
 
     if (!store) return;
-    let preservePlace = false;
+    let preservePlaceFor: string | null = null;
     let returnFromPhoneAction = false;
+    let phoneActionTimer: number | undefined;
+    const resetPhoneAction = () => {
+      returnFromPhoneAction = false;
+      if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
+    };
     const onClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
       ) return;
       const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
-      if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
+      if (!link || link.hasAttribute("download")) return;
       if (!isWebNavigationHref(link.href)) {
-        returnFromPhoneAction = link.protocol === "tel:" || link.protocol === "mailto:";
+        returnFromPhoneAction = true;
+        if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
+        phoneActionTimer = window.setTimeout(resetPhoneAction, 30_000);
         return;
       }
-      returnFromPhoneAction = false;
+      resetPhoneAction();
+      if (link.target && link.target !== "_self") return;
       const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
-      preservePlace = handleProductPageNavigation(store, currentProductPath, destination, {
-        isProductLink: link.hasAttribute("data-product-link"),
-        isReturnLink: link.hasAttribute("data-product-return"),
-      });
+      const preservePlace = handleProductPageNavigation(store, currentProductPath, destination, link.hasAttribute("data-product-return"));
+      preservePlaceFor = preservePlace ? destination : null;
     };
     const onPageHide = () => {
       if (!returnFromPhoneAction) clearPlace(store);
     };
-    const onPageShow = () => { returnFromPhoneAction = false; };
+    const onPageShow = () => resetPhoneAction();
+    const onVisibilityChange = () => {
+      if (!document.hidden) resetPhoneAction();
+    };
     document.addEventListener("click", onClick, true);
+    document.addEventListener("visibilitychange", onVisibilityChange);
     window.addEventListener("pagehide", onPageHide);
     window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("click", onClick, true);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
       window.removeEventListener("pagehide", onPageHide);
       window.removeEventListener("pageshow", onPageShow);
+      resetPhoneAction();
       effectMounted.current = false;
       queueMicrotask(() => {
         if (effectMounted.current && effectProductPath.current === currentProductPath) return;
-        if (!preservePlace) clearPlace(store);
+        const currentAddress = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+        if (preservePlaceFor !== currentAddress) clearPlace(store);
       });
     };
   }, [productPath]);

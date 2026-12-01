@@ -51,6 +51,17 @@ describe("restoreScroll", () => {
     expect(e.checks()).toBe(4);
   });
 
+  it("stops without scrolling when the list never finishes", () => {
+    const e = env(10_000);
+    const onRestored = vi.fn();
+    restoreScroll(840, e.api, onRestored);
+    run(e);
+    expect(e.scrolls).toEqual([]);
+    expect(e.checks()).toBe(57);
+    expect(onRestored).toHaveBeenCalledOnce();
+    expect(e.timers).toHaveLength(0);
+  });
+
   it("keeps waiting for a slow list after three seconds", () => {
     const e = env(35);
     restoreScroll(840, e.api);

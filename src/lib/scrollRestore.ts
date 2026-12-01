@@ -9,6 +9,7 @@ type ScrollApi = {
 };
 
 const WAIT_MS = 100;
+const MAX_WAITS = 57;
 
 const inBrowser = (): ScrollApi => ({
   ready: () => Boolean(document.querySelector('[data-product-list-ready="true"]')),
@@ -37,6 +38,10 @@ export const restoreScroll = (
       return;
     }
     waits += 1;
+    if (waits >= MAX_WAITS) {
+      onRestored();
+      return;
+    }
     timer = api.wait(attempt, waits <= 30 ? WAIT_MS : 1000);
   };
   attempt();

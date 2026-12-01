@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { clearPlace, clearPlaceForProduct, isRestorable, normalizeListingHref, readPlace, savePlace } from "@/lib/shopPlace";
+import { clearPlace, clearPlaceForProduct, isRestorable, isWebNavigationHref, normalizeListingHref, readPlace, savePlace } from "@/lib/shopPlace";
 import { restoreScroll } from "@/lib/scrollRestore";
 
 // The browser's own storage can be switched off, so it is never taken for granted.
@@ -31,9 +31,23 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     let cancelRestore: (() => void) | undefined;
     let restoreFinished = false;
     let removeInputListeners: () => void = () => undefined;
+    let returnFromPhoneAction = false;
+    let phoneActionTimer: number | undefined;
+    const resetPhoneAction = () => {
+      returnFromPhoneAction = false;
+      if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
+    };
 
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
+      const anchor = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
+      if (anchor && !isWebNavigationHref(anchor.href)) {
+        returnFromPhoneAction = true;
+        if (phoneActionTimer !== undefined) window.clearTimeout(phoneActionTimer);
+        phoneActionTimer = window.setTimeout(resetPhoneAction, 30_000);
+        return;
+      }
+      resetPhoneAction();
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
       const product = link ? new URL(link.href, window.location.href).pathname : null;
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
@@ -54,10 +68,15 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     document.addEventListener("click", onClick, true);
 
     const onPageHide = () => {
+      if (returnFromPhoneAction) return;
       restoreFinished = true;
       cancelRestore?.();
       removeInputListeners();
       clearPlace(store);
+    };
+    const onPageShow = () => resetPhoneAction();
+    const onVisibilityChange = () => {
+      if (!document.hidden) resetPhoneAction();
     };
     const onAuxClick = (event: MouseEvent) => {
       if (event.button !== 1) return;
@@ -77,6 +96,8 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     document.addEventListener("contextmenu", onContextMenu, true);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
+    document.addEventListener("visibilitychange", onVisibilityChange);
 
     const place = readPlace(store);
     if (place?.restore && isRestorable(place, href)) {
@@ -90,8 +111,11 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
           window.removeEventListener("touchstart", stopForInput);
           window.removeEventListener("keydown", stopForInput);
         };
-        const stopForInput = () => {
+        const stopForInput = (event: Event) => {
           if (restoreFinished) return;
+          const anchor = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
+          if (anchor && !isWebNavigationHref(anchor.href)) return;
+          resetPhoneAction();
           restoreFinished = true;
           cancelRestore?.();
           removeListeners();
@@ -126,6 +150,9 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
       document.removeEventListener("contextmenu", onContextMenu, true);
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      resetPhoneAction();
       queueMicrotask(() => {
         const current = readPlace(store);
         if (!currentCleanup.cancelled && current?.restore && current.href === href) clearPlace(store);
