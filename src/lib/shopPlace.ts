@@ -28,13 +28,14 @@ const isListingHref = (href: unknown): href is string => {
 };
 
 export const listingHref = (pathname: string, params: Record<string, string | string[] | undefined>): string => {
+  const parsedPath = new URL(pathname, "https://mwaleo.invalid");
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (Array.isArray(value)) value.forEach((item) => search.append(key, item));
     else if (typeof value === "string") search.append(key, value);
   }
   const query = search.toString();
-  return `${pathname}${query ? `?${query}` : ""}`;
+  return `${parsedPath.pathname}${query ? `?${query}` : ""}`;
 };
 
 export const parsePlace = (raw: string | null): ShopPlace | null => {
@@ -88,10 +89,17 @@ export const backTarget = (place: ShopPlace | null, productPath: string): { href
 export const isRestorable = (place: ShopPlace | null, href: string): boolean =>
   Boolean(place && place.restore && place.href === href);
 
-export const clearRestore = (store: Store): void => {
+export const clearPlace = (store: Store): void => {
   try {
-    const place = readPlace(store);
-    if (place?.restore) store.setItem(KEY, JSON.stringify({ ...place, restore: false }));
+    store.removeItem(KEY);
+  } catch {
+    // Nothing to do.
+  }
+};
+
+export const clearPlaceForProduct = (store: Store, product: string): void => {
+  try {
+    if (readPlace(store)?.product === product) clearPlace(store);
   } catch {
     // Nothing to do.
   }

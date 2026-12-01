@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { backTarget, clearRestore, isRestorable, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, clearPlaceForProduct, isRestorable, listingHref, markForRestore, parsePlace, readPlace, savePlace, type ShopPlace } from "@/lib/shopPlace";
 
 const memory = () => {
   const data = new Map<string, string>();
@@ -39,6 +39,14 @@ describe("parsePlace", () => {
 
   it("rejects an address that is too long to be a real one", () => {
     expect(parsePlace(JSON.stringify(place({ href: `/shop?name=${"a".repeat(3000)}` })))).toBeNull();
+  });
+});
+
+describe("listingHref", () => {
+  it("encodes category paths and preserves filters", () => {
+    expect(listingHref("/shop/新しいパネル", { type: ["panel", "battery"], q: "solar & storage" })).toBe(
+      "/shop/%E6%96%B0%E3%81%97%E3%81%84%E3%83%91%E3%83%8D%E3%83%AB?type=panel&type=battery&q=solar+%26+storage"
+    );
   });
 });
 
@@ -83,19 +91,23 @@ describe("saving and reading the place", () => {
   });
 });
 
-describe("clearRestore", () => {
-  it("stops a place being restored a second time, and keeps the place itself", () => {
+describe("clearPlaceForProduct", () => {
+  it("clears only a saved place for the product opened in another tab", () => {
     const store = memory();
-    savePlace(store, { href: "/shop/solar-panels", y: 500, product: "/p-1" });
-    markForRestore(store);
-    clearRestore(store);
-    expect(readPlace(store)).toEqual({ href: "/shop/solar-panels", y: 500, product: "/p-1", restore: false });
+    savePlace(store, { href: "/shop", y: 300, product: "/p-1" });
+    clearPlaceForProduct(store, "/p-2");
+    expect(readPlace(store)?.product).toBe("/p-1");
+    clearPlaceForProduct(store, "/p-1");
+    expect(readPlace(store)).toBeNull();
   });
+});
 
-  it("does nothing when nothing is saved or the store refuses", () => {
-    expect(() => clearRestore(memory())).not.toThrow();
-    const refusing = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); }, removeItem: () => { throw new Error("blocked"); } };
-    expect(() => clearRestore(refusing)).not.toThrow();
+describe("clearPlace", () => {
+  it("removes a saved list after the shopper returns", () => {
+    const store = memory();
+    savePlace(store, { href: "/shop", y: 300, product: "/p-1" });
+    clearPlace(store);
+    expect(readPlace(store)).toBeNull();
   });
 });
 

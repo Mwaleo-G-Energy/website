@@ -23,7 +23,10 @@ export const restoreScroll = (
   api: ScrollApi = inBrowser(),
   onRestored: () => void = () => undefined
 ): (() => void) => {
-  if (!Number.isFinite(y) || y <= 0) return () => undefined;
+  if (!Number.isFinite(y) || y <= 0) {
+    onRestored();
+    return () => undefined;
+  }
   let waits = 0;
   let cancelled = false;
   let timer: number | undefined;

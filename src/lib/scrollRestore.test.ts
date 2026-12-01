@@ -71,6 +71,15 @@ describe("restoreScroll", () => {
     expect(e.scrolls).toEqual([]);
   });
 
+  it("reports a zero position without scheduling a scroll", () => {
+    const e = env(0);
+    const onRestored = vi.fn();
+    restoreScroll(0, e.api, onRestored);
+    expect(onRestored).toHaveBeenCalledOnce();
+    expect(e.timers).toHaveLength(0);
+    expect(e.scrolls).toEqual([]);
+  });
+
   it("cancels the pending wait without scrolling", () => {
     const e = env(10_000);
     const cancel = restoreScroll(840, e.api);

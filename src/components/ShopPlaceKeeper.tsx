@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect } from "react";
-import { clearRestore, isRestorable, readPlace, savePlace } from "@/lib/shopPlace";
+import { useEffect, useRef } from "react";
+import { clearPlace, clearPlaceForProduct, isRestorable, readPlace, savePlace } from "@/lib/shopPlace";
 import { restoreScroll } from "@/lib/scrollRestore";
 
 // The browser's own storage can be switched off, so it is never taken for granted.
@@ -16,76 +16,98 @@ const session = (): Storage | null => {
 // Sits on every list of products. When the shopper opens a product it remembers which list and how far down they were, and when they
 // come back with the product page's way back it puts them at that spot. It shows nothing.
 const ShopPlaceKeeper = ({ href }: { href: string }) => {
+  const cleanupState = useRef<{ cancelled: boolean } | null>(null);
+
   useEffect(() => {
     const store = session();
     if (!store) return;
+    if (cleanupState.current) cleanupState.current.cancelled = true;
+    const currentCleanup = { cancelled: false };
+    cleanupState.current = currentCleanup;
+    let navigatingToProduct = false;
 
     const onClick = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
+      const product = link ? new URL(link.href, window.location.href).pathname : null;
       if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
-        if (link) {
-          try {
-            store.removeItem("mwaleo-shop-place");
-          } catch {
-            // A browser that blocks session storage can still use the normal link.
-          }
-        }
+        if (product) clearPlaceForProduct(store, product);
         return;
       }
-      if (link && (link.target && link.target !== "_self" || link.hasAttribute("download"))) return;
+      if (link && (link.target && link.target !== "_self" || link.hasAttribute("download"))) {
+        if (product) clearPlaceForProduct(store, product);
+        return;
+      }
       if (!link) {
-        if (readPlace(store)?.restore) clearRestore(store);
+        if (readPlace(store)) clearPlace(store);
         return;
       }
-      savePlace(store, { href, y: window.scrollY, product: new URL(link.href, window.location.href).pathname });
+      if (!product) return;
+      navigatingToProduct = true;
+      savePlace(store, { href, y: window.scrollY, product });
     };
     document.addEventListener("click", onClick, true);
 
     const onPageHide = () => {
-      try {
-        store.removeItem("mwaleo-shop-place");
-      } catch {
-        // A browser that blocks session storage can still use the normal link.
-      }
+      if (navigatingToProduct) return;
+      clearPlace(store);
     };
+    const onAuxClick = (event: MouseEvent) => {
+      if (event.button !== 1) return;
+      const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
+      if (link) clearPlaceForProduct(store, new URL(link.href, window.location.href).pathname);
+    };
+    document.addEventListener("auxclick", onAuxClick, true);
     window.addEventListener("pagehide", onPageHide);
 
     const place = readPlace(store);
     let cancelRestore: (() => void) | undefined;
+    let restoreFinished = false;
     let removeInputListeners: () => void = () => undefined;
     if (place?.restore && isRestorable(place, href)) {
-      let restored = false;
-      const removeListeners = () => {
-        window.removeEventListener("pointerdown", stopForInput);
-        window.removeEventListener("wheel", stopForInput);
-        window.removeEventListener("touchstart", stopForInput);
-        window.removeEventListener("keydown", stopForInput);
-      };
-      const stopForInput = () => {
-        if (restored) return;
-        restored = true;
-        cancelRestore?.();
-        removeListeners();
-        clearRestore(store);
-      };
-      removeInputListeners = removeListeners;
-      window.addEventListener("pointerdown", stopForInput, { once: true });
-      window.addEventListener("wheel", stopForInput, { passive: true, once: true });
-      window.addEventListener("touchstart", stopForInput, { passive: true, once: true });
-      window.addEventListener("keydown", stopForInput, { once: true });
-      cancelRestore = restoreScroll(place.y, undefined, () => {
-        restored = true;
-        removeListeners();
-        clearRestore(store);
-      });
+      if (place.y <= 0) {
+        clearPlace(store);
+        restoreFinished = true;
+      } else {
+        const removeListeners = () => {
+          window.removeEventListener("pointerdown", stopForInput);
+          window.removeEventListener("wheel", stopForInput);
+          window.removeEventListener("touchstart", stopForInput);
+          window.removeEventListener("keydown", stopForInput);
+        };
+        const stopForInput = () => {
+          if (restoreFinished) return;
+          restoreFinished = true;
+          cancelRestore?.();
+          removeListeners();
+          clearPlace(store);
+        };
+        removeInputListeners = removeListeners;
+        window.addEventListener("pointerdown", stopForInput, { once: true });
+        window.addEventListener("wheel", stopForInput, { passive: true, once: true });
+        window.addEventListener("touchstart", stopForInput, { passive: true, once: true });
+        window.addEventListener("keydown", stopForInput, { once: true });
+        cancelRestore = restoreScroll(place.y, undefined, () => {
+          restoreFinished = true;
+          removeListeners();
+          clearPlace(store);
+        });
+      }
     } else if (place?.restore) {
-      clearRestore(store);
+      clearPlace(store);
     }
     return () => {
       cancelRestore?.();
       removeInputListeners();
+      if (place?.restore && !restoreFinished && `${window.location.pathname}${window.location.search}` !== href) {
+        clearPlace(store);
+      }
       document.removeEventListener("click", onClick, true);
+      document.removeEventListener("auxclick", onAuxClick, true);
       window.removeEventListener("pagehide", onPageHide);
+      queueMicrotask(() => {
+        const current = readPlace(store);
+        if (!currentCleanup.cancelled && current?.restore && current.href === href) clearPlace(store);
+      });
     };
   }, [href]);
 
