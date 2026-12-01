@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { restoreScroll } from "@/lib/scrollRestore";
 
-const env = (tallEnoughAfter: number) => {
+const env = (readyAfter: number) => {
   let checks = 0;
   let nextTimer = 0;
   const scrolls: number[] = [];
@@ -11,7 +11,7 @@ const env = (tallEnoughAfter: number) => {
     timers,
     checks: () => checks,
     api: {
-      reachable: () => ++checks > tallEnoughAfter,
+      ready: () => ++checks > readyAfter,
       scrollTo: (y: number) => void scrolls.push(y),
       wait: (fn: () => void) => {
         nextTimer += 1;
@@ -35,14 +35,14 @@ const run = (e: ReturnType<typeof env>) => {
 };
 
 describe("restoreScroll", () => {
-  it("scrolls at once when the page is already tall enough", () => {
+  it("scrolls at once when the list is ready", () => {
     const e = env(0);
     restoreScroll(840, e.api);
     expect(e.scrolls).toEqual([840]);
     expect(e.timers).toHaveLength(0);
   });
 
-  it("waits for the products to arrive, then scrolls once", () => {
+  it("waits for the list to finish rendering, then scrolls once", () => {
     const e = env(3);
     restoreScroll(840, e.api);
     expect(e.scrolls).toEqual([]);
@@ -51,7 +51,7 @@ describe("restoreScroll", () => {
     expect(e.checks()).toBe(4);
   });
 
-  it("keeps waiting for products after three seconds", () => {
+  it("keeps waiting for a slow list after three seconds", () => {
     const e = env(35);
     restoreScroll(840, e.api);
     run(e);
@@ -102,14 +102,13 @@ describe("restoreScroll in a page", () => {
     const scrollTo = vi.fn();
     let productsReady = false;
     vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout, innerHeight: 800 });
-    vi.stubGlobal("document", { documentElement: { scrollHeight: 100 }, querySelector: () => productsReady ? {} : null });
+    vi.stubGlobal("document", { querySelector: () => productsReady ? {} : null });
     restoreScroll(500);
     expect(scrollTo).not.toHaveBeenCalled();
-    vi.stubGlobal("document", { documentElement: { scrollHeight: 5000 }, querySelector: () => null });
     vi.advanceTimersByTime(200);
     expect(scrollTo).not.toHaveBeenCalled();
     productsReady = true;
-    vi.stubGlobal("document", { documentElement: { scrollHeight: 5000 }, querySelector: () => productsReady ? {} : null });
+    vi.stubGlobal("document", { querySelector: () => productsReady ? {} : null });
     vi.advanceTimersByTime(100);
     expect(scrollTo).toHaveBeenCalledWith(0, 500);
     vi.useRealTimers();

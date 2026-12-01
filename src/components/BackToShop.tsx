@@ -32,13 +32,18 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
 
     if (!store) return;
     let preservePlace = false;
+    let returnFromPhoneAction = false;
     const onClick = (event: MouseEvent) => {
       if (
         event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey
       ) return;
       const link = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
       if (!link || (link.target && link.target !== "_self") || link.hasAttribute("download")) return;
-      if (!isWebNavigationHref(link.href)) return;
+      if (!isWebNavigationHref(link.href)) {
+        returnFromPhoneAction = link.protocol === "tel:" || link.protocol === "mailto:";
+        return;
+      }
+      returnFromPhoneAction = false;
       const destination = link.origin === window.location.origin ? `${link.pathname}${link.search}${link.hash}` : link.href;
       preservePlace = handleProductPageNavigation(store, currentProductPath, destination, {
         isProductLink: link.hasAttribute("data-product-link"),
@@ -46,13 +51,16 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
       });
     };
     const onPageHide = () => {
-      if (!preservePlace) clearPlace(store);
+      if (!returnFromPhoneAction) clearPlace(store);
     };
+    const onPageShow = () => { returnFromPhoneAction = false; };
     document.addEventListener("click", onClick, true);
     window.addEventListener("pagehide", onPageHide);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
       document.removeEventListener("click", onClick, true);
       window.removeEventListener("pagehide", onPageHide);
+      window.removeEventListener("pageshow", onPageShow);
       effectMounted.current = false;
       queueMicrotask(() => {
         if (effectMounted.current && effectProductPath.current === currentProductPath) return;

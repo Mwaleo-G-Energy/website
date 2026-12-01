@@ -23,5 +23,6 @@ describe("ProductList when the store is down", () => {
     logged.mockRestore();
     expect(html).toContain("could not load");
     expect(html).not.toContain("No products found.");
+    expect(html).toContain('data-product-list-ready="true"');
   });
 });

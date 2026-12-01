@@ -28,7 +28,6 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     if (cleanupState.current) cleanupState.current.cancelled = true;
     const currentCleanup = { cancelled: false };
     cleanupState.current = currentCleanup;
-    let navigatingToProduct: string | null = null;
     let cancelRestore: (() => void) | undefined;
     let restoreFinished = false;
     let removeInputListeners: () => void = () => undefined;
@@ -50,14 +49,11 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
         return;
       }
       if (!product) return;
-      navigatingToProduct = product;
       savePlace(store, { href, y: window.scrollY, product });
     };
     document.addEventListener("click", onClick, true);
 
     const onPageHide = () => {
-      const place = readPlace(store);
-      if (navigatingToProduct && place?.product === navigatingToProduct) return;
       restoreFinished = true;
       cancelRestore?.();
       removeInputListeners();
@@ -67,9 +63,6 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
       if (event.button !== 1) return;
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
       if (link) clearPlaceForProduct(store, new URL(link.href, window.location.href).pathname);
-    };
-    const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) navigatingToProduct = null;
     };
     const onContextMenu = (event: MouseEvent) => {
       const link = (event.target as Element | null)?.closest?.("a[data-product-link]") as HTMLAnchorElement | null;
@@ -84,7 +77,6 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
     document.addEventListener("contextmenu", onContextMenu, true);
     document.addEventListener("keydown", onKeyDown, true);
     window.addEventListener("pagehide", onPageHide);
-    window.addEventListener("pageshow", onPageShow);
 
     const place = readPlace(store);
     if (place?.restore && isRestorable(place, href)) {
@@ -134,7 +126,6 @@ const ShopPlaceKeeper = ({ href }: { href: string | null }) => {
       document.removeEventListener("contextmenu", onContextMenu, true);
       document.removeEventListener("keydown", onKeyDown, true);
       window.removeEventListener("pagehide", onPageHide);
-      window.removeEventListener("pageshow", onPageShow);
       queueMicrotask(() => {
         const current = readPlace(store);
         if (!currentCleanup.cancelled && current?.restore && current.href === href) clearPlace(store);

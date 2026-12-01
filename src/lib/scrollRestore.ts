@@ -1,8 +1,8 @@
 // Scrolls a page to where the shopper was. The products arrive after the rest of the page, so it waits until product cards render and
-// the saved position is reachable. ShopPlaceKeeper cancels the wait when the shopper interacts or leaves.
+// the list reports completion. ShopPlaceKeeper cancels the wait when the shopper interacts or leaves.
 
 type ScrollApi = {
-  reachable: (y: number) => boolean;
+  ready: () => boolean;
   scrollTo: (y: number) => void;
   wait: (fn: () => void, ms: number) => number;
   cancelWait: (timer: number) => void;
@@ -11,7 +11,7 @@ type ScrollApi = {
 const WAIT_MS = 100;
 
 const inBrowser = (): ScrollApi => ({
-  reachable: (y) => Boolean(document.querySelector("a[data-product-link]")) && document.documentElement.scrollHeight - window.innerHeight >= y,
+  ready: () => Boolean(document.querySelector('[data-product-list-ready="true"]')),
   scrollTo: (y) => window.scrollTo(0, y),
   wait: (fn, ms) => window.setTimeout(fn, ms),
   cancelWait: (timer) => window.clearTimeout(timer),
@@ -31,7 +31,7 @@ export const restoreScroll = (
   let timer: number | undefined;
   const attempt = () => {
     if (cancelled) return;
-    if (api.reachable(y)) {
+    if (api.ready()) {
       api.scrollTo(y);
       onRestored();
       return;
