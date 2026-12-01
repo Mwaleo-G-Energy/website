@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import ContactForm from "@/components/ContactForm";
+import { shouldTrackContactSubmission } from "@/lib/analytics";
 vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
 
 const html = renderToStaticMarkup(<ContactForm initialAvailable />);
@@ -59,5 +60,11 @@ describe("ContactForm", () => {
 
   it("uses no pink", () => {
     expect(html).not.toMatch(/pink|rose|fuchsia/);
+  });
+
+  it("counts only a successful enquiry that did not fill the bot trap", () => {
+    expect(shouldTrackContactSubmission(true, false)).toBe(true);
+    expect(shouldTrackContactSubmission(false, false)).toBe(false);
+    expect(shouldTrackContactSubmission(true, true)).toBe(false);
   });
 });

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { validateContact, type ContactErrors } from "@/lib/contactForm";
 import { PHONE_URL, WHATSAPP_URL } from "@/lib/contact";
+import { shouldTrackContactSubmission, trackAnalyticsEvent } from "@/lib/analytics";
 
 const field =
   "w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-base text-gray-900 placeholder:text-gray-400 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
@@ -36,6 +37,7 @@ const ContactForm = ({ initialAvailable = null }: { initialAvailable?: boolean |
     event.preventDefault();
     if (status === "sending") return;
     const data = new FormData(event.currentTarget);
+    const botTrapFilled = String(data.get("c_ref_check") ?? "").trim() !== "";
     // The same checks the server makes, so a mistake is shown at once and nothing is sent.
     const checked = validateContact({ name: data.get("name"), email: data.get("email"), message: data.get("message") });
     if (!checked.ok) {
@@ -63,6 +65,7 @@ const ContactForm = ({ initialAvailable = null }: { initialAvailable?: boolean |
       if (response.ok) {
         form.current?.reset();
         setStatus("sent");
+        if (shouldTrackContactSubmission(response.ok, botTrapFilled)) trackAnalyticsEvent("contact_form_submit");
         return;
       }
       setStatus("idle");
