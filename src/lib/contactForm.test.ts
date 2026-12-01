@@ -72,7 +72,7 @@ describe("targetsFromForm", () => {
 
 type Call = { path: string; method: string; body?: unknown };
 
-const setup = (opts: { forms?: unknown[]; fullForms?: Record<string, unknown>; submitStatus?: number; throws?: boolean } = {}) => {
+const setup = (opts: { forms?: unknown[]; fullForms?: Record<string, unknown>; readStatuses?: Record<string, number>; submitStatus?: number; throws?: boolean } = {}) => {
   const calls: Call[] = [];
   const deps: ContactDeps = {
     adminFetch: async (path, init) => {
@@ -81,6 +81,7 @@ const setup = (opts: { forms?: unknown[]; fullForms?: Record<string, unknown>; s
       if (opts.throws) throw new Error("Wix admin token request failed (400 invalid_client)");
       if (method === "GET" && path.includes("formIds=")) {
         const requestedId = new URL(path, "https://wix.invalid").searchParams.get("formIds") ?? "form-1";
+        if (opts.readStatuses?.[requestedId]) return new Response("{}", { status: opts.readStatuses[requestedId] });
         const detail = opts.fullForms?.[requestedId] ?? { ...form, id: requestedId };
         return new Response(JSON.stringify({ forms: [detail] }), { status: 200 });
       }
@@ -151,7 +152,7 @@ describe("submitContact", () => {
 
 describe("finding the shop's form by name", () => {
   it("accepts case and whitespace changes in the name, as the owner may type it in Wix", async () => {
-    for (const name of ["Contact Form", "contact form", "CONTACT FORM", "  Contact form  ", "Contact  form"]) {
+    for (const name of ["Contact Form", "contact form", "CONTACT FORM", "  Contact form  ", "Contact  form", "Contact\u00a0form"]) {
       const { deps, calls } = setup({ forms: [{ id: "form-1", name }] });
       expect(await contactFormAvailable(deps, { fresh: true })).toBe(true);
       expect(calls.some((c) => c.path.includes("formIds=form-1"))).toBe(true);
@@ -182,6 +183,37 @@ describe("finding the shop's form by name", () => {
     });
   });
 
+  it("prefers the exact Wix form name confirmed by the owner and submits to its fields", async () => {
+    const fieldsFor = (prefix: string) => form.formFields.map((field) => ({
+      ...field,
+      inputOptions: { ...field.inputOptions, target: `${prefix}_${field.inputOptions?.target}` },
+    }));
+    const { deps, calls } = setup({
+      forms: [{ id: "alias-form", name: "contact form" }, { id: "confirmed-form", name: "Contact Form" }],
+      fullForms: {
+        "alias-form": { ...form, id: "alias-form", formFields: fieldsFor("alias") },
+        "confirmed-form": { ...form, id: "confirmed-form", formFields: fieldsFor("confirmed") },
+      },
+    });
+    const result = await submitContact(deps, good, { fresh: true });
+    expect(result.status).toBe(200);
+    expect(calls.find((call) => call.method === "GET" && call.path.includes("formIds="))?.path).toContain("formIds=confirmed-form");
+    expect(calls.find((call) => call.method === "POST")?.body).toEqual({
+      submission: { formId: "confirmed-form", submissions: { confirmed_name_4b1e: good.name, confirmed_email_7c2d: good.email, confirmed_message_9a3f: good.message } },
+    });
+  });
+
+  it("continues when Wix refuses to read one matching form", async () => {
+    const { deps, calls } = setup({
+      forms: [{ id: "stale-form", name: "contact form" }, { id: "usable-form", name: "CONTACT FORM" }],
+      readStatuses: { "stale-form": 404 },
+    });
+    const result = await submitContact(deps, good, { fresh: true });
+    expect(result.status).toBe(200);
+    expect(calls.some((call) => call.method === "GET" && call.path.includes("formIds=usable-form"))).toBe(true);
+    expect(calls.find((call) => call.method === "POST")?.body).toMatchObject({ submission: { formId: "usable-form" } });
+  });
+
   it("still ignores a form with a different name", async () => {
     for (const name of ["Contact", "Contact us", "Newsletter", "Contact form 2", ""]) {
       expect(await contactFormAvailable(setup({ forms: [{ id: "x", name }] }).deps, { fresh: true })).toBe(false);
@@ -198,6 +230,10 @@ describe("contactFormAvailable", () => {
   it("is false, without throwing, when the form is missing or Wix cannot be reached", async () => {
     expect(await contactFormAvailable(setup({ forms: [] }).deps, { fresh: true })).toBe(false);
     expect(await contactFormAvailable(setup({ throws: true }).deps, { fresh: true })).toBe(false);
+  });
+
+  it("ignores matching form names with no Wix ID", async () => {
+    expect(await contactFormAvailable(setup({ forms: [{ name: "Contact Form" }, { id: "", name: "Contact form" }] }).deps, { fresh: true })).toBe(false);
   });
 
   it("does not ask Wix again straight after finding the form missing", async () => {

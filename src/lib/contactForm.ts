@@ -3,7 +3,7 @@
 // Docs: https://dev.wix.com/docs/api-reference/crm/forms/form-submissions/create-submission
 //       https://dev.wix.com/docs/api-reference/crm/forms/form-schemas/create-form
 
-export const CONTACT_FORM_NAME = "Contact form";
+export const CONTACT_FORM_NAME = "Contact Form";
 const NAMESPACE = "wix.form_app.form";
 const KEEP_FOR = 5 * 60 * 1000;
 
@@ -61,6 +61,7 @@ const MISSING_FOR = 30_000;
 // The owner types the form's name in the Wix dashboard, so "Contact form", "Contact Form" and a stray space all count as the same name.
 const normalizeName = (name: unknown): string => typeof name === "string" ? name.trim().replace(/\s+/g, " ").toLowerCase() : "";
 const sameName = (name: unknown): boolean => normalizeName(name) === normalizeName(CONTACT_FORM_NAME);
+const MAX_FORM_CANDIDATES = 5;
 
 const findForm = async (deps: ContactDeps) => {
   const list = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}`, { method: "GET" });
@@ -68,14 +69,26 @@ const findForm = async (deps: ContactDeps) => {
   const forms = ((await list.json())?.forms as WixForm[] | undefined) ?? [];
   const candidates = forms
     .filter((form): form is WixForm & { id: string } => sameName(form.name) && Boolean(form.id))
-    .sort((left, right) => Number(right.name?.trim() === CONTACT_FORM_NAME) - Number(left.name?.trim() === CONTACT_FORM_NAME));
+    .sort((left, right) => Number(right.name?.trim() === CONTACT_FORM_NAME) - Number(left.name?.trim() === CONTACT_FORM_NAME))
+    .slice(0, MAX_FORM_CANDIDATES);
+  let readFailures = 0;
   for (const summary of candidates) {
     const full = await deps.adminFetch(`/form-schema-service/v4/forms?namespace=${NAMESPACE}&formIds=${encodeURIComponent(summary.id)}`, { method: "GET" });
-    if (!full.ok) throw new Error(`Wix form read failed (${full.status})`);
+    if (!full.ok) {
+      readFailures += 1;
+      continue;
+    }
     const form = ((await full.json())?.forms as WixForm[] | undefined)?.[0];
     const targets = form ? targetsFromForm(form) : null;
-    if (targets) return { at: Date.now(), formId: summary.id, targets };
+    if (targets) {
+      if (candidates.length > 1) {
+        console.info("Contact form: selected a supported name match", { matchingForms: forms.filter((item) => sameName(item.name)).length, formId: summary.id });
+      }
+      if (readFailures > 0) console.error("Contact form: skipped matching form reads that Wix refused", readFailures);
+      return { at: Date.now(), formId: summary.id, targets };
+    }
   }
+  if (readFailures > 0) console.error("Contact form: Wix refused matching form reads", readFailures);
   return null;
 };
 
