@@ -37,7 +37,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
   const subtotalLabel = !checkoutEnabled && fee
-    ? feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : "Awaiting quote"
+    ? feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : "Confirm with your quote"
     : feeAmount !== null && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
   const displayedFee = checkoutEnabled && delivery.enabled ? feeAmount : null;
 
@@ -246,7 +246,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </button>
                 ) : (
                   <a
-                    href={cartQuoteHref(products, undefined, checkoutEnabled ? fee?.productName?.original : undefined)}
+                    href={cartQuoteHref(products)}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

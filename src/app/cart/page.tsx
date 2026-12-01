@@ -37,7 +37,7 @@ const CartPage = () => {
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
     deliveryFee !== null && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
-  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Awaiting quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const quoteTotal = !pricedCart
     ? "Confirm with your quote"
     : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
@@ -225,14 +225,14 @@ const CartPage = () => {
                 <span>Subtotal ({products.length} {products.length === 1 ? "item" : "items"})</span>
                 <span className="font-semibold text-gray-900">{displayedSubtotal}</span>
               </div>
-              {delivery.enabled && checkoutEnabled ? (
+              {checkoutEnabled && delivery.enabled ? (
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
                     {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
                   </span>
                 </div>
-              ) : delivery.enabled ? (
+              ) : !checkoutEnabled ? (
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">Confirm with your quote</span>
@@ -301,7 +301,7 @@ const CartPage = () => {
               </button>
             ) : (
               <a
-                href={cartQuoteHref(products, undefined, checkoutEnabled ? deliveryLine?.productName?.original : undefined)}
+                href={cartQuoteHref(products)}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-4 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"

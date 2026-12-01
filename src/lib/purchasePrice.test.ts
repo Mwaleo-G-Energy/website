@@ -27,14 +27,14 @@ describe("cartQuoteHref", () => {
     expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
   });
 
-  it("includes selected product options and a saved delivery area in the quote", () => {
+  it("includes selected product options and asks the shopper to confirm delivery", () => {
     const href = cartQuoteHref([{
       productName: { original: "Hybrid inverter" }, quantity: 1,
       descriptionLines: [{ name: { original: "Capacity" }, plainText: { original: "8 kW" } }],
-    }], "https://wa.me/254717338060", "Delivery: CBD");
+    }], "https://wa.me/254717338060");
     const text = new URL(href).searchParams.get("text");
     expect(text).toContain("Hybrid inverter (Capacity: 8 kW) (qty 1)");
-    expect(text).toContain("Delivery: CBD");
+    expect(text).toContain("Delivery: To be confirmed");
   });
 
   it("uses the contact page if no WhatsApp URL is configured", () => {

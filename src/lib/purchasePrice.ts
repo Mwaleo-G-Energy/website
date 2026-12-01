@@ -1,4 +1,4 @@
-import { DELIVERY_PREFIX, deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
+import { deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLine, isDeliveryLine, type CartV2DeliveryLine, type DeliveryArea } from "./delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
 import { WHATSAPP_URL } from "./contact";
@@ -21,8 +21,7 @@ export const cartQuoteHref = (
     quantity?: number;
     descriptionLines?: Array<{ name?: { original?: string | null }; plainText?: { original?: string | null } }>;
   }>,
-  whatsappUrl: string | null | undefined = WHATSAPP_URL,
-  deliveryDescription?: string | null
+  whatsappUrl: string | null | undefined = WHATSAPP_URL
 ): string => {
   if (!whatsappUrl) return "/contact";
   const items = lines.map((line) => {
@@ -34,8 +33,7 @@ export const cartQuoteHref = (
     const details = options.length ? ` (${options.join(", ")})` : "";
     return `- ${line.productName?.original || "Solar product"}${details} (qty ${line.quantity ?? 1})`;
   }).join("\n");
-  const delivery = deliveryDescription?.trim().replace(DELIVERY_PREFIX, "") || "To be confirmed";
-  const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: ${delivery}`;
+  const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
   return `${whatsappUrl}?text=${encodeURIComponent(quote)}`;
 };
 
