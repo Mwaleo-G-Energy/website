@@ -89,7 +89,7 @@ const CartPage = () => {
     ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
     : "Confirm with your quote";
   const areaRequired = checkoutEnabled && ((delivery.requiresAreaChoice && !delivery.unavailable) || (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
-  const holdCheckout = !delivery.loaded || delivery.refreshing || areaRequired || (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1);
+  const holdCheckout = !delivery.loaded || delivery.refreshing || areaRequired;
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -103,10 +103,6 @@ const CartPage = () => {
     setCheckoutError(null);
     if (!pricedCart) {
       setCheckoutError(QUOTE_CART_NOTICE);
-      return;
-    }
-    if (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1) {
-      setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
     if (holdCheckout) {
@@ -341,7 +337,7 @@ const CartPage = () => {
 
             {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
               <p role="status" className="mt-3 text-xs text-gray-600">
-                Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                Delivery fee will be checked before checkout. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 

@@ -144,9 +144,9 @@ describe("CartModal", () => {
     };
     const html = render(true);
     expect(html).toContain("Confirm with your quote");
-    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toContain("Delivery fee will be checked before checkout.");
     expect(html).toContain("WhatsApp quote.");
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+    expect(html).toMatch(/<button[^>]*>Checkout/);
     expect(html).not.toContain("KES 3,950");
   });
 

@@ -63,10 +63,6 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       setCheckoutError(QUOTE_CART_NOTICE);
       return;
     }
-    if (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1) {
-      setCheckoutError("Delivery needs confirmation before checkout.");
-      return;
-    }
     if (!delivery.loaded) {
       setCheckoutError("Delivery options are still loading.");
       return;
@@ -273,7 +269,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
               )}
               {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-gray-600">
-                  Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                  Delivery fee will be checked before checkout. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
               {checkoutEnabled && delivery.loaded && !delivery.enabled && invalidDeliveryFee && (
@@ -291,7 +287,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 {checkoutEnabled ? (
                   <button
                     className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isLoading || isCheckingOut || delivery.refreshing || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1)}
+                    disabled={isLoading || isCheckingOut || delivery.refreshing || !delivery.loaded || !pricedCart}
                     onClick={handleCheckout}
                   >
                     {isLoading ? "Loading..." : "Checkout"}
