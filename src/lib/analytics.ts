@@ -38,7 +38,7 @@ const containsPhoneNumber = (value: string): boolean => {
   return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
-const kenyanPhonePattern = /(?<!\d)(?:254(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|00(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|000(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|0(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|[17](?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){8}(?![\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d))/g;
+const kenyanPhonePattern = /(?<!\d)(?:254(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|00(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|000(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|0(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|[17](?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){8})/g;
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
@@ -55,7 +55,8 @@ const maskCalendarDates = (value: string): string =>
     const dateDigits = candidate.replace(/\D/g, "");
     const dateBelongsToPhone = Array.from({ length: Math.min(4, prefixDigits.length) }, (_, index) =>
       prefixDigits.slice(-(index + 1)) + dateDigits
-    ).some(phoneDigits => /^0[17]\d{8}$/.test(phoneDigits)
+    ).some(phoneDigits => /^[17]\d{8}$/.test(phoneDigits)
+      || /^0[17]\d{8}$/.test(phoneDigits)
       || /^254[17]\d{8}$/.test(phoneDigits)
       || /^00\d{12}$/.test(phoneDigits)
       || /^000\d{12}$/.test(phoneDigits));
@@ -78,9 +79,9 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer)) return true;
   return decimal !== undefined
-    && integer.startsWith("0")
-    && integer.length === 8
-    && containsPhoneNumber(`${integer}${decimal}`);
+    && integer.length >= 7
+    && /^[07]/.test(integer)
+    && containsKenyanPhoneNumber(`${integer}${decimal}`);
 };
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
@@ -124,6 +125,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
         segmentStart = segmentEnd + 1;
       });
+      phonePattern.lastIndex = match.index + 1;
     }
     const pathname = safeSegments.reduce<string[]>((segments, segment) => {
       if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);

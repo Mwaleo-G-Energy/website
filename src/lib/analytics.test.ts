@@ -95,6 +95,11 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
   });
 
+  it("drops an unprefixed Kenyan number split at a price decimal", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=70000000.1&max=25000.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+  });
+
   it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
     "https://www.mwaleogreenenergy.co.ke/0717-338-060",
@@ -140,7 +145,24 @@ describe("sanitizePageUrl", () => {
 
   it("redacts a phone after a separate numeric path segment", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/12/07/2001/01/23"))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop/12/:redacted");
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone even when another numeric segment follows it", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/700/000/001/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2");
+  });
+
+  it("redacts every overlapping candidate around a date-shaped phone suffix", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/02/07/2001/01/23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/shop/7/2001/01/23",
+    "https://www.mwaleogreenenergy.co.ke/shop/7-20010123",
+  ])("redacts a Kenyan mobile number using the national number format: %s", (url) => {
+    expect(sanitizePageUrl(url)).toContain("/shop/:redacted");
   });
 
   it.each([
