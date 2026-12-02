@@ -53,6 +53,8 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const year = Number(dateSuffix[1]);
     const month = Number(dateSuffix[2]);
     const day = Number(dateSuffix[3]);
+    const precedingSegment = value.slice(0, dateSuffix.index).split("/").at(-1) ?? "";
+    if (/^\d+$/.test(precedingSegment) || /^(?:call|phone|tel|telephone|whatsapp|contact)$/i.test(precedingSegment)) continue;
     if (isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
       && end <= dateSuffix.index + dateSuffix[0].length) return true;
   }
@@ -83,11 +85,16 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
-  const internationalPhonePattern = /(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|(?<!\d)00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,14}(?!\d)/g;
+  const separators = String.raw`[\s()+./,_:;|*~\\\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
+  const internationalPhonePattern = new RegExp(String.raw`(?:\+${separators}\d|(?<!\d)00${separators}[1-9])(?:${separators}\d){7,14}(?!\d)`, "g");
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
   while ((match = internationalPhonePattern.exec(value)) !== null) {
-    ranges.push([match.index, match.index + match[0].length]);
+    const digits = match[0].replace(/\D/g, "");
+    const isDateOnly = digits.length === 8 && isCalendarDate(
+      Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8)),
+    );
+    if (!isDateOnly) ranges.push([match.index, match.index + match[0].length]);
     internationalPhonePattern.lastIndex = match.index + 1;
   }
   return ranges;
@@ -262,6 +269,22 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         segmentStart = segmentEnd + 1;
       });
     }
+    decodedSegments.forEach((year, index) => {
+      const month = decodedSegments[index + 1];
+      const day = decodedSegments[index + 2];
+      const suffix = decodedSegments[index + 3];
+      if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
+        || !/^\d{1,3}$/.test(suffix ?? "")
+        || !isCalendarDate(Number(year), Number(month), Number(day))) return;
+      const preceding = decodedSegments[index - 1] ?? "";
+      const hasPhoneContext = /^(?:call|phone|tel|telephone|whatsapp|contact)$/i.test(preceding);
+      const hasNumericPrefix = /^\d+$/.test(preceding);
+      if (!hasPhoneContext && !hasNumericPrefix) return;
+      const first = hasPhoneContext ? index : index - 1;
+      const digitCount = decodedSegments.slice(first, index + 4).join("").replace(/\D/g, "").length;
+      if (digitCount < 8) return;
+      for (let segment = first; segment < index + 4; segment += 1) safeSegments[segment] = ":redacted";
+    });
     if (orderIdPresent && safeSegments[2] !== ":redacted") safeSegments[2] = ":id";
     const pathname = safeSegments.reduce<string[]>((segments, segment) => {
       if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);
