@@ -144,6 +144,14 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain('href="https://wa.me/254717338060?text=');
   });
 
+  it("includes a valid saved fee in the total when Wix omits subtotal and delivery is unavailable", () => {
+    store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
+    store.cart = { lineItems: [product, delivery] };
+    const html = renderEnabled();
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>KES 450/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,950/);
+  });
+
   it("keeps quote requests available while delivery settings are loading", () => {
     store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
     expect(render()).toContain("Request a quote on WhatsApp");

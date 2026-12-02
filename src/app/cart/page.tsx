@@ -88,11 +88,11 @@ const CartPage = () => {
   const retiredArea = delivery.enabled && deliveryLines.length === 1
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
   const calculatedTotal = merchandiseSubtotal !== null
-    ? delivery.enabled && delivery.loaded && !delivery.unavailable
+    ? delivery.enabled && delivery.loaded && deliveryFees.count === 1 && !retiredArea && !invalidDeliveryFee
       ? deliveryFees.count === 1 && deliveryFees.amount !== null && !invalidDeliveryFee
         ? formatKes(merchandiseSubtotal + deliveryFees.amount)
         : null
-      : productsSubtotal
+      : delivery.enabled && delivery.loaded && !delivery.unavailable ? null : productsSubtotal
     : null;
   const knownCartTotal = cart.subtotal?.formattedAmount ?? calculatedTotal;
   const displayedTotal = checkoutEnabled
