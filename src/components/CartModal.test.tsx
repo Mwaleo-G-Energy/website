@@ -45,6 +45,33 @@ describe("CartModal", () => {
     expect(html).toMatch(/Total<\/span><span>KES 3,950/);
   });
 
+  it("does not count a saved delivery fee twice when checkout has no delivery rates", () => {
+    state.delivery = { enabled: false, loaded: true, unavailable: false };
+    const html = render(true);
+    expect(html).toMatch(/Subtotal<\/span><span>KES 3,500/);
+    expect(html).toContain("Saved delivery fees will be removed before checkout.");
+    expect(html).not.toMatch(/Delivery<\/span><span>KES 450/);
+    expect(html).not.toContain("KES 3,950");
+  });
+
+  it("subtracts all saved delivery lines from the quote subtotal", () => {
+    const secondFee = { ...fee, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
+    state.cart = { lineItems: [product, fee, secondFee], subtotal: { amount: "4250", formattedAmount: "KES 4,250" } };
+    const html = render();
+    expect(html).toMatch(/Subtotal<\/span><span>KES 3,500/);
+    expect(html).not.toContain("KES 4,250");
+  });
+
+  it("marks duplicate saved delivery lines for removal instead of showing a total", () => {
+    state.delivery = { enabled: false, loaded: true, unavailable: false };
+    const secondFee = { ...fee, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
+    state.cart = { lineItems: [product, fee, secondFee], subtotal: { amount: "4250", formattedAmount: "KES 4,250" } };
+    const html = render(true);
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
+    expect(html).toContain("Saved delivery lines will be removed before checkout.");
+    expect(html).not.toContain("KES 4,250");
+  });
+
   it("is empty when the cart holds only a delivery fee", () => {
     state.cart = { lineItems: [fee], subtotal: { amount: "450", formattedAmount: "KES 450" } };
     expect(render()).toContain("Your cart is empty");
@@ -90,14 +117,16 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
-  it("shows the Wix subtotal and keeps checkout available when delivery fees are off", () => {
+  it("shows the goods subtotal and keeps checkout available when saved delivery fees are off", () => {
     state.delivery = { enabled: false, loaded: true, unavailable: false };
     state.cart = {
       lineItems: [product, { ...fee, price: { amount: "500", formattedAmount: "KES 500" } }],
       subtotal: { amount: "4000", formattedAmount: "KES 4,000" },
     };
     const html = render(true);
-    expect(html).toContain("KES 4,000");
+    expect(html).toContain("KES 3,500");
+    expect(html).toContain("Saved delivery fees will be removed before checkout.");
+    expect(html).not.toContain("KES 4,000");
     expect(html).toMatch(/<button[^>]*>Checkout<\/button>/);
     expect(html).not.toContain("KES NaN");
   });

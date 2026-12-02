@@ -101,6 +101,21 @@ export function cartHasPrices(lines: CartLine[]): boolean {
   return products.length > 0 && products.every(line => cartAmount(line) !== null);
 }
 
+export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amount: number | null } {
+  const fees = lines.filter(isDeliveryLine);
+  const amounts = fees.map(line => moneyAmount(line.price?.amount));
+  if (amounts.some(amount => amount === null)) return { count: fees.length, amount: null };
+  const amount = amounts.reduce<number>((sum, current) => sum + (current ?? 0), 0);
+  return { count: fees.length, amount: Number.isFinite(amount) ? amount : null };
+}
+
+export function cartMerchandiseSubtotal(lines: CartLine[], subtotal: string | number | undefined | null): number | null {
+  const total = moneyAmount(subtotal);
+  const fees = cartDeliveryFeeSummary(lines);
+  if (total === null || fees.amount === null || total < fees.amount) return null;
+  return total - fees.amount;
+}
+
 type PricedCartItem = CartV2DeliveryLine & {
   id?: string;
   source?: { catalogReference?: { appId?: string; options?: Record<string, unknown> } };

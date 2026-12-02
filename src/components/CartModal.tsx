@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
@@ -35,19 +35,24 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
   const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
   const quoteLabel = quoteUsesWhatsApp ? "WhatsApp quote" : "Contact for a quote";
-  const fee = allLines.find(isDeliveryLine);
+  const deliveryLines = allLines.filter(isDeliveryLine);
+  const fee = deliveryLines[0];
+  const deliveryFees = cartDeliveryFeeSummary(allLines);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
-  const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
+  const feeAmount = deliveryLines.length === 1 ? deliveryFeeAmount(fee?.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
-  const subtotalLabel = checkoutEnabled && !delivery.enabled
-    ? cart.subtotal?.formattedAmount
-    : invalidDeliveryFee
-    ? "Confirm with your quote"
-    : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = checkoutEnabled && feeAmount !== null
+  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
+    && (deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
+  const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
+  const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
+  const subtotalLabel = !pricedCart
+    ? "Awaiting quote"
+    : deliveryFees.count > 0
+      ? merchandiseSubtotalLabel ?? "Confirm with your quote"
+      : cart.subtotal?.formattedAmount;
+  const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
     && !invalidDeliveryFee ? feeAmount : null;
 
   const handleCheckout = async () => {
@@ -239,7 +244,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
@@ -256,7 +261,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
               )}
               {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
                 <p role="status" className="text-xs text-gray-600">
-                  The saved delivery line will be checked before checkout.
+                  Saved delivery lines will be removed before checkout.
                 </p>
               )}
 

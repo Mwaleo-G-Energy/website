@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -116,6 +116,28 @@ describe("prices for checkout", () => {
     expect(cartHasPrices([paid, fee])).toBe(true);
     expect(cartHasPrices([paid, { ...paid, priceUndetermined: true }])).toBe(false);
     expect(cartHasPrices([paid, { ...fee, catalogReference: { catalogItemId: "product" } }])).toBe(false);
+  });
+
+  it("subtracts every saved delivery line when calculating the merchandise subtotal", () => {
+    const product = { price: { amount: "3500" } };
+    const firstFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" } };
+    const secondFee = { customLineItem: true, productName: { original: "Delivery: Runda" }, price: { amount: "300" } };
+    expect(cartDeliveryFeeSummary([product, firstFee, secondFee])).toEqual({ count: 2, amount: 750 });
+    expect(cartMerchandiseSubtotal([product, firstFee, secondFee], "4250")).toBe(3500);
+  });
+
+  it("keeps a cart subtotal unchanged when it has no delivery lines", () => {
+    const product = { price: { amount: "3500" } };
+    expect(cartDeliveryFeeSummary([product])).toEqual({ count: 0, amount: 0 });
+    expect(cartMerchandiseSubtotal([product], "3500")).toBe(3500);
+  });
+
+  it("withholds the merchandise subtotal when a saved fee or cart total is invalid", () => {
+    const product = { price: { amount: "3500" } };
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "unknown" } };
+    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null });
+    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBeNull();
+    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBeNull();
   });
 });
 

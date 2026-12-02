@@ -74,7 +74,8 @@ describe("Cart page when delivery fees are off", () => {
       subtotal: { amount: "300", formattedAmount: "KES 300" },
     };
     const html = renderEnabled();
-    expect(html).toContain("KES 300");
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES 300");
     expect(html).not.toContain("KES NaN");
     expect(html).not.toContain("KES -150");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
@@ -139,6 +140,31 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("KES 3,500");
     expect(html).not.toContain("KES 3,950");
     expect(html).toContain("Request a quote on WhatsApp");
+  });
+
+  it("subtracts every saved delivery line from the quote merchandise subtotal", () => {
+    const secondDelivery = { ...delivery, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
+    store.cart = {
+      lineItems: [product, delivery, secondDelivery],
+      subtotal: { amount: "4250", formattedAmount: "KES 4,250" },
+    };
+    const html = render();
+    expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>KES 3,500/);
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm with your quote/);
+    expect(html).not.toContain("KES 4,250");
+  });
+
+  it("shows the goods total and marks saved delivery fees for removal when checkout has no delivery rates", () => {
+    store.delivery = { enabled: false, areas: [], loaded: true, unavailable: false };
+    store.cart = {
+      lineItems: [product, delivery],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = renderEnabled();
+    expect(html).toMatch(/Products subtotal<\/span><span[^>]*>KES 3,500/);
+    expect(html).toContain("Will be removed before checkout");
+    expect(html).toMatch(/Total<\/span><span>KES 3,500/);
+    expect(html).not.toContain("KES 3,950");
   });
 
   it("does not include a malformed saved delivery fee in quote totals", () => {
