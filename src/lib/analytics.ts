@@ -68,6 +68,17 @@ const calendarDatePathAt = (parts: string[], index: number): CalendarDatePathMat
   return undefined;
 };
 
+const isCanonicalCalendarDatePath = (parts: string[], index: number, date: CalendarDatePathMatch): boolean => {
+  const values = parts.slice(index, date.endIndex);
+  if (values.length === 1) return /^\d{4}[-/]\d{2}[-/]\d{2}$/.test(values[0]) || /^\d{8}$/.test(values[0]);
+  if (values.length === 2) {
+    return /^\d{4}$/.test(values[0]) && /^\d{2}[-/]\d{2}$/.test(values[1])
+      || /^\d{4}[-/]\d{2}$/.test(values[0]) && /^\d{2}$/.test(values[1]);
+  }
+  return values.length === 3 && /^\d{4}$/.test(values[0])
+    && /^\d{2}$/.test(values[1]) && /^\d{2}$/.test(values[2]);
+};
+
 const matchesOnlyCalendarDate = (value: string, start: number, end: number): boolean => {
   const dates = /(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g;
   let date: RegExpExecArray | null;
@@ -171,10 +182,17 @@ const isModelDateAttribute = (prefix: string): boolean => {
 };
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
-  /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
+  hasPhoneContextLabel(value)
+  || /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
 
-const hasPhoneContextLabel = (value: string): boolean =>
-  /(?:^|\/)(?:call(?:-me|\.me)?|callback|callus|phone(?:[-_]number)?!?|tel(?:ephone)?[:!]?|whatsapp[:!]?|contact(?:[-_]number|-us)?|wa(?:\.me)?)(?:\/|$)/i.test(value);
+const phoneContextLabels = new Set([
+  "call", "call-me", "call.me", "callback", "callus", "phone", "phone-number", "phone_number",
+  "tel", "telephone", "telephone-number", "mobile", "sms", "whatsapp", "whatsapp-number",
+  "contact", "contact-number", "contact_number", "contact-us", "wa", "wa.me",
+]);
+
+const hasPhoneContextLabel = (value: string): boolean => value.split("/").some((part) =>
+  phoneContextLabels.has(part.toLowerCase().replace(/^[.!:]+|[.!:]+$/g, "")));
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -432,6 +450,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     decodedPathParts.forEach((_, index) => {
       const date = calendarDatePathAt(decodedPathParts.map(({ part }) => part), index);
       if (!date) return;
+      if (!isCanonicalCalendarDatePath(decodedPathParts.map(({ part }) => part), index, date)) return;
       const dateParts = decodedPathParts.slice(index, date.endIndex);
       if (dateParts.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part)) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
@@ -461,6 +480,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     decodedPathParts.forEach((_, index) => {
       const date = calendarDatePathAt(decodedPathParts.map(({ part }) => part), index);
       if (!date) return;
+      if (!isCanonicalCalendarDatePath(decodedPathParts.map(({ part }) => part), index, date)) return;
       const dateParts = decodedPathParts.slice(index, date.endIndex);
       if (dateParts.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part
         || phoneContextDateSegments.has(segmentIndex))) return;

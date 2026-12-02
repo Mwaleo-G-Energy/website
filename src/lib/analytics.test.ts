@@ -242,6 +242,14 @@ describe("sanitizePageUrl", () => {
       .not.toContain("/2026/07/12/345");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07/12/345/%21678"))
       .not.toContain("/2026/07/12/345");
+    for (const suffix of ["%21%2B29022123", "%21%2B24762889", "%21%2B33612345678"]) {
+      expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/12/01${suffix}`))
+        .not.toContain(suffix.replace(/%21%2B/i, ""));
+    }
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/12-01%21%2B29022123"))
+      .not.toContain("29022123");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026-12/01%21%2B29022123"))
+      .not.toContain("29022123");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/2026/12/01/345/%21678"))
       .not.toContain("/2026/12/01/345");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/2026/07/12/345/%21678"))
@@ -368,6 +376,17 @@ describe("sanitizePageUrl", () => {
     ["/phone%21/2026/12/01/23", "/phone%21/:redacted"],
     ["/shop/whatsapp%3A/2026/12/01/23", "/shop/whatsapp%3A/:redacted"],
     ["/phone%21/%2B290/22123/2026/12/01/23", "/phone%21/:redacted"],
+    ["/shop/phone%3A/2026/12/01/2", "/shop/phone%3A/:redacted"],
+    ["/shop/call%21/2026/12/01/2", "/shop/call%21/:redacted"],
+    ["/shop/contact%21/2026/12/01/2", "/shop/contact%21/:redacted"],
+    ["/shop/phone%21%21/2026/12/01/2", "/shop/phone%21%21/:redacted"],
+    ["/shop/phone_number%3A/2026/12/01/2", "/shop/phone_number%3A/:redacted"],
+    ["/shop/telephone-number/2026/12/01/2", "/shop/telephone-number/:redacted"],
+    ["/shop/whatsapp-number/2026/12/01/2", "/shop/whatsapp-number/:redacted"],
+    ["/shop/callback%21/2026/12/01/2", "/shop/callback%21/:redacted"],
+    ["/shop/contact-number%21/2026/12/01/2", "/shop/contact-number%21/:redacted"],
+    ["/shop/mobile/2026/12/01/2", "/shop/mobile/:redacted"],
+    ["/shop/sms/2026/12/01/2", "/shop/sms/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],
   ])("redacts phone-shaped date routes in contact or numeric contexts: %s", (path, expectedPath) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
