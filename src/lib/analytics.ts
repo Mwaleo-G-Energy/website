@@ -95,9 +95,11 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
       Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8)),
     );
     const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(match[0]);
-    const dateIsOnlyAnAttribute = trailingDate && isCalendarDate(
+    const prefixBeforeDate = trailingDate ? match[0].slice(0, trailingDate.index) : "";
+    const modelPrefix = `${value.slice(0, match.index)}${prefixBeforeDate}`;
+    const dateIsOnlyAnAttribute = trailingDate && /[A-Za-z0-9]\+\d{1,3}$/.test(modelPrefix) && isCalendarDate(
       Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
-    ) && match[0].slice(0, trailingDate.index).replace(/\D/g, "").length <= 3;
+    ) && prefixBeforeDate.replace(/\D/g, "").length <= 3;
     if (!isDateOnly && !dateIsOnlyAnAttribute) {
       const dateSuffixIsRoute = trailingDate && isCalendarDate(
         Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
@@ -304,9 +306,11 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const day = decodedPathParts[index + 2]?.part;
       if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
         || !isCalendarDate(Number(year), Number(month), Number(day))) return;
+      const dateParts = decodedPathParts.slice(index, index + 3);
+      if (dateParts.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part)) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
-      for (const part of decodedPathParts.slice(index, index + 3)) {
+      for (const part of dateParts) {
         safeSegments[part.segmentIndex] = pathSegments[part.segmentIndex];
       }
     });

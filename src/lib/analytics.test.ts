@@ -25,6 +25,7 @@ describe("campaignParamsFromSearch", () => {
   it("drops a short explicit international number from campaign text", () => {
     expect(campaignParamsFromSearch("?utm_campaign=%2B290-22123")).toEqual({});
     expect(campaignParamsFromSearch("?utm_campaign=%2B290%2122123")).toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=%2B164-1998-03-12")).toEqual({});
   });
 
   it("drops a date-shaped campaign value when its suffix completes a Kenyan phone", () => {
@@ -208,6 +209,10 @@ describe("sanitizePageUrl", () => {
   it("keeps a safe date after a redacted international phone path", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01");
+    const mixedSegment = sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01%2F0700-000-001");
+    expect(mixedSegment).not.toContain("0700-000-001");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01%2Fprivate%40example.com"))
+      .not.toContain("private");
   });
 
   it.each([
@@ -228,6 +233,11 @@ describe("sanitizePageUrl", () => {
     "/33~1998/03/12~3",
   ])("redacts short and separated explicit international numbers: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each(["/shop/%2B164-1998-03-12", "/shop/%2B134/1998/03/12"])("redacts international numbers before date-shaped values: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
