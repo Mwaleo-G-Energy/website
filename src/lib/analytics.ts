@@ -191,7 +191,7 @@ const isModelDateAttribute = (prefix: string): boolean => {
 };
 
 const isFelicityModelPrefix = (prefix: string): boolean =>
-  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+)?(?:-[a-z0-9]+)?$/i.test(prefix);
+  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:-[a-z0-9]+)?$/i.test(prefix);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
@@ -442,7 +442,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const archiveIsPast = year < now.getUTCFullYear()
         || year === now.getUTCFullYear() && (month < now.getUTCMonth() + 1
           || month === now.getUTCMonth() + 1 && day <= now.getUTCDate());
-      const isAllowedArchiveDate = Boolean(archiveMatch && Number(archiveMatch[1]) === year
+      const isAllowedArchiveDate = Boolean(index === 2 && parts[1]?.toLowerCase() === "archive"
+        && archiveMatch && Number(archiveMatch[1]) === year
         && Number(archiveMatch[2]) === month && Number(archiveMatch[3]) === day && archiveIsPast);
       if (isAllowedArchiveDate) return;
       for (let partIndex = index; partIndex <= date.endIndex; partIndex += 1) {

@@ -367,6 +367,7 @@ describe("sanitizePageUrl", () => {
     "/archive/releases/2026/12/01/2",
     "/archive/releases/2026/12/01/23",
     "/archive/releases/1998/03/12/23",
+    "/archive/2026/12/01/2/releases/2026/12/01/2",
   ])("redacts future or nested archive-shaped phone paths: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toContain(":redacted");
@@ -491,6 +492,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem8~12048-ii-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv-2026-12-01");
   });
 
   it.each([
