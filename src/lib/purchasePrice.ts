@@ -19,7 +19,11 @@ export const cartQuoteHref = (
   lines: Array<{
     productName?: { original?: string | null };
     quantity?: number;
-    descriptionLines?: Array<{ name?: { original?: string | null }; plainText?: { original?: string | null } }>;
+    descriptionLines?: Array<{
+      name?: { original?: string | null };
+      plainText?: { original?: string | null };
+      colorInfo?: { original?: string | null };
+    }>;
   }>,
   whatsappUrl: string | null | undefined = WHATSAPP_URL
 ): string => {
@@ -27,7 +31,7 @@ export const cartQuoteHref = (
   const items = lines.map((line) => {
     const options = line.descriptionLines?.flatMap(description => {
       const name = description.name?.original?.trim();
-      const value = description.plainText?.original?.trim();
+      const value = description.plainText?.original?.trim() || description.colorInfo?.original?.trim();
       return name && value ? [`${name}: ${value}`] : [];
     }) ?? [];
     const details = options.length ? ` (${options.join(", ")})` : "";

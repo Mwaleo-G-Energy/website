@@ -37,6 +37,14 @@ describe("cartQuoteHref", () => {
     expect(text).toContain("Delivery: To be confirmed");
   });
 
+  it("includes Wix colour options in the WhatsApp quote", () => {
+    const href = cartQuoteHref([{
+      productName: { original: "Solar panel" }, quantity: 1,
+      descriptionLines: [{ name: { original: "Colour" }, colorInfo: { original: "Black" } }],
+    }], "https://wa.me/254717338060");
+    expect(new URL(href).searchParams.get("text")).toContain("Solar panel (Colour: Black) (qty 1)");
+  });
+
   it("uses the contact page if no WhatsApp URL is configured", () => {
     expect(cartQuoteHref([], null)).toBe("/contact");
     expect(cartQuoteHref([], "not a URL")).toBe("/contact");

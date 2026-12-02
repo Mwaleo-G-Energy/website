@@ -11,8 +11,8 @@ describe("the hook that keeps the delivery fee in step with the basket", () => {
     expect(source).toContain("whenFeeSyncIdle");
   });
 
-  it("defaults to no Wix delivery fee writes unless checkout is enabled", () => {
-    expect(source).toContain("checkoutEnabled = false");
+  it("requires callers to state whether checkout is enabled before syncing Wix delivery fees", () => {
+    expect(source).toContain("checkoutEnabled: boolean");
   });
 
   it("only returns a fee area for an enabled, loaded checkout", () => {

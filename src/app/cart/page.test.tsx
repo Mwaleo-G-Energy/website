@@ -189,6 +189,15 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not display a delivery fee or selected area price when that fee exceeds the total", () => {
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "300", formattedAmount: "KES 300" } };
+    store.delivery.areas = areas;
+    const html = renderEnabled();
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm delivery/);
+    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).not.toContain("KES 450");
+  });
+
   it("lets the shopper request a quote when a saved delivery area has retired", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     store.delivery.areas = areasFromRates([{ id: "r2", places: "RUNDA", road: "", price: 600 }]);

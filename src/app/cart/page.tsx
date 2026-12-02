@@ -249,7 +249,7 @@ const CartPage = () => {
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
-                    {deliveryLine && !retiredArea && deliveryFee !== null
+                    {deliveryLine && !retiredArea && !invalidDeliveryFee && deliveryFee !== null
                       ? deliveryFee === 0 ? "Free" : deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee)
                       : invalidDeliveryFee ? "Confirm delivery"
                         : freeDelivery ? "Free once you choose an area" : "Choose an area"}
@@ -263,7 +263,7 @@ const CartPage = () => {
               ) : (
                 <div className="flex justify-between text-gray-400 text-xs">
                   <span>Shipping</span>
-                  <span>{checkoutEnabled ? "Calculated at checkout" : "Confirm with your quote"}</span>
+                  <span>Calculated at checkout</span>
                 </div>
               )}
               <div className="flex justify-between text-gray-400 text-xs">
@@ -282,7 +282,7 @@ const CartPage = () => {
                 <DeliveryPicker
                   areas={delivery.areas}
                   selectedLabel={retiredArea ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
-                  selectedPrice={deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
+                  selectedPrice={!invalidDeliveryFee && deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
                   free={freeDelivery}
                   onChosen={async (area) => {
                     await delivery.choose(area);
@@ -312,7 +312,7 @@ const CartPage = () => {
 
             {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (
               <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
-                We could not add the delivery fee online. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                We could not add the delivery fee online. You can continue to checkout, and we will confirm delivery with you on WhatsApp. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 
