@@ -35,7 +35,7 @@ describe("campaignParamsFromSearch", () => {
     expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
   });
 
-  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
     "drops a phone number embedded in campaign text: %s",
     (campaign) => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
@@ -68,6 +68,16 @@ describe("sanitizePageUrl", () => {
   it("keeps safe listing dimensions from homepage filters too", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/?type=off-grid&phase=single&name=private+search"))
       .toBe("https://www.mwaleogreenenergy.co.ke/?search=1&type=off-grid&phase=single");
+  });
+
+  it("keeps approved ad click IDs for conversion attribution", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1&email=private%40example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1");
+  });
+
+  it("drops phone-shaped values from price filter URLs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=0717%20338%20060&max=254717338060"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {
