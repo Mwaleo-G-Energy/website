@@ -85,6 +85,7 @@ type CartLine = {
   customLineItem?: boolean;
   catalogReference?: { catalogItemId?: string | null };
   price?: { amount?: string | null; formattedAmount?: string | null };
+  lineItemPrice?: { amount?: string | null };
   priceUndetermined?: boolean | null;
   quantity?: number | null;
 };
@@ -121,11 +122,14 @@ export function cartMerchandiseSubtotal(lines: CartLine[], subtotal: string | nu
 
   const products = lines.filter(line => !isDeliveryLine(line));
   if (products.length === 0) return null;
-  const amounts = products.map(cartAmount);
+  const amounts = products.map(line => moneyAmount(line.lineItemPrice?.amount) ?? cartAmount(line));
   if (amounts.some(amount => amount === null)) return null;
   const quantities = products.map(line => line.quantity);
   if (quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) return null;
-  const merchandise = products.reduce<number>((sum, line, index) => sum + (amounts[index] ?? 0) * (line.quantity ?? 0), 0);
+  const merchandise = products.reduce<number>((sum, line, index) => {
+    const extended = moneyAmount(line.lineItemPrice?.amount);
+    return sum + (extended ?? (amounts[index] ?? 0) * (line.quantity ?? 0));
+  }, 0);
   return Number.isFinite(merchandise) ? merchandise : null;
 }
 
@@ -243,7 +247,9 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
 
   const options = await delivery?.loadOptions();
   let areas = options?.enabled ? options.areas : undefined;
-  if (delivery?.unavailable && refreshed.lineItems.filter(isCartV2DeliveryLine).length > 1) areas = undefined;
+  const savedFees = refreshed.lineItems.filter(isCartV2DeliveryLine);
+  if (delivery?.unavailable && savedFees.length > 0 && (savedFees.length > 1
+    || !areas || savedFees.some(fee => !areas?.some(area => deliveryLineName(area) === fee.name?.original)))) areas = undefined;
   let required = Boolean(areas && !delivery?.unavailable);
   let fee = areas ? cartDelivery(refreshed.lineItems, areas, required) : null;
   const previousFee = delivery?.displayedFee === undefined ? fee?.charged : moneyAmount(delivery.displayedFee);

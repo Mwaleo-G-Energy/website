@@ -156,6 +156,12 @@ describe("prices for checkout", () => {
     expect(cartMerchandiseSubtotal([product], undefined)).toBe(7000);
   });
 
+  it("uses Wix's extended line price before falling back to unit price times quantity", () => {
+    const discounted = { price: { amount: "3500" }, lineItemPrice: { amount: "6499.99" }, quantity: 2 };
+    expect(cartMerchandiseSubtotal([discounted], undefined)).toBe(6499.99);
+    expect(cartMerchandiseSubtotal([{ price: { amount: "3500" }, quantity: 2 }], undefined)).toBe(7000);
+  });
+
   it("withholds a fee amount when Wix marks the price undetermined", () => {
     const product = { price: { amount: "3500" } };
     const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 1, priceUndetermined: true };
@@ -301,6 +307,18 @@ describe("checkout from an existing cart", () => {
     expect(cleanupDelivery.remove).toHaveBeenCalledWith(["fee", "fee-2"]);
   });
 
+  it("removes one retired saved fee when the replacement area is unavailable", async () => {
+    const retiredFee = { ...fee, name: { original: "Delivery: Old area" } };
+    const options = delivery(vi.fn(async (_area: typeof area) => {}), true);
+    const fetch = wix(cart([paid, retiredFee]), cart([paid]), cart([paid]));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(fetch, create, options)).resolves.toEqual(created);
+    expect(options.choose).not.toHaveBeenCalled();
+    expect(options.remove).toHaveBeenCalledExactlyOnceWith(["fee"]);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
   it("holds the redirect when the cart revision changes even if the current items match", async () => {
     const fetch = wix(cart([paid], { revision: "12" }), cart([paid], { revision: "14" }));
     await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Cart changed before checkout.");
@@ -387,11 +405,11 @@ describe("checkout from an existing cart", () => {
     expect(choose).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("rejects an outdated delivery area in the refreshed cart when delivery is unavailable: %s", async (unavailable) => {
+  it("asks for a current area when a retired fee remains and delivery is available", async () => {
     const fetch = wix(cart([paid, { ...fee, name: { original: "Delivery: Retired area" } }]));
     const choose = vi.fn();
     const create = vi.fn(async () => created);
-    await expect(createPricedCheckout(fetch, create, delivery(choose, unavailable)))
+    await expect(createPricedCheckout(fetch, create, delivery(choose)))
       .rejects.toMatchObject({
         message: "Choose a current delivery area before checking out.",
         areas: [area],
