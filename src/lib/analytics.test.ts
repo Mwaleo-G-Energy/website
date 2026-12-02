@@ -165,6 +165,14 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
+    "/%2B33/1998/03/12/3",
+    "/00/33/1998/03/12/3",
+  ])("redacts international phone numbers split across date-shaped path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/07/2001/01/23",
     "https://www.mwaleogreenenergy.co.ke/shop/07/20010123",
     "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%8B000%E2%80%8B001",
