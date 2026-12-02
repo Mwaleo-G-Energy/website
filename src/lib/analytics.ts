@@ -20,7 +20,7 @@ type AnalyticsWindow = Window & {
   __mwaleoAnalyticsMeasurementId?: string;
 };
 
-const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
+export const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
 
 const isCalendarDate = (year: number, month: number, day: number): boolean => {
   const date = new Date(Date.UTC(year, month - 1, day));
@@ -34,13 +34,13 @@ const containsPhoneNumber = (value: string): boolean => {
     ];
     return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
   });
-  return /(?<!\d)\d(?:[\s()+./_-]*\d){8,}(?!\d)/.test(withoutDates);
+  return /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  if (!value || value.length > 100 || /@|https?:/i.test(value) || containsPhoneNumber(value)) return undefined;
+  if (!value || value.length > 100 || /@|https?:/i.test(value)) return undefined;
   const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  return cleaned || undefined;
+  return cleaned && !containsPhoneNumber(cleaned) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
@@ -58,12 +58,28 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const pathname = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id");
+    const pathname = url.pathname
+      .replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id")
+      .split("/")
+      .map((segment) => {
+        let decoded: string;
+        try {
+          decoded = decodeURIComponent(segment);
+        } catch {
+          decoded = segment;
+        }
+        return /@/.test(decoded) || containsPhoneNumber(decoded) ? ":redacted" : segment;
+      })
+      .join("/");
     const campaigns = campaignParamsFromSearch(url.search);
     const query = new URLSearchParams();
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
     if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
+    for (const key of ["gclid", "gbraid", "wbraid", "srsltid"] as const) {
+      const clickId = url.searchParams.get(key);
+      if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId) && !containsPhoneNumber(clickId)) query.set(key, clickId);
+    }
     if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
       const search = url.searchParams;
       if (search.get("name")?.trim()) query.set("search", "1");
@@ -80,8 +96,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         query.set("sort", sort);
       }
       for (const key of ["min", "max"] as const) {
-        const amount = search.get(key)?.replace(/[ ,]/g, "");
-        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount)) query.set(key, amount);
+        const rawAmount = search.get(key);
+        const amount = rawAmount?.replace(/[ ,]/g, "");
+        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && !containsPhoneNumber(amount.split(".")[0])) query.set(key, amount);
       }
       const page = search.get("page");
       if (page && /^\d{1,5}$/.test(page) && Number(page) > 0) query.set("page", String(Number(page)));

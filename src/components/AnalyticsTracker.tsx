@@ -3,7 +3,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import Script from "next/script";
-import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, sanitizePageUrl, shouldTrackPageView, trackAnalyticsEvent, trackPageView } from "@/lib/analytics";
+import { enquiryEventForHref, GA_MEASUREMENT_ID, initializeAnalytics, sanitizePageUrl, shouldTrackPageView, trackAnalyticsEvent, trackPageView, validMeasurementId } from "@/lib/analytics";
 
 type AnalyticsTrackerProps = { measurementId?: string };
 
@@ -14,7 +14,7 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
   const previousPage = useRef<string>();
 
   useEffect(() => {
-    if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;
+    if (!validMeasurementId(measurementId)) return;
     initializeAnalytics(measurementId);
     const pageUrl = window.location.href;
     const sanitizedPageUrl = sanitizePageUrl(pageUrl);
@@ -24,7 +24,7 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
   }, [measurementId, pathname, search]);
 
   useEffect(() => {
-    if (!/^G-[A-Z\d]+$/i.test(measurementId)) return;
+    if (!validMeasurementId(measurementId)) return;
     const onClick = (event: MouseEvent) => {
       if (event.defaultPrevented) return;
       if (event.type === "auxclick" && event.button !== 1) return;
@@ -44,7 +44,7 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
     };
   }, [measurementId]);
 
-  if (!/^G-[A-Z\d]+$/i.test(measurementId)) return null;
+  if (!validMeasurementId(measurementId)) return null;
   return (
     <>
       <Script src={`https://www.googletagmanager.com/gtag/js?id=${measurementId}`} strategy="afterInteractive" />
