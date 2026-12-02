@@ -2,6 +2,7 @@ import { deliveryLineName, formatKes, hasFreeCartV2Delivery, isCartV2DeliveryLin
 import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableError, type DeliveryOptions } from "./deliveryClient";
 import { whenFeeSyncIdle } from "./feeSync";
 import { WHATSAPP_URL } from "./contact";
+import { wellFormed } from "./whatsappOrder";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
 export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
@@ -9,16 +10,16 @@ export const checkoutEnabledFromSetting = (value: string | undefined): boolean =
 export const isCheckoutEnabled = (): boolean => checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
 
 export function deliveryFeeAmount(value: string | number | undefined | null): number | null {
-  if (value == null || (typeof value === "string" && value.trim() === "")) return null;
-  if (typeof value === "string" && !/^\d+(?:\.\d+)?$/.test(value.trim())) return null;
-  const amount = Number(value);
-  return Number.isFinite(amount) && amount >= 0 ? amount : null;
+  return moneyAmount(value);
 }
 
 export const cartQuoteHref = (
   lines: Array<{
     productName?: { original?: string | null };
     quantity?: number;
+    url?: string | { url?: string | null };
+    price?: { amount?: string | null; formattedAmount?: string | null };
+    priceUndetermined?: boolean | null;
     descriptionLines?: Array<{
       name?: { original?: string | null };
       plainText?: { original?: string | null };
@@ -35,14 +36,17 @@ export const cartQuoteHref = (
       return name && value ? [`${name}: ${value}`] : [];
     }) ?? [];
     const details = options.length ? ` (${options.join(", ")})` : "";
-    return `- ${line.productName?.original || "Solar product"}${details} (qty ${line.quantity ?? 1})`;
+    const amount = line.priceUndetermined ? null : positivePrice(line.price?.amount);
+    const price = amount === null ? "Price on request" : line.price?.formattedAmount || formatKes(amount);
+    const page = (typeof line.url === "string" ? line.url : line.url?.url)?.trim();
+    return "- " + (line.productName?.original || "Solar product") + details + " (qty " + (line.quantity ?? 1) + "; " + price + ")" + (page ? "\n" + page : "");
   }).join("\n");
-  const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
+  const quote = `Hello Mwaleo Green Energy, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
   try {
     const url = new URL(whatsappUrl);
     url.searchParams.delete("text");
-    const base = url.toString();
-    return `${base}${url.search ? "&" : "?"}text=${encodeURIComponent(quote)}`;
+    const base = `${url.origin}${url.pathname}${url.search}`;
+    return `${base}${url.search ? "&" : "?"}text=${encodeURIComponent(wellFormed(quote))}${url.hash}`;
   } catch {
     return "/contact";
   }

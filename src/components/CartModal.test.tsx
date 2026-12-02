@@ -90,6 +90,18 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("shows the Wix subtotal and keeps checkout available when delivery fees are off", () => {
+    state.delivery = { enabled: false, loaded: true, unavailable: false };
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "500", formattedAmount: "KES 500" } }],
+      subtotal: { amount: "4000", formattedAmount: "KES 4,000" },
+    };
+    const html = render(true);
+    expect(html).toContain("KES 4,000");
+    expect(html).toMatch(/<button[^>]*>Checkout<\/button>/);
+    expect(html).not.toContain("KES NaN");
+  });
+
   it("shows only one quote message for an unpriced item and an invalid delivery fee", () => {
     state.cart = {
       lineItems: [

@@ -41,11 +41,14 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = delivery.enabled && Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
-  const subtotalLabel = invalidDeliveryFee
+  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
+  const subtotalLabel = checkoutEnabled && !delivery.enabled
+    ? cart.subtotal?.formattedAmount
+    : invalidDeliveryFee
     ? "Confirm with your quote"
     : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = checkoutEnabled && delivery.enabled && !invalidDeliveryFee ? feeAmount : null;
+  const displayedFee = checkoutEnabled && feeAmount !== null
+    && !invalidDeliveryFee ? feeAmount : null;
 
   const handleCheckout = async () => {
     if (!checkoutEnabled) return;
@@ -54,7 +57,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       setCheckoutError(QUOTE_CART_NOTICE);
       return;
     }
-    if (invalidDeliveryFee) {
+    if (delivery.enabled && invalidDeliveryFee) {
       setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
@@ -246,9 +249,14 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
-              {checkoutEnabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
+              {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-gray-600">
                   Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                </p>
+              )}
+              {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
+                <p role="status" className="text-xs text-gray-600">
+                  The saved delivery line will be checked before checkout.
                 </p>
               )}
 
@@ -262,7 +270,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 {checkoutEnabled ? (
                   <button
                     className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isLoading || !delivery.loaded || !pricedCart || invalidDeliveryFee}
+                    disabled={isLoading || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee)}
                     onClick={handleCheckout}
                   >
                     {isLoading ? "Loading..." : "Checkout"}

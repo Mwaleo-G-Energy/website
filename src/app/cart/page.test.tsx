@@ -68,6 +68,18 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).not.toContain("Delivery needs confirmation.");
   });
 
+  it("does not show a NaN or negative subtotal for a stale fee when delivery is off", () => {
+    store.cart = {
+      lineItems: [product, delivery],
+      subtotal: { amount: "300", formattedAmount: "KES 300" },
+    };
+    const html = renderEnabled();
+    expect(html).toContain("KES 300");
+    expect(html).not.toContain("KES NaN");
+    expect(html).not.toContain("KES -150");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
 });
 
 describe("Cart page when delivery fees are on", () => {

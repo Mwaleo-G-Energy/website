@@ -17,13 +17,16 @@ describe("checkout launch setting", () => {
 describe("cartQuoteHref", () => {
   it("starts a WhatsApp quote with cart product names and quantities", () => {
     const href = cartQuoteHref([
-      { productName: { original: "Felicity IVEM6048-II" }, quantity: 2 },
+      { productName: { original: "Felicity IVEM6048-II" }, quantity: 2, price: { amount: "3500", formattedAmount: "KES 3,500" }, url: { url: "https://www.mwaleogreenenergy.co.ke/ivem6048-ii" } },
       { productName: { original: "48V battery" }, quantity: 1 },
     ], "https://wa.me/254717338060");
     const url = new URL(href);
     expect(url.origin + url.pathname).toBe("https://wa.me/254717338060");
-    expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2)");
-    expect(url.searchParams.get("text")).toContain("48V battery (qty 1)");
+    expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2; KES 3,500)");
+    expect(url.searchParams.get("text")).toContain("KES 3,500");
+    expect(url.searchParams.get("text")).toContain("https://www.mwaleogreenenergy.co.ke/ivem6048-ii");
+    expect(url.searchParams.get("text")).toContain("Hello Mwaleo Green Energy");
+    expect(url.searchParams.get("text")).toContain("48V battery (qty 1; Price on request)");
     expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
     expect(href).toContain("%20");
     expect(href).not.toContain("+");
@@ -35,7 +38,7 @@ describe("cartQuoteHref", () => {
       descriptionLines: [{ name: { original: "Capacity" }, plainText: { original: "8 kW" } }],
     }], "https://wa.me/254717338060");
     const text = new URL(href).searchParams.get("text");
-    expect(text).toContain("Hybrid inverter (Capacity: 8 kW) (qty 1)");
+    expect(text).toContain("Hybrid inverter (Capacity: 8 kW) (qty 1; Price on request)");
     expect(text).toContain("Delivery: To be confirmed");
   });
 
@@ -44,12 +47,18 @@ describe("cartQuoteHref", () => {
       productName: { original: "Solar panel" }, quantity: 1,
       descriptionLines: [{ name: { original: "Colour" }, colorInfo: { original: "Black" } }],
     }], "https://wa.me/254717338060");
-    expect(new URL(href).searchParams.get("text")).toContain("Solar panel (Colour: Black) (qty 1)");
+    expect(new URL(href).searchParams.get("text")).toContain("Solar panel (Colour: Black) (qty 1; Price on request)");
   });
 
   it("uses the contact page if no WhatsApp URL is configured", () => {
     expect(cartQuoteHref([], null)).toBe("/contact");
     expect(cartQuoteHref([], "not a URL")).toBe("/contact");
+  });
+
+  it("keeps a WhatsApp quote available when a product name has a broken surrogate", () => {
+    const href = cartQuoteHref([{ productName: { original: String.fromCharCode(0xd800) } }], "https://wa.me/254717338060");
+    expect(href).toContain("wa.me/254717338060");
+    expect(new URL(href).searchParams.get("text")).toContain("\uFFFD");
   });
 
   it("adds the quote message when the WhatsApp URL already has a query", () => {
