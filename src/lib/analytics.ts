@@ -28,7 +28,7 @@ const isCalendarDate = (year: number, month: number, day: number): boolean => {
     && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 };
 
-const startsInsideCalendarYear = (value: string, index: number): boolean => {
+const matchesOnlyCalendarDate = (value: string, start: number, end: number): boolean => {
   const dates = /(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g;
   let date: RegExpExecArray | null;
   while ((date = dates.exec(value)) !== null) {
@@ -36,7 +36,7 @@ const startsInsideCalendarYear = (value: string, index: number): boolean => {
       ? date[0].split(/[-/]/).map(Number)
       : [Number(date[0].slice(0, 4)), Number(date[0].slice(4, 6)), Number(date[0].slice(6, 8))];
     if (parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2])
-      && index >= date.index && index < date.index + 4) return true;
+      && start >= date.index && start < date.index + 4 && end <= date.index + date[0].length) return true;
   }
   const versionDates = /(?<![A-Za-z0-9])v(\d{4})[-/](\d{2})[-/](\d{2})(?![A-Za-z0-9])/gi;
   let versionDate: RegExpExecArray | null;
@@ -44,7 +44,8 @@ const startsInsideCalendarYear = (value: string, index: number): boolean => {
     const year = Number(versionDate[1]);
     const month = Number(versionDate[2]);
     const day = Number(versionDate[3]);
-    if (isCalendarDate(year, month, day) && index >= versionDate.index + 1 && index < versionDate.index + 5) return true;
+    if (isCalendarDate(year, month, day) && start >= versionDate.index + 1 && start < versionDate.index + 5
+      && end <= versionDate.index + versionDate[0].length) return true;
   }
   return false;
 };
@@ -60,13 +61,14 @@ const containsPhoneNumber = (value: string): boolean => {
 };
 
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
-const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){9}|0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0${kenyanPhoneSeparator}0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0(?:${kenyanPhoneSeparator}\d){9}|1${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){7}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|2${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
+const fixedAreaCode = String.raw`(?:2${kenyanPhoneSeparator}0|4${kenyanPhoneSeparator}[0-6]|5${kenyanPhoneSeparator}\d|6${kenyanPhoneSeparator}(?:[0-24]|[6-9]))`;
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){9}|0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0${kenyanPhoneSeparator}0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|0${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|0(?:${kenyanPhoneSeparator}\d){9}|1${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){7}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
   let match: RegExpExecArray | null;
   while ((match = kenyanPhonePattern.exec(value)) !== null) {
-    if (!startsInsideCalendarYear(value, match.index)) {
+    if (!matchesOnlyCalendarDate(value, match.index, match.index + match[0].length)) {
       kenyanPhonePattern.lastIndex = 0;
       return true;
     }
@@ -81,7 +83,7 @@ const overlapsKenyanPhoneNumber = (value: string, start: number, end: number): b
   while ((match = kenyanPhonePattern.exec(value)) !== null) {
     const matchEnd = match.index + match[0].length;
     kenyanPhonePattern.lastIndex = match.index + 1;
-    if (startsInsideCalendarYear(value, match.index)) continue;
+    if (matchesOnlyCalendarDate(value, match.index, matchEnd)) continue;
     if (match.index < end && matchEnd > start) return true;
   }
   return false;
@@ -111,9 +113,9 @@ const decodePathSegment = (value: string): string => {
 
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
-  if (containsPhoneNumber(integer)) return true;
+  if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
   return decimal !== undefined
-    && integer.length >= 7
+    && integer.length + decimal.length >= 8
     && containsKenyanPhoneNumber(`${integer}${decimal}`);
 };
 
@@ -152,7 +154,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     let match: RegExpExecArray | null;
     while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
       phonePattern.lastIndex = match.index + 1;
-      if (startsInsideCalendarYear(pathnameForPrivacyCheck, match.index)) continue;
+      if (matchesOnlyCalendarDate(pathnameForPrivacyCheck, match.index, match.index + match[0].length)) continue;
       if (!match[0].includes("/")) continue;
       const matchStart = match.index;
       const matchEnd = matchStart + match[0].length;
