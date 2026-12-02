@@ -29,7 +29,7 @@ const isCalendarDate = (year: number, month: number, day: number): boolean => {
 };
 
 const parseCalendarDateSegment = (value: string): [number, number, number] | undefined => {
-  const separated = /^[^A-Za-z0-9]*(\d{4})[-/](\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(value);
+  const separated = /^[^A-Za-z0-9]*(\d{4})[-/](\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)*[^A-Za-z0-9]*$/.exec(value);
   const compact = /^[^A-Za-z0-9]*(\d{4})(\d{2})(\d{2})[^A-Za-z0-9]*$/.exec(value);
   const match = separated ?? compact;
   if (!match) return undefined;
@@ -46,21 +46,21 @@ const calendarDatePathAt = (parts: string[], index: number): CalendarDatePathMat
   const versionYear = /^v[^A-Za-z0-9]*(\d{4})[^A-Za-z0-9]*$/i.exec(parts[index] ?? "");
   const year = plainYear ? Number(plainYear[1]) : versionYear ? Number(versionYear[1]) : undefined;
   if (year !== undefined) {
-    const monthDay = /^[^A-Za-z0-9]*(\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+    const monthDay = /^[^A-Za-z0-9]*(\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)*[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
     if (monthDay) {
       const date: [number, number, number] = [year, Number(monthDay[1]), Number(monthDay[2])];
       if (isCalendarDate(...date)) return { date, endIndex: index + 2 };
     }
     const monthMatch = /^[^A-Za-z0-9]*(\d{2})[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
     const month = monthMatch ? Number(monthMatch[1]) : undefined;
-    const dayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 2] ?? "");
+    const dayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)*[^A-Za-z0-9]*$/.exec(parts[index + 2] ?? "");
     const day = dayMatch ? Number(dayMatch[1]) : undefined;
     if (month !== undefined && day !== undefined && isCalendarDate(year, month, day)) {
       return { date: [year, month, day], endIndex: index + 3 };
     }
   }
   const yearMonth = /^[^A-Za-z0-9]*(\d{4})[-/](\d{2})[^A-Za-z0-9]*$/.exec(parts[index] ?? "");
-  const trailingDayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+  const trailingDayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)*[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
   const trailingDay = trailingDayMatch ? Number(trailingDayMatch[1]) : undefined;
   if (yearMonth && trailingDay !== undefined) {
     const date: [number, number, number] = [Number(yearMonth[1]), Number(yearMonth[2]), trailingDay];
@@ -197,12 +197,14 @@ const isFelicitySkuPrefix = (prefix: string): boolean =>
   /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam|ivdm|ivbm|lpbf|lpba|fls|flh|flb|fla|pvcb|btcb)\d+[a-z0-9]*(?:[-~][a-z0-9]+)*$/i.test(prefix)
   && (prefix.match(/\d/g)?.length ?? 0) <= 9;
 
-const isDatedProductPrefix = (prefix: string): boolean =>
+const isDatedProductPrefix = (prefix: string): boolean => !hasUnsafeModelDateContext(prefix) && (
   isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
   || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
     && (prefix.match(/\d/g)?.length ?? 0) <= 8)
   || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix)
-  || /(?:^|[._/-])\d+(?:\.\d+)?kw[-_](?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix);
+  || /(?:^|[._/-])\d+(?:\.\d+)?kw[-_](?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix)
+  || /(?:^|[._/-])solar[-_](?:12|24|48)(?:v)?$/i.test(prefix)
+);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
@@ -332,6 +334,9 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const decoded = decodePathSegment(value);
   if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
+  const datedProduct = /^(.*?)[._/-](\d{4})-(\d{2})-(\d{2})$/.exec(decoded);
+  if (datedProduct && isCalendarDate(Number(datedProduct[2]), Number(datedProduct[3]), Number(datedProduct[4]))
+    && isDatedProductPrefix(datedProduct[1])) return cleaned || undefined;
   const possiblePlus = decoded.replace(/(^|[^A-Za-z0-9])\s*(?=\d(?:[^A-Za-z0-9]*\d){7,14}(?!\d))/g, "$1+");
   const containsPrivateNumber = (candidate: string): boolean =>
     containsPhoneNumber(candidate) || containsKenyanPhoneNumber(candidate) || containsInternationalPhoneNumber(candidate);
@@ -448,7 +453,23 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const date = calendarDatePathAt(parts, index);
       if (!date) return;
       const dateDigits = parts.slice(index, date.endIndex).join("").replace(/\D/g, "").length;
-      const suffix = parts[date.endIndex] ?? "";
+      let suffixEndIndex = date.endIndex;
+      let suffixDigits = 0;
+      while (suffixEndIndex < parts.length) {
+        if (calendarDatePathAt(parts, suffixEndIndex)) break;
+        const suffixPart = parts[suffixEndIndex] ?? "";
+        const digitCount = suffixPart.replace(/\D/g, "").length;
+        if (digitCount > 0 && !/[\p{L}\p{N}]/u.test(suffixPart.replace(/\d/g, ""))) {
+          suffixDigits += digitCount;
+          suffixEndIndex += 1;
+          continue;
+        }
+        if (!/[\p{L}\p{N}]/u.test(suffixPart)) {
+          suffixEndIndex += 1;
+          continue;
+        }
+        break;
+      }
       let firstNumericPrefix = index;
       let prefixDigits = 0;
       while (firstNumericPrefix > 0) {
@@ -475,7 +496,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         && (phoneContextDateSegments.has(previousSegmentIndex) || previousPartDigits >= 4);
       const numberLikeDatePrefix = prefixDigits > 0 && prefixDigits + dateDigits >= 9
         && !priorPhoneRedacted && !isDatedProductPrefix(precedingPath);
-      if (!numberLikeDatePrefix && (!/^\d{1,3}$/.test(suffix) || dateDigits + suffix.length < 9)) return;
+      const numberLikeDateRoute = dateDigits + suffixDigits >= 9;
+      if (!numberLikeDatePrefix && !numberLikeDateRoute) return;
       const archiveMatch = rawCanonicalArchiveRoute
         ? /^\/archive\/(\d{4})\/(\d{2})\/(\d{2})\/\d{1,3}(?:\/|$)/i.exec(url.pathname)
         : null;
@@ -488,8 +510,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         && archiveMatch && Number(archiveMatch[1]) === year
         && Number(archiveMatch[2]) === month && Number(archiveMatch[3]) === day && archiveIsPast);
       if (isAllowedArchiveDate) return;
-      const lastRedactedPart = numberLikeDatePrefix && /^\d{1,3}$/.test(suffix)
-        ? date.endIndex : numberLikeDatePrefix ? date.endIndex - 1 : date.endIndex;
+      const lastRedactedPart = suffixDigits > 0 ? suffixEndIndex - 1 : date.endIndex - 1;
       for (let partIndex = firstNumericPrefix; partIndex <= lastRedactedPart; partIndex += 1) {
         const segmentIndex = decodedPathParts[partIndex]?.segmentIndex;
         if (segmentIndex === undefined) continue;

@@ -20,6 +20,12 @@ describe("campaignParamsFromSearch", () => {
   it("keeps date-based campaign names while dropping phone-number values", () => {
     expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01&utm_source=254717338060"))
       .toEqual({ campaign_name: "winter-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=solar-24-2026-12-01"))
+      .toEqual({ campaign_name: "solar-24-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=solar-12-2026-12-01"))
+      .toEqual({ campaign_name: "solar-12-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=battery-48-2026-12-01"))
+      .toEqual({ campaign_name: "battery-48-2026-12-01" });
   });
 
   it("drops a short explicit international number from campaign text", () => {
@@ -380,6 +386,20 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
+    ["/shop/archive/1998/03/12//123", "/shop/archive/:redacted"],
+    ["/shop/1998/03/12//123", "/shop/:redacted"],
+    ["/shop/1998/03/12/3456", "/shop/:redacted"],
+    ["/shop/1998/03/12-4", "/shop/:redacted"],
+    ["/shop/1998%2F03%2F12%2F1%2023", "/shop/:redacted"],
+    ["/shop/1998/03/12/1%2023", "/shop/:redacted"],
+    ["/shop/1998/03/12/12-3", "/shop/:redacted"],
+    ["/shop/1998/03/12-123", "/shop/:redacted"],
+  ])("redacts long or separated phone-shaped date suffixes: %s", (path, expectedPath) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
+      .toBe(`https://www.mwaleogreenenergy.co.ke${expectedPath}`);
+  });
+
+  it.each([
     ["/call/phone/2026/12/01/2", "/call/phone/:redacted"],
     ["/shop/1/2026/12/01/23", "/shop/:redacted"],
     ["/shop/phone%2F2026/12/01/2", "/shop/:redacted"],
@@ -512,6 +532,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/home-backup-kit-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/3kw-home-backup-kit-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/3kw-home-backup-kit-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/battery-48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/battery-48-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-solar-ivem-6048-ii-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-solar-ivem-6048-ii-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii-felicity-solar-2026-12-01"))
