@@ -98,7 +98,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const month = Number(dateSuffix[2]);
     const day = Number(dateSuffix[3]);
     const precedingSegment = value.slice(0, dateSuffix.index).replace(/\/$/, "").split("/").at(-1) ?? "";
-    if (/^\d+$/.test(precedingSegment) || /^(?:call|phone|tel|telephone|whatsapp|contact)$/i.test(precedingSegment)) continue;
+    if (/^\d+$/.test(precedingSegment) || hasPhoneContextLabel(precedingSegment)) continue;
     if (isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
       && end <= dateSuffix.index + dateSuffix[0].length) return true;
   }
@@ -174,7 +174,7 @@ const hasUnsafeModelDateContext = (value: string): boolean =>
   /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
 
 const hasPhoneContextLabel = (value: string): boolean =>
-  /(?:^|\/)(?:call(?:-me|\.me)?|callback|callus|phone(?:[-_]number)?|tel(?:ephone)?(?::)?|whatsapp!?|contact(?:[-_]number|-us)?|wa(?:\.me)?)(?:\/|$)/i.test(value);
+  /(?:^|\/)(?:call(?:-me|\.me)?|callback|callus|phone(?:[-_]number)?!?|tel(?:ephone)?[:!]?|whatsapp[:!]?|contact(?:[-_]number|-us)?|wa(?:\.me)?)(?:\/|$)/i.test(value);
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -381,8 +381,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!date) return;
       const precedingContext = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       if (!hasPhoneContextLabel(precedingContext)) return;
-      const suffix = decodedPathParts[date.endIndex];
-      const last = /^\d{1,3}$/.test(suffix?.part ?? "") ? date.endIndex + 1 : date.endIndex;
+      let last = date.endIndex;
+      while (/\d/.test(decodedPathParts[last]?.part ?? "")) last += 1;
       const firstSegment = decodedPathParts[index]?.segmentIndex ?? 0;
       const lastSegment = decodedPathParts[last - 1]?.segmentIndex ?? firstSegment;
       for (let segment = firstSegment; segment <= lastSegment; segment += 1) {

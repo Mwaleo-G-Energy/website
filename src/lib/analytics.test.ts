@@ -364,6 +364,10 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone/v2026/12/01", "/shop/phone/:redacted"],
     ["/shop/phone/2026/12/01!2", "/shop/phone/:redacted"],
     ["/shop/phone/2026/12/01!/2", "/shop/phone/:redacted"],
+    ["/shop/phone/1998/03/12/12345", "/shop/phone/:redacted"],
+    ["/phone%21/2026/12/01/23", "/phone%21/:redacted"],
+    ["/shop/whatsapp%3A/2026/12/01/23", "/shop/whatsapp%3A/:redacted"],
+    ["/phone%21/%2B290/22123/2026/12/01/23", "/phone%21/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],
   ])("redacts phone-shaped date routes in contact or numeric contexts: %s", (path, expectedPath) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
