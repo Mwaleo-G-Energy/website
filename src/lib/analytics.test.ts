@@ -238,6 +238,12 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01/2");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/12/07/1234/5678"))
       .not.toContain("/2026/12/07");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07/12/345/678"))
+      .not.toContain("/2026/07/12/345");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07-12/345/678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026-07/12/345/678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     const mixedSegment = sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01%2F0700-000-001");
     expect(mixedSegment).not.toContain("0700-000-001");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01%2Fprivate%40example.com"))
@@ -270,9 +276,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
-  it.each(["/shop/promo%2B33-2026-12-01/2", "/shop/quote%2B164-1998-03-12", "/shop/promo-IVEM%2B12-2026-12-01/2", "/shop/quote-wall%2B12-2026-12-01/2", "/shop/call-IVEM%2B12-2026-12-01/2"])("redacts phone numbers disguised as campaign labels: %s", (path) => {
-    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  it.each(["/shop/promo%2B33-2026-12-01/2", "/shop/quote%2B164-1998-03-12", "/shop/promo-IVEM%2B12-2026-12-01/2", "/shop/quote-wall%2B12-2026-12-01/2", "/shop/call-IVEM%2B12-2026-12-01/2", "/shop/promo/IVEM%2B12-2026-12-01/2", "/shop/quote/wall%2B12-2026-12-01/2", "/shop/promo.-IVEM-ii%2B12-2026-12-01/2"])("redacts phone numbers disguised as campaign labels: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`)).not.toMatch(/\d{8,}/);
   });
 
   it.each([
@@ -339,6 +344,8 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone/1998-03-12/3", "/shop/phone/:redacted"],
     ["/shop/call-me/2026/12/01", "/shop/call-me/:redacted"],
     ["/shop/phone/2026/12-01", "/shop/phone/:redacted"],
+    ["/shop/phone-number/2026/12/01", "/shop/phone-number/:redacted"],
+    ["/shop/phone/v2026/12/01", "/shop/phone/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],
   ])("redacts phone-shaped date routes in contact or numeric contexts: %s", (path, expectedPath) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))

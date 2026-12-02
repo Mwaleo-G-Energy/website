@@ -42,7 +42,9 @@ type CalendarDatePathMatch = { date: [number, number, number]; endIndex: number 
 const calendarDatePathAt = (parts: string[], index: number): CalendarDatePathMatch | undefined => {
   const single = parseCalendarDateSegment(parts[index] ?? "");
   if (single) return { date: single, endIndex: index + 1 };
-  const year = /^\d{4}$/.test(parts[index] ?? "") ? Number(parts[index]) : undefined;
+  const plainYear = /^\d{4}$/.test(parts[index] ?? "") ? Number(parts[index]) : undefined;
+  const versionYear = /^v(\d{4})$/i.exec(parts[index] ?? "");
+  const year = plainYear ?? (versionYear ? Number(versionYear[1]) : undefined);
   if (year !== undefined) {
     const monthDay = /^(\d{2})[-/](\d{2})$/.exec(parts[index + 1] ?? "");
     if (monthDay) {
@@ -158,12 +160,15 @@ const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)\+(\d{1,3})$/.exec(prefix);
   const label = prefix.slice(0, prefix.lastIndexOf("+")).toLowerCase();
   return Boolean(match && ["12", "24", "48"].includes(match[2])
-    && /(?:^|[-_])(?:ivem|ivcm|ivgm|ivam|solar[-_]kit|wall)(?:[-_]|$)/i.test(label)
-    && !/(?:^|[-_])(?:promo|quote|call|callback|callus|tel|telephone|phone|whatsapp|contact|wa)(?:[-_]|$)/i.test(label));
+    && /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam|solar[-_]kit|wall)(?:[._/-]|$)/i.test(label)
+    && !hasUnsafeModelDateContext(label));
 };
 
+const hasUnsafeModelDateContext = (value: string): boolean =>
+  /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel|telephone|phone|whatsapp|contact|wa)(?:[\/._-]|$)/i.test(value);
+
 const hasPhoneContextLabel = (value: string): boolean =>
-  /(?:^|\/)(?:call|call-me|callback|callus|call\.me|phone|tel|telephone|whatsapp|contact|contact-us|wa)(?:\/|$)/i.test(value);
+  /(?:^|\/)(?:call|call-me|callback|callus|call\.me|phone(?:-number)?|tel|telephone|whatsapp|contact|contact-us|wa)(?:\/|$)/i.test(value);
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -217,6 +222,17 @@ const overlapsKenyanPhoneNumber = (value: string, start: number, end: number): b
     kenyanPhonePattern.lastIndex = match.index + 1;
     if (matchesOnlyCalendarDate(value, match.index, matchEnd)) continue;
     if (match.index < end && matchEnd > start) return true;
+  }
+  return false;
+};
+
+const hasKenyanPhoneStartingInRange = (value: string, start: number, end: number): boolean => {
+  kenyanPhonePattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = kenyanPhonePattern.exec(value)) !== null) {
+    const matchEnd = match.index + match[0].length;
+    kenyanPhonePattern.lastIndex = match.index + 1;
+    if (match.index >= start && match.index < end && !matchesOnlyCalendarDate(value, match.index, matchEnd)) return true;
   }
   return false;
 };
@@ -286,7 +302,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const decodedSegments = pathSegments.map(decodePathSegment);
     if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
     const safeSegments = decodedSegments.map((segment, index) => {
-      const privateSegment = !isModelDateSegment(segment) && (hasRemainingPercentEncoding(segment) || /@/.test(segment)
+      const precedingContext = decodedSegments.slice(0, index).join("/");
+      const safeModelDate = isModelDateSegment(segment) && !hasUnsafeModelDateContext(precedingContext);
+      const privateSegment = !safeModelDate && (hasRemainingPercentEncoding(segment) || /@/.test(segment)
         || containsPhoneNumber(maskCalendarDates(segment)) || containsKenyanPhoneNumber(maskCalendarDates(segment)));
       return privateSegment ? ":redacted" : pathSegments[index];
     });
@@ -386,7 +404,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     decodedSegments.forEach((segment, index) => {
       if (isModelDateSegment(segment)) {
         const precedingContext = decodedSegments.slice(0, index).join("/");
-        if (hasPhoneContextLabel(precedingContext)) return;
+        if (hasPhoneContextLabel(precedingContext) || hasUnsafeModelDateContext(precedingContext)) return;
         safeSegments[index] = pathSegments[index];
         const following = decodedSegments.slice(index + 1).join("/");
         const followingContainsPhone = containsPhoneNumber(following) || containsKenyanPhoneNumber(following)
@@ -403,6 +421,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (dateParts.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part)) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
+      const dateStart = prefix.length + 1;
+      const dateEnd = dateStart + dateParts.map(({ part }) => part).join("/").length;
+      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, dateStart + 5, dateEnd)) return;
       const routeSuffix = decodedPathParts[date.endIndex];
       if (routeSuffix && !/^\d{1,3}$/.test(routeSuffix.part)) return;
       const tail = decodedPathParts.slice(date.endIndex + (routeSuffix ? 1 : 0)).map(({ part }) => part).join("/");
@@ -425,6 +446,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         || phoneContextDateSegments.has(segmentIndex))) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part: value }) => value).join("/");
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
+      const dateStart = prefix.length + 1;
+      const dateEnd = dateStart + dateParts.map(({ part }) => part).join("/").length;
+      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, dateStart + 5, dateEnd)) return;
       const following = decodedPathParts.slice(index).map(({ part: value }) => value).join("/");
       const routeSuffix = decodedPathParts[date.endIndex];
       if (routeSuffix && !/^\d{1,3}$/.test(routeSuffix.part)) return;
