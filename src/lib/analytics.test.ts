@@ -90,12 +90,22 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50");
   });
 
+  it("drops phone-shaped decimal price filters while keeping a safe decimal", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=07000000.01&max=25000.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+  });
+
   it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
     "https://www.mwaleogreenenergy.co.ke/0717-338-060",
     "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
   ])("redacts personal-looking path segments: %s", (url) => {
     expect(sanitizePageUrl(url)).toContain(":redacted");
+  });
+
+  it("redacts phone numbers split across path segments while keeping safe filters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/000/001?type=off-grid"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {
