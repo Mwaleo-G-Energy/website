@@ -157,12 +157,13 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
     const isDateOnly = digits.length === 8 && isCalendarDate(
       Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8)),
     );
-    const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})(?:\/\d{1,3})?$/.exec(match[0]);
+    const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})(?:\/(\d{1,3}))?$/.exec(match[0]);
     const prefixBeforeDate = trailingDate ? match[0].slice(0, trailingDate.index) : "";
     const modelPrefix = `${value.slice(0, match.index)}${prefixBeforeDate}`;
     const dateIsOnlyAnAttribute = trailingDate && isModelDateAttribute(modelPrefix) && isCalendarDate(
       Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
-    ) && prefixBeforeDate.replace(/\D/g, "").length <= 3;
+    ) && !trailingDate[4] && !/\d/.test(value.slice(match.index + match[0].length))
+      && prefixBeforeDate.replace(/\D/g, "").length <= 3;
     if (!isDateOnly && !dateIsOnlyAnAttribute) {
       const dateSuffixIsRoute = trailingDate && isCalendarDate(
         Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
@@ -189,6 +190,9 @@ const isModelDateAttribute = (prefix: string): boolean => {
     && !hasUnsafeModelDateContext(label));
 };
 
+const isFelicityModelPrefix = (prefix: string): boolean =>
+  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+)?(?:-[a-z0-9]+)?$/i.test(prefix);
+
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
   || /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
@@ -202,7 +206,8 @@ const phoneContextLabels = new Set([
 const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContextLabels).some((label) => {
   const escapedLabel = label.split(/[-_ .]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
     .join("[^a-z0-9]+");
-  return new RegExp(`(?:^|[^a-z0-9])${escapedLabel}(?=$|/|[^a-z0-9]*\\d)`, "i").test(value);
+  const camelSeparated = value.replace(/([a-z])([A-Z])/g, "$1 $2");
+  return new RegExp(`(?:^|[^a-z0-9])${escapedLabel}(?=$|/|[^a-z0-9]*\\d)`, "i").test(camelSeparated);
 });
 
 const isModelDateSegment = (value: string): boolean => {
@@ -424,6 +429,29 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
       segment.split("/").map((part) => ({ part, segmentIndex })));
     const phoneContextDateSegments = new Set<number>();
+    decodedPathParts.forEach((_, index) => {
+      const parts = decodedPathParts.map(({ part }) => part);
+      const date = calendarDatePathAt(parts, index);
+      if (!date) return;
+      const dateDigits = parts.slice(index, date.endIndex).join("").replace(/\D/g, "").length;
+      const suffix = parts[date.endIndex] ?? "";
+      if (!/^\d{1,3}$/.test(suffix) || dateDigits + suffix.length < 9) return;
+      const archiveMatch = /^\/archive\/(\d{4})\/(\d{2})\/(\d{2})\/\d{1,3}(?:\/|$)/i.exec(pathnameForPrivacyCheck);
+      const [year, month, day] = date.date;
+      const now = new Date();
+      const archiveIsPast = year < now.getUTCFullYear()
+        || year === now.getUTCFullYear() && (month < now.getUTCMonth() + 1
+          || month === now.getUTCMonth() + 1 && day <= now.getUTCDate());
+      const isAllowedArchiveDate = Boolean(archiveMatch && Number(archiveMatch[1]) === year
+        && Number(archiveMatch[2]) === month && Number(archiveMatch[3]) === day && archiveIsPast);
+      if (isAllowedArchiveDate) return;
+      for (let partIndex = index; partIndex <= date.endIndex; partIndex += 1) {
+        const segmentIndex = decodedPathParts[partIndex]?.segmentIndex;
+        if (segmentIndex === undefined) continue;
+        safeSegments[segmentIndex] = ":redacted";
+        phoneContextDateSegments.add(segmentIndex);
+      }
+    });
     decodedPathParts.forEach(({ part, segmentIndex }, index) => {
       const context = decodedPathParts.slice(0, index + 1).map(({ part: value }) => value).join("/");
       const labelContext = hasPhoneContextLabel(context);
@@ -456,6 +484,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         last = monthDay ? index + 2 : index + 3;
       }
       if (!dateParts || !isCalendarDate(...dateParts)) return;
+      if (isFelicityModelPrefix(prefix.replace(/[-/]+$/, ""))) return;
       if (isModelDateAttribute(prefix.replace(/[-/]+$/, ""))) return;
       if (!labelContext && prefix.replace(/\D/g, "").length === 0) return;
       while (last < decodedPathParts.length && (!decodedPathParts[last].part || /\d/.test(decodedPathParts[last].part)
@@ -467,6 +496,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         const pathSegment = decodedPathParts[partIndex].segmentIndex;
         safeSegments[pathSegment] = ":redacted";
         phoneContextDateSegments.add(pathSegment);
+      }
+      if (labelContext) {
+        decodedPathParts.slice(0, index).forEach(({ part: contextPart, segmentIndex: contextSegment }) => {
+          if (hasPhoneContextLabel(contextPart) && /\d/.test(contextPart)) {
+            safeSegments[contextSegment] = ":redacted";
+            phoneContextDateSegments.add(contextSegment);
+          }
+        });
       }
     });
     decodedPathParts.forEach(({ part: segment, segmentIndex }, index) => {

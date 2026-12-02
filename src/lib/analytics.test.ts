@@ -366,6 +366,7 @@ describe("sanitizePageUrl", () => {
     "/shop/archive/2026/12/01/2",
     "/archive/releases/2026/12/01/2",
     "/archive/releases/2026/12/01/23",
+    "/archive/releases/1998/03/12/23",
   ])("redacts future or nested archive-shaped phone paths: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toContain(":redacted");
@@ -429,6 +430,9 @@ describe("sanitizePageUrl", () => {
     ["/shop/telephone%20number%3D1998/03/12/2", "/shop/:redacted"],
     ["/shop/phone-number=1998-03-12/;/2", "/shop/:redacted"],
     ["/shop/phone__number/1998/03/12/2", "/shop/phone__number/:redacted"],
+    ["/shop/phoneNumber/1998/03/12/2", "/shop/phoneNumber/:redacted"],
+    ["/shop/telephoneNumber=1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phoneNumber=0/1989/03/12/2", "/shop/:redacted"],
     ["/shop/phone%20%20number!/1998/03/12/2", "/shop/phone%20%20number!/:redacted"],
     ["/shop/call_me/1998/03/12/2", "/shop/call_me/:redacted"],
     ["/shop/contact%20us/1998/03/12/2", "/shop/contact%20us/:redacted"],
@@ -479,6 +483,14 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem+24-2026-12-01/23"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem%2B12/1998/03/12/ext3"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/ext3");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem8~12048-ii-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem8~12048-ii-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv-2026-12-01");
   });
 
   it.each([
