@@ -22,15 +22,14 @@ describe("campaignParamsFromSearch", () => {
       .toEqual({ campaign_name: "winter-2026-12-01" });
   });
 
-  it("keeps campaign dates with a version suffix", () => {
+  it("drops a date-shaped campaign value when its suffix completes a Kenyan phone", () => {
     expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01-2"))
-      .toEqual({ campaign_name: "winter-2026-12-01-2" });
+      .toEqual({});
   });
 
   it.each([
     "dec-1-2026-to-dec-31-2026",
     "black-friday-2026-50-off-100000",
-    "winter-2026-12-01_2",
   ])("keeps non-phone numeric campaign label: %s", (campaign) => {
     expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
   });
@@ -41,6 +40,18 @@ describe("campaignParamsFromSearch", () => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
     }
   );
+
+  it.each(["0700%252D000%252D001", "steve%2540example.com"]) (
+    "drops double-encoded personal campaign data: %s",
+    (campaign) => {
+      expect(campaignParamsFromSearch(`?utm_campaign=${campaign}`)).toEqual({});
+    }
+  );
+
+  it("drops personal campaign data encoded through several layers", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=person%252525252540example.com")).toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=person%25252525252525252540example.com")).toEqual({});
+  });
 });
 
 describe("enquiryEventForHref", () => {
@@ -80,6 +91,11 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter");
   });
 
+  it("drops phone numbers embedded across date-shaped campaign and click-ID values", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=07-20010123&gclid=07-20010123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
   it("drops phone-shaped values from price filter URLs", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=0717%20338%20060&max=254717338060"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
@@ -90,17 +106,204 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50");
   });
 
+  it("drops phone-shaped decimal price filters while keeping a safe decimal", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=07000000.01&max=25000.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+  });
+
+  it("drops an unprefixed Kenyan number split at a price decimal", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=70000000.1&max=25000.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=11000000.1"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=14000000.1"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=20712345&max=201234.56"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=42123.45&max=410000.00"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=410000.00");
+  });
+
   it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
     "https://www.mwaleogreenenergy.co.ke/0717-338-060",
     "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/person%2525252540example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/person%252525252525252540example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700/person%25252525252525252525252f/000/001",
   ])("redacts personal-looking path segments: %s", (url) => {
     expect(sanitizePageUrl(url)).toContain(":redacted");
+  });
+
+  it("redacts phone numbers split across path segments while keeping safe filters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/000/001?type=off-grid"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
+  it("redacts unusually long paths before scanning them", () => {
+    const path = "/shop/" + "0700/000/001/".repeat(30);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}?utm_campaign=safe`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+    const dateHeavyPath = "/shop/" + "2026-12-01-".repeat(185);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${dateHeavyPath}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+    const mediumDateHeavyPath = "/shop/" + "2026-12-01-".repeat(23);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${mediumDateHeavyPath}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+  });
+
+  it("redacts the whole path when an unresolved encoding could split a phone number", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/person%25252525252525252525252f/000/001"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+  });
+
+  it("continues to redact international numbers in a path segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B44-20-7946-0123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/shop/07/2001/01/23",
+    "https://www.mwaleogreenenergy.co.ke/shop/07/20010123",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%8B000%E2%80%8B001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0/7/2001/01/23",
+    "https://www.mwaleogreenenergy.co.ke/shop/254/7/20010123",
+    "https://www.mwaleogreenenergy.co.ke/shop/tel-07-2001-01-23",
+    "https://www.mwaleogreenenergy.co.ke/shop/07-20010123",
+    "https://www.mwaleogreenenergy.co.ke/shop/%2B254(7)2001-01-23",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%8C000%E2%80%8D001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%81%A0000%E2%81%A0001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%25252D000%25252D001",
+    "https://www.mwaleogreenenergy.co.ke/shop/700000001",
+    "https://www.mwaleogreenenergy.co.ke/shop/700-000-001",
+    "https://www.mwaleogreenenergy.co.ke/shop/00254700000001",
+    "https://www.mwaleogreenenergy.co.ke/shop/00254-700-000-001",
+    "https://www.mwaleogreenenergy.co.ke/shop/2/5/4700/000/001",
+    "https://www.mwaleogreenenergy.co.ke/shop/1/100/000/01",
+    "https://www.mwaleogreenenergy.co.ke/shop/140/000/001",
+    "https://www.mwaleogreenenergy.co.ke/shop/120/123/456",
+    "https://www.mwaleogreenenergy.co.ke/shop/130/123/456",
+    "https://www.mwaleogreenenergy.co.ke/shop/65202/1234",
+    "https://www.mwaleogreenenergy.co.ke/shop/000254700000001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700-000-001123",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%AE000%E2%80%AC001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%81%A6000%E2%81%A9001",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700%5C000%5C001",
+  ])("redacts phone digits split by date-shaped path pieces or invisible separators: %s", (url) => {
+    expect(sanitizePageUrl(url)).toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone after a separate numeric path segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/12/07/2001/01/23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone even when another numeric segment follows it", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/700/000/001/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2");
+  });
+
+  it("continues scanning after an overlapping number inside a path segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/02-5555-555-07/000/000/01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts every overlapping candidate around a date-shaped phone suffix", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/02/07/2001/01/23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone beginning inside a date-shaped path segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/2026/07/20/000/001"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts an unprefixed Nairobi fixed-line number split across path pieces", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/20/712/3456"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/archive/020/123/456",
+    "https://www.mwaleogreenenergy.co.ke/archive/0/20/123/456",
+    "https://www.mwaleogreenenergy.co.ke/archive/254/20/123/456",
+    "https://www.mwaleogreenenergy.co.ke/archive/41/222/3456",
+  ])("redacts an 8-digit Nairobi fixed line with a dialing prefix: %s", (url) => {
+    expect(sanitizePageUrl(url)).toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+  });
+
+  it("redacts a Kenyan phone that overlaps a calendar date and its suffix", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/call/phone-2031/01/23/4"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/call/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?gclid=2031-01-23-4&utm_campaign=2031-01-23-4"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
+  it("keeps a date-shaped suffix intact until the full adjacent phone is checked", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0/2026/12/01/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone prefix next to a date without treating the date slugs as phone data", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/2026/12/01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/01");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/shop/7/2001/01/23",
+    "https://www.mwaleogreenenergy.co.ke/shop/7-20010123",
+  ])("redacts a Kenyan mobile number using the national number format: %s", (url) => {
+    expect(sanitizePageUrl(url)).toContain("/shop/:redacted");
+  });
+
+  it.each([
+    "0700/000_001",
+    "0700/000%2F001",
+    "25470123/4567",
+    "tel-0700/000/001",
+    "0700/000%2F001-solar",
+    "0700%2D000%2D001%FF",
+    "0700–000–001",
+    "0700−000−001",
+    "0700－000－001",
+    "0700%252D000%252D001",
+    "0700\u3000000\u3000001",
+    "0700\u205f000\u205f001",
+    "0700\u2028000\u2028001",
+  ])("redacts phone numbers embedded in path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${path}?type=off-grid`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
+  it("keeps bare dates but redacts date-shaped paths that complete a phone", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/release-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/release-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/release-2026-12-01-2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/release-2026-12-01/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/release-2026-12-01%2F2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/release-2026%252F12%252F01%252F2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/v2026/12/01/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/releases/2026/01/01/123456"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/releases/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/release-2026-12-01-12345678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/orders/private-order-id?secret=123"))
       .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+  });
+
+  it("redacts phone digits that continue after an order ID segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/orders/0700/000/001"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/orders/:redacted");
   });
 
   it("rejects non-web URLs", () => {

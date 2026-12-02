@@ -24,7 +24,30 @@ export const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.te
 
 const isCalendarDate = (year: number, month: number, day: number): boolean => {
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return year >= 1900 && year <= 2100 && date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
+const matchesOnlyCalendarDate = (value: string, start: number, end: number): boolean => {
+  const dates = /(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g;
+  let date: RegExpExecArray | null;
+  while ((date = dates.exec(value)) !== null) {
+    const parts = date[0].includes("-") || date[0].includes("/")
+      ? date[0].split(/[-/]/).map(Number)
+      : [Number(date[0].slice(0, 4)), Number(date[0].slice(4, 6)), Number(date[0].slice(6, 8))];
+    if (parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2])
+      && start >= date.index && start < date.index + 4 && end <= date.index + date[0].length) return true;
+  }
+  const versionDates = /(?<![A-Za-z0-9])v(\d{4})[-/](\d{2})[-/](\d{2})(?![A-Za-z0-9])/gi;
+  let versionDate: RegExpExecArray | null;
+  while ((versionDate = versionDates.exec(value)) !== null) {
+    const year = Number(versionDate[1]);
+    const month = Number(versionDate[2]);
+    const day = Number(versionDate[3]);
+    if (isCalendarDate(year, month, day) && start >= versionDate.index + 1 && start < versionDate.index + 5
+      && end <= versionDate.index + versionDate[0].length) return true;
+  }
+  return false;
 };
 
 const containsPhoneNumber = (value: string): boolean => {
@@ -34,13 +57,77 @@ const containsPhoneNumber = (value: string): boolean => {
     ];
     return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
   });
-  return /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(withoutDates);
+  return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
+};
+
+const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
+const mobileLineNumber = String.raw`(?:1${kenyanPhoneSeparator}0${kenyanPhoneSeparator}[0-8](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}1${kenyanPhoneSeparator}\d(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}2${kenyanPhoneSeparator}[0468](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}3${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`;
+const fixedAreaNumber = String.raw`(?:2${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}3(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}[45](?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){6,7}|5${kenyanPhoneSeparator}[2-7](?:${kenyanPhoneSeparator}\d){5,7}|5${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}5(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){6,7}|6${kenyanPhoneSeparator}7(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7})`;
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4${kenyanPhoneSeparator}${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|254${kenyanPhoneSeparator}${mobileLineNumber}|${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|254${kenyanPhoneSeparator}${fixedAreaNumber}|0${kenyanPhoneSeparator}${fixedAreaNumber}|${fixedAreaNumber}|0(?:${kenyanPhoneSeparator}\d){9})`, "g");
+
+const containsKenyanPhoneNumber = (value: string): boolean => {
+  kenyanPhonePattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = kenyanPhonePattern.exec(value)) !== null) {
+    if (!matchesOnlyCalendarDate(value, match.index, match.index + match[0].length)) {
+      kenyanPhonePattern.lastIndex = 0;
+      return true;
+    }
+    kenyanPhonePattern.lastIndex = match.index + 1;
+  }
+  return false;
+};
+
+const overlapsKenyanPhoneNumber = (value: string, start: number, end: number): boolean => {
+  kenyanPhonePattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = kenyanPhonePattern.exec(value)) !== null) {
+    const matchEnd = match.index + match[0].length;
+    kenyanPhonePattern.lastIndex = match.index + 1;
+    if (matchesOnlyCalendarDate(value, match.index, matchEnd)) continue;
+    if (match.index < end && matchEnd > start) return true;
+  }
+  return false;
+};
+
+const maskCalendarDates = (value: string): string =>
+  value.replace(/(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate, offset: number) => {
+    const parts = candidate.includes("-") || candidate.includes("/")
+      ? candidate.split(/[-/]/).map(Number)
+      : [Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8))];
+    if (parts.length !== 3 || !isCalendarDate(parts[0], parts[1], parts[2])) return candidate;
+    const dateBelongsToPhone = overlapsKenyanPhoneNumber(value, offset, offset + candidate.length);
+    return dateBelongsToPhone ? candidate : "x".repeat(candidate.length);
+  });
+
+const decodePathSegment = (value: string): string => {
+  const decodePercentRuns = (input: string): string => input.replace(/(?:%[\da-f]{2})+/gi, encoded => {
+    const bytes = encoded.match(/[\da-f]{2}/gi)?.map(byte => Number.parseInt(byte, 16)) ?? [];
+    return new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(new Uint8Array(bytes));
+  });
+  let decoded = value;
+  for (let attempt = 0; attempt < 8; attempt += 1) decoded = decodePercentRuns(decoded);
+  return decoded
+    .replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, "-")
+    .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "");
+};
+
+const hasRemainingPercentEncoding = (value: string): boolean => /%[\da-f]{2}/i.test(value);
+
+const isPhoneLikePriceFilter = (value: string): boolean => {
+  const [integer, decimal] = value.split(".");
+  if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
+  return decimal !== undefined
+    && integer.length + decimal.length >= 7
+    && containsKenyanPhoneNumber(`${integer}${decimal}`);
 };
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  if (!value || value.length > 100 || /@|https?:/i.test(value)) return undefined;
-  const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  return cleaned && !containsPhoneNumber(cleaned) ? cleaned : undefined;
+  if (!value || value.length > 100) return undefined;
+  const decoded = decodePathSegment(value);
+  if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
+  const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
+  return cleaned && !containsPhoneNumber(cleaned) && !containsKenyanPhoneNumber(cleaned) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
@@ -58,19 +145,38 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const pathname = url.pathname
-      .replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id")
-      .split("/")
-      .map((segment) => {
-        let decoded: string;
-        try {
-          decoded = decodeURIComponent(segment);
-        } catch {
-          decoded = segment;
-        }
-        return /@/.test(decoded) || containsPhoneNumber(decoded) ? ":redacted" : segment;
-      })
-      .join("/");
+    if (url.pathname.length > 128) return `${url.origin}/:redacted`;
+    const pathSegments = url.pathname.split("/");
+    const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
+    const decodedSegments = pathSegments.map(decodePathSegment);
+    if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
+    const safeSegments = decodedSegments.map((segment, index) => {
+      const privateSegment = hasRemainingPercentEncoding(segment) || /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
+        || containsKenyanPhoneNumber(maskCalendarDates(segment));
+      return privateSegment ? ":redacted" : pathSegments[index];
+    });
+    const pathnameForPrivacyCheck = decodedSegments.join("/");
+    const phonePattern = kenyanPhonePattern;
+    phonePattern.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
+      phonePattern.lastIndex = match.index + 1;
+      if (matchesOnlyCalendarDate(pathnameForPrivacyCheck, match.index, match.index + match[0].length)) continue;
+      if (!match[0].includes("/")) continue;
+      const matchStart = match.index;
+      const matchEnd = matchStart + match[0].length;
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
+    }
+    if (orderIdPresent && safeSegments[2] !== ":redacted") safeSegments[2] = ":id";
+    const pathname = safeSegments.reduce<string[]>((segments, segment) => {
+      if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);
+      return segments;
+    }, []).join("/");
     const campaigns = campaignParamsFromSearch(url.search);
     const query = new URLSearchParams();
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
@@ -78,7 +184,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
     for (const key of ["gclid", "gbraid", "wbraid", "srsltid"] as const) {
       const clickId = url.searchParams.get(key);
-      if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId) && !containsPhoneNumber(clickId)) query.set(key, clickId);
+      if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId)
+        && !containsPhoneNumber(clickId) && !containsKenyanPhoneNumber(clickId)) query.set(key, clickId);
     }
     if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
       const search = url.searchParams;
@@ -98,7 +205,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       for (const key of ["min", "max"] as const) {
         const rawAmount = search.get(key);
         const amount = rawAmount?.replace(/[ ,]/g, "");
-        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && !containsPhoneNumber(amount.split(".")[0])) query.set(key, amount);
+        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount) && !isPhoneLikePriceFilter(amount)) query.set(key, amount);
       }
       const page = search.get("page");
       if (page && /^\d{1,5}$/.test(page) && Number(page) > 0) query.set("page", String(Number(page)));
