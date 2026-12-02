@@ -22,9 +22,19 @@ type AnalyticsWindow = Window & {
 
 const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
 
+const isCalendarDate = (year: number, month: number, day: number): boolean => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
 const containsPhoneNumber = (value: string): boolean => {
-  const withoutDates = value.replace(/\b(?:\d{4}-\d{2}-\d{2}|\d{8})\b/g, " ");
-  return withoutDates.replace(/\D/g, "").length >= 9;
+  const withoutDates = value.replace(/(?<![A-Za-z0-9])(?:\d{4}-\d{2}-\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate) => {
+    const parts = candidate.includes("-") ? candidate.split("-").map(Number) : [
+      Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8)),
+    ];
+    return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
+  });
+  return /(?<!\d)\d(?:[\s()+./_-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
@@ -54,7 +64,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
     if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
-    if (url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
+    if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
       const search = url.searchParams;
       if (search.get("name")?.trim()) query.set("search", "1");
       const type = search.get("type")?.toLowerCase();

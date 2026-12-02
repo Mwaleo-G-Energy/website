@@ -27,7 +27,15 @@ describe("campaignParamsFromSearch", () => {
       .toEqual({ campaign_name: "winter-2026-12-01-2" });
   });
 
-  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "winter-2026-12-01-0717-338-060"]) (
+  it.each([
+    "dec-1-2026-to-dec-31-2026",
+    "black-friday-2026-50-off-100000",
+    "winter-2026-12-01_2",
+  ])("keeps non-phone numeric campaign label: %s", (campaign) => {
+    expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
+  });
+
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
     "drops a phone number embedded in campaign text: %s",
     (campaign) => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
@@ -55,6 +63,11 @@ describe("sanitizePageUrl", () => {
   it("keeps only safe shop filter dimensions and never sends search text", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?name=personal+model+search&type=off-grid&phase=single&voltage=48&power=8&min=25,000&max=100000&sort=asc+price&page=2&email=private%40example.com"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?search=1&type=off-grid&phase=single&voltage=48&power=8&sort=asc+price&min=25000&max=100000&page=2");
+  });
+
+  it("keeps safe listing dimensions from homepage filters too", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/?type=off-grid&phase=single&name=private+search"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/?search=1&type=off-grid&phase=single");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {

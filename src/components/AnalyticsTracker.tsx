@@ -30,7 +30,9 @@ const AnalyticsTracker = ({ measurementId = GA_MEASUREMENT_ID }: AnalyticsTracke
       if (event.type === "auxclick" && event.button !== 1) return;
       const anchor = (event.target as Element | null)?.closest?.("a") as HTMLAnchorElement | null;
       if (!anchor || anchor.hasAttribute("download")) return;
-      const eventName = enquiryEventForHref(anchor.href);
+      const href = anchor.getAttribute("href");
+      if (!href) return;
+      const eventName = enquiryEventForHref(href);
       if (!eventName) return;
       trackAnalyticsEvent(eventName, measurementId);
     };
