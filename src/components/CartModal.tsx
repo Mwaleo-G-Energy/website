@@ -59,7 +59,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
     : null;
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
-    : (!checkoutEnabled || delivery.loaded) && deliveryFees.count > 0
+    : deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount ?? reportedTotalLabel
         ?? (!delivery.loaded ? savedFeeTotalLabel : null)
