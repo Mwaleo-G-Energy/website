@@ -68,6 +68,18 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).not.toContain("Will be removed before checkout");
   });
 
+  it("keeps a saved delivery fee in the total while Wix omits subtotal", () => {
+    store.delivery = { enabled: true, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery] };
+    expect(renderEnabled()).toMatch(/Total<\/span><span>KES 3,950/);
+  });
+
+  it("formats Wix numeric subtotal while delivery settings load", () => {
+    store.delivery = { enabled: true, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950" } };
+    expect(renderEnabled()).toMatch(/Total<\/span><span>KES 3,950/);
+  });
+
   it("does not let a stale malformed delivery fee block checkout when fees are off", () => {
     store.cart = {
       lineItems: [product, { ...delivery, price: { amount: "unknown", formattedAmount: "" } }],

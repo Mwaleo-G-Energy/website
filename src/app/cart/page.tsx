@@ -56,6 +56,7 @@ const CartPage = () => {
   const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
   const invalidReportedTotal = cart.subtotal?.amount != null
     && (reportedTotal === null || !Number.isFinite(reportedTotal) || (deliveryFees.amount !== null && reportedTotal < deliveryFees.amount));
+  const reportedTotalLabel = reportedTotal === null || invalidReportedTotal ? null : formatKes(reportedTotal);
   const deliveryFee = deliveryLines.length === 1 ? deliveryFeeAmount(deliveryLine?.price?.amount) : null;
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
@@ -87,14 +88,19 @@ const CartPage = () => {
   const deliveryName = deliveryLine?.productName?.original;
   const retiredArea = delivery.enabled && deliveryLines.length === 1
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
+  const savedFeeTotal = merchandiseSubtotal !== null && deliveryFees.count === 1
+    && deliveryFees.amount !== null && !invalidDeliveryFee
+    ? formatKes(merchandiseSubtotal + deliveryFees.amount)
+    : null;
   const calculatedTotal = merchandiseSubtotal !== null
     ? delivery.enabled && delivery.loaded && deliveryFees.count === 1 && !retiredArea && !invalidDeliveryFee
       ? deliveryFees.count === 1 && deliveryFees.amount !== null && !invalidDeliveryFee
         ? formatKes(merchandiseSubtotal + deliveryFees.amount)
         : null
-      : delivery.enabled && delivery.loaded && !delivery.unavailable ? null : productsSubtotal
+      : !delivery.loaded ? savedFeeTotal ?? productsSubtotal
+        : delivery.enabled && !delivery.unavailable ? null : productsSubtotal
     : null;
-  const knownCartTotal = cart.subtotal?.formattedAmount ?? calculatedTotal;
+  const knownCartTotal = cart.subtotal?.formattedAmount ?? reportedTotalLabel ?? calculatedTotal;
   const displayedTotal = checkoutEnabled
     ? !pricedCart ? "Awaiting quote"
       : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote"

@@ -145,6 +145,18 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("keeps a saved fee in the pending subtotal when Wix omits its subtotal", () => {
+    state.delivery = { enabled: true, loaded: false, unavailable: false, areas: [] };
+    state.cart = { lineItems: [product, fee] };
+    expect(render(true)).toContain("Subtotal</span><span>KES 3,950");
+  });
+
+  it("formats a numeric Wix subtotal while delivery settings load", () => {
+    state.delivery = { enabled: true, loaded: false, unavailable: false, areas: [] };
+    state.cart = { lineItems: [product, fee], subtotal: { amount: "3950" } };
+    expect(render(true)).toContain("Subtotal</span><span>KES 3,950");
+  });
+
   it("does not include a malformed saved delivery fee in the quote subtotal", () => {
     state.cart = {
       lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
