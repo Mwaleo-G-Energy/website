@@ -271,6 +271,11 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("does not treat a hidden invalid delivery fee as approved for checkout", () => {
+    const source = readFileSync("src/app/cart/page.tsx", "utf8");
+    expect(source).toContain("displayedFee: delivery.enabled && !retiredArea && !invalidDeliveryFee ? deliveryFee : null");
+  });
+
   it("does not display a delivery fee or selected area price when that fee exceeds the total", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "300", formattedAmount: "KES 300" } };
     store.delivery.areas = areas;

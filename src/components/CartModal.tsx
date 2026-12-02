@@ -106,12 +106,10 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       }
     } catch (err) {
       if (err instanceof DeliveryAreaRequiredError) {
-        if (deliveryFees.count > 1) {
-          try {
-            window.sessionStorage.setItem("mwaleo.delivery-area-choice-required", "true");
-          } catch {
-            // Checkout can still continue on the cart page if the session store is blocked.
-          }
+        try {
+          window.sessionStorage.setItem("mwaleo.delivery-area-choice-required", "true");
+        } catch {
+          // Checkout can still continue on the cart page if the session store is blocked.
         }
         onClose();
         // Remount the cart picker even when the shopper opened the pop-up from the cart page.
