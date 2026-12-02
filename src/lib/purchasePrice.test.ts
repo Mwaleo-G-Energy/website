@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, variantPrice } from "./purchasePrice";
+import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -11,6 +11,18 @@ describe("checkout launch setting", () => {
   it("enables checkout only when the setting explicitly says true", () => {
     expect(checkoutEnabledFromSetting("true")).toBe(true);
     expect(checkoutEnabledFromSetting(" TRUE ")).toBe(true);
+  });
+});
+
+describe("saved delivery fee cleanup", () => {
+  it("clears old delivery lines in quote-only carts and fee-only enabled carts", () => {
+    expect(shouldClearDeliveryFee(false, true, 2)).toBe(true);
+    expect(shouldClearDeliveryFee(true, true, 0)).toBe(true);
+  });
+
+  it("keeps delivery lines while an enabled checkout cart still has products", () => {
+    expect(shouldClearDeliveryFee(true, true, 1)).toBe(false);
+    expect(shouldClearDeliveryFee(true, false, 0)).toBe(false);
   });
 });
 

@@ -9,6 +9,12 @@ export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” bef
 export const checkoutEnabledFromSetting = (value: string | undefined): boolean => value?.trim().toLowerCase() === "true";
 export const isCheckoutEnabled = (): boolean => checkoutEnabledFromSetting(process.env.NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED);
 
+export const shouldClearDeliveryFee = (
+  checkoutEnabled: boolean,
+  hasDeliveryLine: boolean,
+  productCount: number
+): boolean => hasDeliveryLine && (!checkoutEnabled || productCount === 0);
+
 export function deliveryFeeAmount(value: string | number | undefined | null): number | null {
   return moneyAmount(value);
 }

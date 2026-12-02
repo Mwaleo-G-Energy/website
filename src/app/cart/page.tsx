@@ -12,7 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, shouldClearDeliveryFee } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
@@ -55,7 +55,7 @@ const CartPage = () => {
 
   // A delivery fee left behind after the last product is removed would charge for nothing, so it goes too.
   const { clear } = delivery;
-  const strandedFee = Boolean(deliveryLine) && (!checkoutEnabled || products.length === 0);
+  const strandedFee = shouldClearDeliveryFee(checkoutEnabled, Boolean(deliveryLine), products.length);
   const triedClearing = useRef(false);
   useEffect(() => {
     if (!strandedFee) {
