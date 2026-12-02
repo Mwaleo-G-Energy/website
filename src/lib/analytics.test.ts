@@ -40,6 +40,13 @@ describe("campaignParamsFromSearch", () => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
     }
   );
+
+  it.each(["0700%252D000%252D001", "steve%2540example.com"]) (
+    "drops double-encoded personal campaign data: %s",
+    (campaign) => {
+      expect(campaignParamsFromSearch(`?utm_campaign=${campaign}`)).toEqual({});
+    }
+  );
 });
 
 describe("enquiryEventForHref", () => {
@@ -108,6 +115,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=20712345&max=201234.56"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000");
   });
 
   it.each([
@@ -147,6 +156,9 @@ describe("sanitizePageUrl", () => {
     "https://www.mwaleogreenenergy.co.ke/shop/2/5/4700/000/001",
     "https://www.mwaleogreenenergy.co.ke/shop/1/100/000/01",
     "https://www.mwaleogreenenergy.co.ke/shop/140/000/001",
+    "https://www.mwaleogreenenergy.co.ke/shop/120/123/456",
+    "https://www.mwaleogreenenergy.co.ke/shop/130/123/456",
+    "https://www.mwaleogreenenergy.co.ke/shop/65202/1234",
     "https://www.mwaleogreenenergy.co.ke/shop/000254700000001",
     "https://www.mwaleogreenenergy.co.ke/shop/0700-000-001123",
     "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%AE000%E2%80%AC001",
@@ -158,7 +170,7 @@ describe("sanitizePageUrl", () => {
 
   it("redacts a phone after a separate numeric path segment", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/12/07/2001/01/23"))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop/12/:redacted");
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it("redacts a phone even when another numeric segment follows it", () => {
@@ -190,6 +202,7 @@ describe("sanitizePageUrl", () => {
     "https://www.mwaleogreenenergy.co.ke/archive/020/123/456",
     "https://www.mwaleogreenenergy.co.ke/archive/0/20/123/456",
     "https://www.mwaleogreenenergy.co.ke/archive/254/20/123/456",
+    "https://www.mwaleogreenenergy.co.ke/archive/41/222/3456",
   ])("redacts an 8-digit Nairobi fixed line with a dialing prefix: %s", (url) => {
     expect(sanitizePageUrl(url)).toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
   });

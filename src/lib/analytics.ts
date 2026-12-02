@@ -61,8 +61,9 @@ const containsPhoneNumber = (value: string): boolean => {
 };
 
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
-const fixedAreaCode = String.raw`(?:2${kenyanPhoneSeparator}0|4${kenyanPhoneSeparator}[0-6]|5${kenyanPhoneSeparator}\d|6${kenyanPhoneSeparator}(?:[0-24]|[6-9]))`;
-const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){9}|0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0${kenyanPhoneSeparator}0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|254${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|0${kenyanPhoneSeparator}${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|${fixedAreaCode}(?:${kenyanPhoneSeparator}\d){5,7}|0(?:${kenyanPhoneSeparator}\d){9}|1${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){7}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
+const mobileLineNumber = String.raw`(?:1${kenyanPhoneSeparator}0${kenyanPhoneSeparator}[0-8](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}1${kenyanPhoneSeparator}\d(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}2${kenyanPhoneSeparator}[0468](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}3${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`;
+const fixedAreaNumber = String.raw`(?:2${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}3(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}[45](?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){6,7}|5${kenyanPhoneSeparator}[2-7](?:${kenyanPhoneSeparator}\d){5,7}|5${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}5(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){6,7}|6${kenyanPhoneSeparator}7(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7})`;
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4${kenyanPhoneSeparator}${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|254${kenyanPhoneSeparator}${mobileLineNumber}|${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|254${kenyanPhoneSeparator}${fixedAreaNumber}|0${kenyanPhoneSeparator}${fixedAreaNumber}|${fixedAreaNumber}|0(?:${kenyanPhoneSeparator}\d){9})`, "g");
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
@@ -120,8 +121,10 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
 };
 
 const cleanCampaignValue = (value: string | null): string | undefined => {
-  if (!value || value.length > 100 || /@|https?:/i.test(value)) return undefined;
-  const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
+  if (!value || value.length > 100) return undefined;
+  const decoded = decodePathSegment(value);
+  if (/@|https?:/i.test(decoded)) return undefined;
+  const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
   return cleaned && !containsPhoneNumber(cleaned) && !containsKenyanPhoneNumber(cleaned) ? cleaned : undefined;
 };
 
