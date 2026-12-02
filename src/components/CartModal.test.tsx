@@ -28,6 +28,7 @@ beforeEach(() => {
 describe("delivery fee checkout validation", () => {
   it("checks the fresh Wix cart before redirecting for an area choice", () => {
     const source = readFileSync("src/components/CartModal.tsx", "utf8");
+    expect(source).toContain("useDelivery(true, checkoutEnabled)");
     expect(source).not.toContain("needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)");
   });
 });

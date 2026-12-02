@@ -25,7 +25,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const router = useRouter();
-  const delivery = useDelivery(false, checkoutEnabled);
+  const delivery = useDelivery(true, checkoutEnabled);
 
   // The delivery fee is a line in the cart, shown on the cart page and not here as a product.
   const allLines = cart.lineItems ?? [];
