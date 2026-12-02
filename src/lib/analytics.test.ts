@@ -105,6 +105,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=11000000.1"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=14000000.1"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
   });
 
   it.each([
@@ -143,6 +145,7 @@ describe("sanitizePageUrl", () => {
     "https://www.mwaleogreenenergy.co.ke/shop/00254-700-000-001",
     "https://www.mwaleogreenenergy.co.ke/shop/2/5/4700/000/001",
     "https://www.mwaleogreenenergy.co.ke/shop/1/100/000/01",
+    "https://www.mwaleogreenenergy.co.ke/shop/140/000/001",
     "https://www.mwaleogreenenergy.co.ke/shop/000254700000001",
     "https://www.mwaleogreenenergy.co.ke/shop/0700-000-001123",
     "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%AE000%E2%80%AC001",
@@ -175,6 +178,11 @@ describe("sanitizePageUrl", () => {
   it("redacts a phone beginning inside a date-shaped path segment", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/2026/07/20/000/001"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/2026/:redacted");
+  });
+
+  it("redacts an unprefixed Nairobi fixed-line number split across path pieces", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/20/712/3456"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/:redacted");
   });
 
   it("keeps a date-shaped suffix intact until the full adjacent phone is checked", () => {
