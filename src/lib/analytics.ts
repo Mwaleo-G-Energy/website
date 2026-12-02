@@ -51,8 +51,8 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
 };
 
 const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
-  const withoutDates = value.replace(/(?<![A-Za-z0-9])(?:\d{4}-\d{2}-\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate) => {
-    const parts = candidate.includes("-") ? candidate.split("-").map(Number) : [
+  const withoutDates = value.replace(/(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate) => {
+    const parts = candidate.includes("-") || candidate.includes("/") ? candidate.split(/[-/]/).map(Number) : [
       Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8)),
     ];
     return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " ".repeat(candidate.length) : candidate;
@@ -68,6 +68,33 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
 };
 
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
+
+const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
+  const internationalPhonePattern = /(?<![\w])(?:\+|00)[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
+  const ranges: Array<[number, number]> = [];
+  let match: RegExpExecArray | null;
+  while ((match = internationalPhonePattern.exec(value)) !== null) {
+    ranges.push([match.index, match.index + match[0].length]);
+    internationalPhonePattern.lastIndex = match.index + 1;
+  }
+  return ranges;
+};
+
+const internationalCountryCodes = new Set([
+  "1", "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49",
+  "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86",
+  "90", "91", "92", "93", "94", "95", "98",
+]);
+
+const beginsWithInternationalCountryCode = (value: string): boolean => {
+  const separators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
+  return Array.from(internationalCountryCodes).some((code) => new RegExp(String.raw`^${code}${separators}\d`).test(value));
+};
+
+const beginsWithKenyanInternationalPrefix = (value: string): boolean => {
+  const digits = value.replace(/\D/g, "");
+  return digits.startsWith("254") || digits.startsWith("00254");
+};
 
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
 const mobileLineNumber = String.raw`(?:1${kenyanPhoneSeparator}0${kenyanPhoneSeparator}[0-8](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}1${kenyanPhoneSeparator}\d(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}2${kenyanPhoneSeparator}[0468](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}3${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`;
@@ -183,13 +210,21 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         segmentStart = segmentEnd + 1;
       });
     }
-    for (const [matchStart, matchEnd] of findPhoneNumberRanges(pathnameForPrivacyCheck)) {
-      const internationalSeparators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
-      const prefixBeforeMatch = pathnameForPrivacyCheck.slice(0, matchStart);
+    for (const [matchStart, matchEnd] of findInternationalPhoneRanges(pathnameForPrivacyCheck)) {
       const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
-      const hasInternationalPrefix = new RegExp(String.raw`(?:\+|00)${internationalSeparators}$`).test(prefixBeforeMatch)
-        || new RegExp(String.raw`^00${internationalSeparators}\d`).test(candidate);
-      if (!hasInternationalPrefix && crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart)) continue;
+      if (beginsWithKenyanInternationalPrefix(candidate)
+        && crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart)) continue;
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
+    }
+    for (const [matchStart, matchEnd] of findPhoneNumberRanges(pathnameForPrivacyCheck)) {
+      const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
+      const hasOverlappingKenyanMatch = crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart);
+      if (hasOverlappingKenyanMatch && !beginsWithInternationalCountryCode(candidate)) continue;
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;

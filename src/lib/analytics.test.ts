@@ -168,7 +168,16 @@ describe("sanitizePageUrl", () => {
     "/%2B33/1998/03/12/3",
     "/00/33/1998/03/12/3",
     "/44/20/7946/0123",
+    "/44/20/7946/012/3",
   ])("redacts phone numbers split across path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
+    "/%2B33/19980312/3",
+    "/%2B33/1998-03-12/3",
+  ])("redacts an explicit international phone even when its digits resemble a date: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
@@ -176,6 +185,16 @@ describe("sanitizePageUrl", () => {
   it("keeps a bare slash-separated calendar date in a path", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12"))
       .toBe("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12/2");
+  });
+
+  it.each([
+    "/shop/%2B254/717/338/060/2",
+    "/shop/700/000/001/222",
+  ])("preserves a numeric route suffix after a complete Kenyan phone: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
+      .toMatch(/:redacted\/(?:2|222)$/);
   });
 
   it.each([
