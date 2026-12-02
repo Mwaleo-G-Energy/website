@@ -121,7 +121,7 @@ const unprefixedInternationalCountryCodeMinimumLengths = new Map([
 const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)\+(\d{1,3})$/.exec(prefix);
   const beforePlus = prefix.slice(0, prefix.lastIndexOf("+"));
-  const phoneLabel = /(?:^|[^A-Za-z0-9])(?:call|tel|phone|whatsapp|contact|wa)/i.test(beforePlus);
+  const phoneLabel = /(?:^|[^A-Za-z0-9])(?:(?:call|tel|phone|whatsapp|contact)|wa(?=$|[^A-Za-z0-9]))/i.test(beforePlus);
   return Boolean(match && !phoneLabel);
 };
 
@@ -129,7 +129,8 @@ const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
   return Boolean(date && isCalendarDate(Number(date[1]), Number(date[2]), Number(date[3]))
     && isModelDateAttribute(value.slice(0, date.index)) && !/@/.test(value)
-    && !containsPhoneNumber(maskCalendarDates(value)) && !containsKenyanPhoneNumber(maskCalendarDates(value)));
+    && !containsPhoneNumber(maskCalendarDates(value)) && !containsKenyanPhoneNumber(maskCalendarDates(value))
+    && !containsInternationalPhoneNumber(maskCalendarDates(value)));
 };
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
@@ -217,7 +218,8 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const decoded = decodePathSegment(value);
   if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  const possiblePlus = decoded.replace(/^\s+(?=\d{1,3}[-/])/, "+").replace(/([A-Za-z0-9])\s+(?=\d{1,3}[-/])/, "$1+");
+  const possiblePlus = decoded.replace(/^\s+(?=\d{1,3}[^A-Za-z0-9]|\d{8,15}\b)/, "+")
+    .replace(/([A-Za-z0-9])\s+(?=\d{1,3}[^A-Za-z0-9])/, "$1+");
   const containsPrivateNumber = (candidate: string): boolean =>
     containsPhoneNumber(candidate) || containsKenyanPhoneNumber(candidate) || containsInternationalPhoneNumber(candidate);
   return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(possiblePlus)
@@ -308,18 +310,21 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const day = decodedPathParts[index + 2]?.part;
       const suffix = decodedPathParts[index + 3]?.part;
       if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
-        || !/^\d{1,3}$/.test(suffix ?? "")
         || !isCalendarDate(Number(year), Number(month), Number(day))) return;
       const preceding = decodedPathParts[index - 1]?.part ?? "";
       const precedingContext = decodedPathParts.slice(Math.max(0, index - 3), index).map(({ part }) => part).join("/");
-      const hasPhoneContext = /(?:^|[^A-Za-z0-9])(?:call|phone|tel|telephone|whatsapp|contact|wa)(?=$|[^A-Za-z0-9])/i.test(precedingContext);
+      const hasPhoneContext = /(?:^|[^A-Za-z0-9])(?:(?:call|phone|tel|telephone|whatsapp|contact)|wa(?=$|[^A-Za-z0-9]))/i.test(precedingContext);
       const hasNumericPrefix = /^\d+$/.test(preceding);
-      if (!hasPhoneContext && !hasNumericPrefix) return;
+      const hasNumericSuffix = /^\d{1,3}$/.test(suffix ?? "");
+      if (!hasPhoneContext && (!hasNumericPrefix || !hasNumericSuffix)) return;
+      const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
+      if (hasNumericPrefix && findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
       const first = hasPhoneContext ? index : index - 1;
-      const digitCount = decodedPathParts.slice(first, index + 4).map(({ part }) => part).join("").replace(/\D/g, "").length;
+      const last = hasNumericSuffix ? index + 4 : index + 3;
+      const digitCount = decodedPathParts.slice(first, last).map(({ part }) => part).join("").replace(/\D/g, "").length;
       if (digitCount < 8) return;
       const firstSegment = decodedPathParts[first]?.segmentIndex ?? 0;
-      const lastSegment = decodedPathParts[index + 3]?.segmentIndex ?? firstSegment;
+      const lastSegment = decodedPathParts[last - 1]?.segmentIndex ?? firstSegment;
       for (let segment = firstSegment; segment <= lastSegment; segment += 1) {
         safeSegments[segment] = ":redacted";
         phoneContextDateSegments.add(segment);
@@ -327,8 +332,15 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     });
     decodedSegments.forEach((segment, index) => {
       if (isModelDateSegment(segment)) {
+        const precedingContext = decodedSegments.slice(0, index).join("/");
+        if (/(?:^|[^A-Za-z0-9])(?:(?:call|tel|phone|whatsapp|contact)|wa(?=$|[^A-Za-z0-9]))/i.test(precedingContext)) return;
         safeSegments[index] = pathSegments[index];
-        if (/^\d{1,3}$/.test(decodedSegments[index + 1] ?? "")) safeSegments[index + 1] = pathSegments[index + 1];
+        const following = decodedSegments.slice(index + 1).join("/");
+        const followingContainsPhone = containsPhoneNumber(following) || containsKenyanPhoneNumber(following)
+          || containsInternationalPhoneNumber(following);
+        if (/^\d{1,3}$/.test(decodedSegments[index + 1] ?? "") && !followingContainsPhone) {
+          safeSegments[index + 1] = pathSegments[index + 1];
+        }
       }
     });
     decodedPathParts.forEach(({ part: year }, index) => {
@@ -340,7 +352,13 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (dateParts.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part)) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
-      for (const part of dateParts) {
+      const routeSuffix = decodedPathParts[index + 3];
+      const suffixIsSafeRoute = /^\d{1,3}$/.test(routeSuffix?.part ?? "")
+        && !containsPhoneNumber(decodedPathParts.slice(index + 3).map(({ part }) => part).join("/"))
+        && !containsKenyanPhoneNumber(decodedPathParts.slice(index + 3).map(({ part }) => part).join("/"));
+      const partsToRestore = suffixIsSafeRoute && routeSuffix ? [...dateParts, routeSuffix] : dateParts;
+      if (partsToRestore.some(({ part, segmentIndex }) => decodedSegments[segmentIndex] !== part)) return;
+      for (const part of partsToRestore) {
         if (phoneContextDateSegments.has(part.segmentIndex)) return;
         safeSegments[part.segmentIndex] = pathSegments[part.segmentIndex];
       }
