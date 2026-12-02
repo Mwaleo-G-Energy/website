@@ -133,6 +133,10 @@ describe("sanitizePageUrl", () => {
   it("drops phone-shaped decimal price filters while keeping a safe decimal", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=07000000.01&max=25000.50"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=03123456.78&max=25000.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=25000.50");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=09123456.78"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
   });
 
   it("drops an unprefixed Kenyan number split at a price decimal", () => {
@@ -362,6 +366,8 @@ describe("sanitizePageUrl", () => {
 
   it.each([
     "/archive/2071/01/23/4",
+    "/archive/2026%2F12%2F01/2",
+    "/archive/2026/12/01%2F2",
     "/shop/archive/2071/01/23/4",
     "/shop/archive/2026/12/01/2",
     "/archive/releases/2026/12/01/2",
@@ -452,6 +458,9 @@ describe("sanitizePageUrl", () => {
     ["/shop/32%2F/1998/03/12", "/shop/:redacted"],
     ["/shop/32%20%2F1998%2F03%2F12", "/shop/:redacted"],
     ["/shop/32%2F%2F1998%2F03%2F12", "/shop/:redacted"],
+    ["/shop/%2B254/717/338/060/32/1998/03/12", "/shop/:redacted"],
+    ["/shop/00254/717/338/060/32/1998/03/12", "/shop/:redacted"],
+    ["/shop/%2B254717338060/32/1998/03/12", "/shop/:redacted"],
     ["/shop/0700000001/345678/90", "/shop/:redacted"],
     ["/shop/0700000001/290/22123", "/shop/:redacted"],
     ["/shop/2071/01/23/4", "/shop/:redacted"],
@@ -481,6 +490,16 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/ivem-6048-ii-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivgm5kW-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/ivgm5kW-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem3kw-lv-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/ivem3kw-lv-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem5kw-lv-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/ivem5kw-lv-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivcm1012-3024-pro-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/ivcm1012-3024-pro-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/lpbf48100-m-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/lpbf48100-m-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-solar-lpbf48100-m-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-solar-lpbf48100-m-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/off-grid-inverter-5kW-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/off-grid-inverter-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/home-backup-kit-5kW-2026-12-01"))

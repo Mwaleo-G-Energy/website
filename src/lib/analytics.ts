@@ -192,10 +192,14 @@ const isModelDateAttribute = (prefix: string): boolean => {
 const isFelicityModelPrefix = (prefix: string): boolean =>
   /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:p\d+g\d+)?(?:-[a-z0-9]+)?$/i.test(prefix);
 
+const isFelicitySkuPrefix = (prefix: string): boolean =>
+  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam|ivdm|ivbm|lpbf|lpba|fls|flh|flb|fla|pvcb|btcb)\d+[a-z0-9]*(?:[-~][a-z0-9]+)*$/i.test(prefix)
+  && (prefix.match(/\d/g)?.length ?? 0) <= 9;
+
 const isDatedProductPrefix = (prefix: string): boolean =>
-  isFelicityModelPrefix(prefix) || isModelDateAttribute(prefix)
-  || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:[-~][a-z0-9]+)*(?:kw|kva|kv|v|ah)?$/i.test(prefix)
-    && (prefix.match(/\d/g)?.length ?? 0) <= 7)
+  isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
+  || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
+    && (prefix.match(/\d/g)?.length ?? 0) <= 8)
   || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
@@ -315,6 +319,7 @@ const hasRemainingPercentEncoding = (value: string): boolean => /%[\da-f]{2}/i.t
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
+  if (decimal !== undefined && /^0\d{9}$/.test(`${integer}${decimal}`)) return true;
   return decimal !== undefined
     && integer.length + decimal.length >= 7
     && containsKenyanPhoneNumber(`${integer}${decimal}`);
@@ -352,6 +357,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
     if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
+    const pathnameForPrivacyCheck = decodedSegments.join("/");
+    const decodedArchiveRoute = /^\/archive\/\d{4}\/\d{2}\/\d{2}\/\d{1,3}(?:\/|$)/i.test(pathnameForPrivacyCheck);
+    const rawCanonicalArchiveRoute = /^\/archive\/\d{4}\/\d{2}\/\d{2}\/\d{1,3}(?:\/|$)/i.test(url.pathname);
     const safeSegments = decodedSegments.map((segment, index) => {
       const precedingContext = decodedSegments.slice(0, index).join("/");
       const modelDate = isModelDateSegment(segment);
@@ -361,7 +369,6 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         || containsPhoneNumber(maskCalendarDates(segment)) || containsKenyanPhoneNumber(maskCalendarDates(segment))));
       return privateSegment ? ":redacted" : pathSegments[index];
     });
-    const pathnameForPrivacyCheck = decodedSegments.join("/");
     const phonePattern = kenyanPhonePattern;
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -443,6 +450,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       let firstNumericPrefix = index;
       let prefixDigits = 0;
       while (firstNumericPrefix > 0) {
+        const previousSegmentIndex = decodedPathParts[firstNumericPrefix - 1]?.segmentIndex;
+        if (previousSegmentIndex !== undefined && phoneContextDateSegments.has(previousSegmentIndex)) break;
         const previousPart = parts[firstNumericPrefix - 1] ?? "";
         const previousDigits = previousPart.replace(/\D/g, "").length;
         if (previousDigits > 0 && /^[^\p{L}\p{N}]*$/u.test(previousPart.replace(/\d/g, ""))) {
@@ -457,12 +466,17 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         break;
       }
       const precedingPath = parts.slice(0, index).join("/");
-      const previousSegmentIndex = decodedPathParts[index]?.segmentIndex ?? 0;
-      const priorPhoneRedacted = safeSegments[previousSegmentIndex - 1] === ":redacted";
+      const previousPart = decodedPathParts[index - 1]?.part ?? "";
+      const previousSegmentIndex = decodedPathParts[index - 1]?.segmentIndex ?? 0;
+      const previousPartDigits = previousPart.replace(/\D/g, "").length;
+      const priorPhoneRedacted = safeSegments[previousSegmentIndex] === ":redacted"
+        && (phoneContextDateSegments.has(previousSegmentIndex) || previousPartDigits >= 4);
       const numberLikeDatePrefix = prefixDigits > 0 && prefixDigits + dateDigits >= 9
         && !priorPhoneRedacted && !isDatedProductPrefix(precedingPath);
       if (!numberLikeDatePrefix && (!/^\d{1,3}$/.test(suffix) || dateDigits + suffix.length < 9)) return;
-      const archiveMatch = /^\/archive\/(\d{4})\/(\d{2})\/(\d{2})\/\d{1,3}(?:\/|$)/i.exec(pathnameForPrivacyCheck);
+      const archiveMatch = rawCanonicalArchiveRoute
+        ? /^\/archive\/(\d{4})\/(\d{2})\/(\d{2})\/\d{1,3}(?:\/|$)/i.exec(url.pathname)
+        : null;
       const [year, month, day] = date.date;
       const now = new Date();
       const archiveIsPast = year < now.getUTCFullYear()
@@ -472,7 +486,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         && archiveMatch && Number(archiveMatch[1]) === year
         && Number(archiveMatch[2]) === month && Number(archiveMatch[3]) === day && archiveIsPast);
       if (isAllowedArchiveDate) return;
-      for (let partIndex = firstNumericPrefix; partIndex <= (numberLikeDatePrefix ? date.endIndex - 1 : date.endIndex); partIndex += 1) {
+      const lastRedactedPart = numberLikeDatePrefix && /^\d{1,3}$/.test(suffix)
+        ? date.endIndex : numberLikeDatePrefix ? date.endIndex - 1 : date.endIndex;
+      for (let partIndex = firstNumericPrefix; partIndex <= lastRedactedPart; partIndex += 1) {
         const segmentIndex = decodedPathParts[partIndex]?.segmentIndex;
         if (segmentIndex === undefined) continue;
         safeSegments[segmentIndex] = ":redacted";
@@ -673,6 +689,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         safeSegments[routeSuffix.segmentIndex] = pathSegments[routeSuffix.segmentIndex];
       }
     });
+    if (decodedArchiveRoute && !rawCanonicalArchiveRoute) {
+      for (let index = 2; index < safeSegments.length; index += 1) safeSegments[index] = ":redacted";
+    }
     if (orderIdPresent && safeSegments[2] !== ":redacted") safeSegments[2] = ":id";
     const pathname = safeSegments.reduce<string[]>((segments, segment) => {
       if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);
