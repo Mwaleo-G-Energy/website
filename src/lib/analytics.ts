@@ -195,6 +195,8 @@ const isDatedProductPrefix = (prefix: string): boolean => !hasUnsafeModelDateCon
   isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
   || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
     && (prefix.match(/\d/g)?.length ?? 0) <= 8)
+  || /(?:^|[._/-])battery-\d{1,3}v-\d{1,3}ah$/i.test(prefix)
+  || /(?:^|[._/-])solar-battery-kit-\d+(?:-\d+)?kw$/i.test(prefix)
   || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix)
   || /(?:^|[._/-])\d+(?:\.\d+)?kw[-_](?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix)
   || /(?:^|[._/-])solar[-_](?:12|24|48)(?:v)?$/i.test(prefix)
@@ -336,7 +338,8 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const datedProductPossiblePlus = datedProductPrefix.replace(/(^|[^A-Za-z0-9])\s*(?=\d(?:[^A-Za-z0-9]*\d){7,14}(?!\d))/g, "$1+");
   if (datedProduct && isCalendarDate(Number(datedProduct[2]), Number(datedProduct[3]), Number(datedProduct[4]))
     && isDatedProductPrefix(datedProductPrefix)
-    && cleaned && !containsPrivateNumber(datedProductPrefix) && !containsPrivateNumber(datedProductPossiblePlus)) {
+    && cleaned && !containsPrivateNumber(datedProductPrefix) && !containsPrivateNumber(datedProductPossiblePlus)
+    && !containsKenyanPhoneNumber(decoded) && !containsInternationalPhoneNumber(decoded)) {
     return cleaned;
   }
   return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(possiblePlus)
@@ -537,7 +540,10 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         last = monthDay ? index + 2 : index + 3;
       }
       if (!dateParts || !isCalendarDate(...dateParts)) return;
-      if (isDatedProductPrefix(prefix.replace(/[-/]+$/, ""))) return;
+      const normalizedProductPrefix = prefix.replace(/[._/-]+$/, "");
+      const fullDatedValue = `${prefix}${decodedPathParts.slice(index, last).map(({ part: value }) => value).join("/")}`;
+      if (isDatedProductPrefix(normalizedProductPrefix)
+        && !containsKenyanPhoneNumber(fullDatedValue) && !containsInternationalPhoneNumber(fullDatedValue)) return;
       if (!labelContext && prefix.replace(/\D/g, "").length === 0) return;
       while (last < decodedPathParts.length && (!decodedPathParts[last].part || /\d/.test(decodedPathParts[last].part)
         || /^[^A-Za-z0-9]*$/.test(decodedPathParts[last].part))) last += 1;

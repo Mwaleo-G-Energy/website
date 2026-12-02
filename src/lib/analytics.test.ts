@@ -63,6 +63,8 @@ describe("campaignParamsFromSearch", () => {
   it.each([
     "0700-000-001-ivem6048-ii-2026-12-01",
     "ivem0700000001-2026-12-01",
+    "ivem-07-2001-01-23",
+    "ivem-7-2001-01-23",
   ])("drops a phone number from a dated product campaign: %s", (campaign) => {
     expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=${encodeURIComponent(campaign)}`))
@@ -538,6 +540,14 @@ describe("sanitizePageUrl", () => {
   });
 
   it("keeps dated product slugs with non-phone specs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/battery-48v-100ah-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/battery-48v-100ah-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/solar-battery-kit-3-5kw-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/solar-battery-kit-3-5kw-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem-07-2001-01-23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem-6048-ii-2026-12-01"))
