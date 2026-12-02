@@ -116,9 +116,17 @@ describe("sanitizePageUrl", () => {
     "0700/000%2F001-solar",
     "0700%2D000%2D001%FF",
     "0700–000–001",
+    "0700\u3000000\u3000001",
+    "0700\u205f000\u205f001",
+    "0700\u2028000\u2028001",
   ])("redacts phone numbers embedded in path segments: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${path}?type=off-grid`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
+  it("keeps date and version path slugs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/release-2026-12-01-2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/release-2026-12-01-2");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {

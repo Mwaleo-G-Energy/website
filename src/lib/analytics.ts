@@ -24,7 +24,8 @@ export const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.te
 
 const isCalendarDate = (year: number, month: number, day: number): boolean => {
   const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+  return year >= 1900 && year <= 2100 && date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 };
 
 const containsPhoneNumber = (value: string): boolean => {
@@ -37,13 +38,10 @@ const containsPhoneNumber = (value: string): boolean => {
   return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
-const decodePathSeparators = (value: string): string => value
-  .replace(/%E2%80%(?:8[0-9aA]|90|9[1-5]|AF)/gi, encoded => decodeURIComponent(encoded))
-  .replace(/%C2%A0/gi, "\u00a0")
-  .replace(/%([\da-f]{2})/gi, (encoded, hex: string) => {
-    const byte = Number.parseInt(hex, 16);
-    return byte < 0x80 ? String.fromCharCode(byte) : encoded;
-  });
+const decodePathSegment = (value: string): string => value.replace(/(?:%[\da-f]{2})+/gi, encoded => {
+  const bytes = encoded.match(/[\da-f]{2}/gi)?.map(byte => Number.parseInt(byte, 16)) ?? [];
+  return new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(new Uint8Array(bytes));
+});
 
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
@@ -76,7 +74,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
     const pathSegments = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id").split("/");
-    const decodedSegments = pathSegments.map(decodePathSeparators);
+    const decodedSegments = pathSegments.map(decodePathSegment);
     const safeSegments = decodedSegments.map((segment, index) =>
       /@/.test(segment) || containsPhoneNumber(segment) ? ":redacted" : pathSegments[index]
     );
@@ -84,6 +82,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
     let match: RegExpExecArray | null;
     while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
+      if (!match[0].includes("/")) continue;
       const matchStart = match.index;
       const matchEnd = matchStart + match[0].length;
       let segmentStart = 0;
