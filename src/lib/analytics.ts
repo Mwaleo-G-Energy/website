@@ -39,7 +39,7 @@ const containsPhoneNumber = (value: string): boolean => {
 };
 
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
-const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:254(?:${kenyanPhoneSeparator}\d){9}|00(?:${kenyanPhoneSeparator}\d){12}|000(?:${kenyanPhoneSeparator}\d){12}|0(?:${kenyanPhoneSeparator}\d){9}|(?:10|11)(?:${kenyanPhoneSeparator}\d){7}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){9}|0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0${kenyanPhoneSeparator}0${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){12}|0(?:${kenyanPhoneSeparator}\d){9}|1${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){7}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
@@ -111,14 +111,12 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const pathSegments = url.pathname.split("/");
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
-    const decodedPath = decodedSegments.join("/");
-    const knownReleaseDatePath = /^\/archive\/(?:release-\d{4}-\d{2}-\d{2}(?:[-/]\d+)?|releases\/\d{4}\/\d{2}\/\d{2}\/\d{6})$/i.test(decodedPath);
     const safeSegments = decodedSegments.map((segment, index) => {
       const privateSegment = /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
         || containsKenyanPhoneNumber(maskCalendarDates(segment));
-      return !knownReleaseDatePath && privateSegment ? ":redacted" : pathSegments[index];
+      return privateSegment ? ":redacted" : pathSegments[index];
     });
-    const pathnameForPrivacyCheck = knownReleaseDatePath ? "" : decodedPath;
+    const pathnameForPrivacyCheck = decodedSegments.join("/");
     const phonePattern = kenyanPhonePattern;
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
