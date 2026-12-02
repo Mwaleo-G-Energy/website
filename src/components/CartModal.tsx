@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt } from "@/lib/purchasePrice";
-import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
+import { formatKes, isDeliveryLine } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
@@ -39,22 +39,27 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const deliveryLines = allLines.filter(isDeliveryLine);
   const fee = deliveryLines[0];
   const deliveryFees = cartDeliveryFeeSummary(allLines);
+  const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
+  const invalidReportedTotal = cart.subtotal?.amount != null
+    && (reportedTotal === null || !Number.isFinite(reportedTotal) || (deliveryFees.amount !== null && reportedTotal < deliveryFees.amount));
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = deliveryLines.length === 1 ? deliveryFeeAmount(fee?.price?.amount) : null;
-  const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
-    && (!deliveryFees.quantityValid || deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
   const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
+  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
   const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
     : (!checkoutEnabled || delivery.loaded) && deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
-      : cart.subtotal?.formattedAmount;
+      : cart.subtotal?.formattedAmount ?? merchandiseSubtotalLabel ?? "Confirm with your quote";
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
     && !invalidDeliveryFee ? feeAmount : null;
+  const calculatedTotal = merchandiseSubtotal !== null && displayedFee !== null
+    ? formatKes(merchandiseSubtotal + displayedFee)
+    : null;
 
   const handleCheckout = async () => {
     if (!checkoutEnabled || delivery.refreshing || isCheckingOut) return;
@@ -65,12 +70,6 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
     }
     if (!delivery.loaded) {
       setCheckoutError("Delivery options are still loading.");
-      return;
-    }
-    // With delivery fees on, the shopper picks a delivery area on the cart page first.
-    if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
-      onClose();
-      router.push("/cart");
       return;
     }
     if (!claimCheckoutAttempt()) {
@@ -250,7 +249,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </div>
                   <div className="flex items-center justify-between font-semibold text-gray-900">
                     <span>Total</span>
-                    <span>{cart.subtotal?.formattedAmount ?? (Number.isFinite(total) ? formatKes(total) : "See cart")}</span>
+                    <span>{calculatedTotal ?? cart.subtotal?.formattedAmount ?? "See cart"}</span>
                   </div>
                 </>
               ) : (

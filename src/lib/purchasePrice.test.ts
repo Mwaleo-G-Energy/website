@@ -142,12 +142,18 @@ describe("prices for checkout", () => {
     expect(cartMerchandiseSubtotal([product], "3500")).toBe(3500);
   });
 
-  it("withholds the merchandise subtotal when a saved fee or cart total is invalid", () => {
-    const product = { price: { amount: "3500" } };
+  it("calculates the goods subtotal from line prices when the Wix cart has no usable total", () => {
+    const product = { price: { amount: "3500" }, quantity: 1 };
     const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "unknown" }, quantity: 1 };
     expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null, quantityValid: true });
-    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBeNull();
-    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBeNull();
+    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBe(3500);
+    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], undefined)).toBe(3500);
+    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBe(3500);
+  });
+
+  it("uses quantity to calculate merchandise when Wix omits the cart subtotal", () => {
+    const product = { price: { amount: "3500" }, quantity: 2 };
+    expect(cartMerchandiseSubtotal([product], undefined)).toBe(7000);
   });
 
   it("withholds a fee amount when Wix marks the price undetermined", () => {

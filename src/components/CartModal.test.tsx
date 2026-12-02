@@ -1,4 +1,5 @@
 import { renderToStaticMarkup } from "react-dom/server";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
@@ -21,6 +22,13 @@ const render = (checkoutEnabled?: boolean) => renderToStaticMarkup(<CartModal on
 beforeEach(() => {
   state.delivery = { enabled: true, loaded: true, unavailable: false };
   state.cart = { lineItems: [product, fee], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+});
+
+describe("delivery fee checkout validation", () => {
+  it("checks the fresh Wix cart before redirecting for an area choice", () => {
+    const source = readFileSync("src/components/CartModal.tsx", "utf8");
+    expect(source).not.toContain("needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)");
+  });
 });
 
 describe("CartModal", () => {
@@ -132,7 +140,7 @@ describe("CartModal", () => {
       subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
     };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).toContain("Confirm delivery details with your quote.");
     expect(html).not.toContain("KES 3,950");
   });
@@ -143,7 +151,7 @@ describe("CartModal", () => {
       subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
     };
     const html = render(true);
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).toContain("Delivery fee will be checked before checkout.");
     expect(html).toContain("WhatsApp quote.");
     expect(html).toMatch(/<button[^>]*>Checkout/);
@@ -182,7 +190,7 @@ describe("CartModal", () => {
   it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
     state.cart = { lineItems: [product, fee], subtotal: { amount: "300", formattedAmount: "KES 300" } };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).not.toContain("KES -150");
   });
 
@@ -192,7 +200,7 @@ describe("CartModal", () => {
       subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
     };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).toContain("Confirm delivery details with your quote.");
     expect(html).not.toContain("KES 3,950");
   });

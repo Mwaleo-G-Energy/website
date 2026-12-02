@@ -117,8 +117,16 @@ export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amou
 export function cartMerchandiseSubtotal(lines: CartLine[], subtotal: string | number | undefined | null): number | null {
   const total = moneyAmount(subtotal);
   const fees = cartDeliveryFeeSummary(lines);
-  if (total === null || fees.amount === null || total < fees.amount) return null;
-  return total - fees.amount;
+  if (total !== null && fees.amount !== null && total >= fees.amount) return total - fees.amount;
+
+  const products = lines.filter(line => !isDeliveryLine(line));
+  if (products.length === 0) return null;
+  const amounts = products.map(cartAmount);
+  if (amounts.some(amount => amount === null)) return null;
+  const quantities = products.map(line => line.quantity);
+  if (quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) return null;
+  const merchandise = products.reduce<number>((sum, line, index) => sum + (amounts[index] ?? 0) * (line.quantity ?? 0), 0);
+  return Number.isFinite(merchandise) ? merchandise : null;
 }
 
 type PricedCartItem = CartV2DeliveryLine & {

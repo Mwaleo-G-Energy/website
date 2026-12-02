@@ -53,16 +53,18 @@ const CartPage = () => {
   const deliveryLines = allLines.filter(isDeliveryLine);
   const deliveryLine = deliveryLines[0];
   const deliveryFees = cartDeliveryFeeSummary(allLines);
+  const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
+  const invalidReportedTotal = cart.subtotal?.amount != null
+    && (reportedTotal === null || !Number.isFinite(reportedTotal) || (deliveryFees.amount !== null && reportedTotal < deliveryFees.amount));
   const deliveryFee = deliveryLines.length === 1 ? deliveryFeeAmount(deliveryLine?.price?.amount) : null;
-  const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
-    && (!deliveryFees.quantityValid || deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
+  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
   const productsSubtotal = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
-  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote";
   const displayedSubtotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.loaded && deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00"
+    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.loaded && deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote"
     : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
@@ -85,8 +87,20 @@ const CartPage = () => {
   const deliveryName = deliveryLine?.productName?.original;
   const retiredArea = delivery.enabled && deliveryLines.length === 1
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
+  const calculatedTotal = merchandiseSubtotal !== null
+    ? delivery.enabled && delivery.loaded && !delivery.unavailable
+      ? deliveryFees.count === 1 && deliveryFees.amount !== null && !invalidDeliveryFee
+        ? formatKes(merchandiseSubtotal + deliveryFees.amount)
+        : null
+      : productsSubtotal
+    : null;
+  const knownCartTotal = cart.subtotal?.formattedAmount ?? calculatedTotal;
   const displayedTotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
+    ? !pricedCart ? "Awaiting quote"
+      : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote"
+      : delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal ?? "Confirm with your quote"
+          : delivery.loaded && delivery.enabled && !deliveryLine && !delivery.unavailable ? "Choose delivery area"
+            : knownCartTotal ?? (deliveryLine ? "Confirm with your quote" : "Choose delivery area")
     : "Confirm with your quote";
   const areaRequired = checkoutEnabled && ((delivery.requiresAreaChoice && !delivery.unavailable) || (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
   const holdCheckout = !delivery.loaded || delivery.refreshing || areaRequired;
