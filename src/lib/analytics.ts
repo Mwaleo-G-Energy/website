@@ -38,11 +38,23 @@ const containsPhoneNumber = (value: string): boolean => {
   return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
-const kenyanPhonePattern = /(?<!\d)(?:254(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|00(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|000(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){12}|0(?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){9}|[17](?:[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*\d){8})/g;
+const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:254(?:${kenyanPhoneSeparator}\d){9}|00(?:${kenyanPhoneSeparator}\d){12}|000(?:${kenyanPhoneSeparator}\d){12}|0(?:${kenyanPhoneSeparator}\d){9}|(?:10|11)(?:${kenyanPhoneSeparator}\d){7}|7(?:${kenyanPhoneSeparator}\d){8})`, "g");
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
   return kenyanPhonePattern.test(value);
+};
+
+const overlapsKenyanPhoneNumber = (value: string, start: number, end: number): boolean => {
+  kenyanPhonePattern.lastIndex = 0;
+  let match: RegExpExecArray | null;
+  while ((match = kenyanPhonePattern.exec(value)) !== null) {
+    const matchEnd = match.index + match[0].length;
+    kenyanPhonePattern.lastIndex = match.index + 1;
+    if (match.index <= start && matchEnd > start) return true;
+  }
+  return false;
 };
 
 const maskCalendarDates = (value: string): string =>
@@ -51,15 +63,7 @@ const maskCalendarDates = (value: string): string =>
       ? candidate.split(/[-/]/).map(Number)
       : [Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8))];
     if (parts.length !== 3 || !isCalendarDate(parts[0], parts[1], parts[2])) return candidate;
-    const prefixDigits = value.slice(0, offset).replace(/\D/g, "");
-    const dateDigits = candidate.replace(/\D/g, "");
-    const dateBelongsToPhone = Array.from({ length: Math.min(4, prefixDigits.length) }, (_, index) =>
-      prefixDigits.slice(-(index + 1)) + dateDigits
-    ).some(phoneDigits => /^[17]\d{8}$/.test(phoneDigits)
-      || /^0[17]\d{8}$/.test(phoneDigits)
-      || /^254[17]\d{8}$/.test(phoneDigits)
-      || /^00\d{12}$/.test(phoneDigits)
-      || /^000\d{12}$/.test(phoneDigits));
+    const dateBelongsToPhone = overlapsKenyanPhoneNumber(value, offset, offset + candidate.length);
     return dateBelongsToPhone ? candidate : "x".repeat(candidate.length);
   });
 
@@ -80,7 +84,6 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   if (containsPhoneNumber(integer)) return true;
   return decimal !== undefined
     && integer.length >= 7
-    && /^[07]/.test(integer)
     && containsKenyanPhoneNumber(`${integer}${decimal}`);
 };
 
@@ -105,7 +108,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    const pathSegments = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id").split("/");
+    const pathSegments = url.pathname.split("/");
+    const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
     const safeSegments = decodedSegments.map((segment, index) =>
       /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
@@ -116,6 +120,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
     while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
+      phonePattern.lastIndex = match.index + 1;
       if (!match[0].includes("/")) continue;
       const matchStart = match.index;
       const matchEnd = matchStart + match[0].length;
@@ -125,8 +130,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
         segmentStart = segmentEnd + 1;
       });
-      phonePattern.lastIndex = match.index + 1;
     }
+    if (orderIdPresent && safeSegments[2] !== ":redacted") safeSegments[2] = ":id";
     const pathname = safeSegments.reduce<string[]>((segments, segment) => {
       if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);
       return segments;
