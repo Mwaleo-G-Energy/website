@@ -188,13 +188,13 @@ const hasUnsafeModelDateContext = (value: string): boolean =>
 
 const phoneContextLabels = new Set([
   "call", "call-me", "call.me", "callback", "callus", "phone", "phone-number", "phone_number",
-  "tel", "telephone", "telephone-number", "telephone_number", "mobile", "sms", "whatsapp", "whatsapp-number", "whatsapp_number",
+  "tel", "telephone", "telephone-number", "telephone_number", "mobile", "mobile_number", "sms", "whatsapp", "whatsapp-number", "whatsapp_number",
   "contact", "contact-number", "contact_number", "contact-us", "wa", "wa.me",
 ]);
 
 const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContextLabels).some((label) => {
   const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  return new RegExp(`(?:^|[/;:=!,])${escapedLabel}(?:$|[/;:=!,])`, "i").test(value);
+  return new RegExp(`(?:^|[-/;:=!, .\\s])${escapedLabel}(?=$|[/;:=!,.]|[.\\-\\s]*\\d)`, "i").test(value);
 });
 
 const isModelDateSegment = (value: string): boolean => {
@@ -414,10 +414,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const day = decodedPathParts[index + 2]?.part;
       const monthValue = /^\D*(\d{2})\D*$/.exec(month ?? "")?.[1];
       const dayValue = /^\D*(\d{2})\D*$/.exec(day ?? "")?.[1];
-      if (!year || !year[1] || !hasPhoneContextLabel(year[1]) || !monthValue || !dayValue
+      const labelContext = hasPhoneContextLabel(part);
+      const prefixDigitCount = year?.[1].replace(/\D/g, "").length ?? 0;
+      if (!year || !year[1] || (!labelContext && prefixDigitCount === 0) || !monthValue || !dayValue
         || !isCalendarDate(Number(year[2]), Number(monthValue), Number(dayValue))) return;
       let last = index + 3;
       while (last < decodedPathParts.length && /\d/.test(decodedPathParts[last].part)) last += 1;
+      const routeDigits = decodedPathParts.slice(index, last).map(({ part: value }) => value).join("").replace(/\D/g, "").length;
+      if (!labelContext && prefixDigitCount + routeDigits < 9) return;
       for (let partIndex = index; partIndex < last; partIndex += 1) {
         const pathSegment = decodedPathParts[partIndex].segmentIndex;
         safeSegments[pathSegment] = ":redacted";
