@@ -458,6 +458,12 @@ describe("sanitizePageUrl", () => {
     ["/shop/32%2F/1998/03/12", "/shop/:redacted"],
     ["/shop/32%20%2F1998%2F03%2F12", "/shop/:redacted"],
     ["/shop/32%2F%2F1998%2F03%2F12", "/shop/:redacted"],
+    ["/shop/32/%201998/03/12", "/shop/:redacted"],
+    ["/shop/32/%C2%A01998/03/12", "/shop/:redacted"],
+    ["/shop/32/%25201998/03/12", "/shop/:redacted"],
+    ["/shop/09/%201998-03-12", "/shop/:redacted"],
+    ["/shop/03/%2019980312", "/shop/:redacted"],
+    ["/shop/%2B254/717/338/060/32/%201998/03/12", "/shop/:redacted"],
     ["/shop/%2B254/717/338/060/32/1998/03/12", "/shop/:redacted"],
     ["/shop/00254/717/338/060/32/1998/03/12", "/shop/:redacted"],
     ["/shop/%2B254717338060/32/1998/03/12", "/shop/:redacted"],
@@ -504,6 +510,8 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/off-grid-inverter-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/home-backup-kit-5kW-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/home-backup-kit-5kW-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/3kw-home-backup-kit-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/3kw-home-backup-kit-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-solar-ivem-6048-ii-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-solar-ivem-6048-ii-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii-felicity-solar-2026-12-01"))

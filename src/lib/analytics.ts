@@ -29,8 +29,8 @@ const isCalendarDate = (year: number, month: number, day: number): boolean => {
 };
 
 const parseCalendarDateSegment = (value: string): [number, number, number] | undefined => {
-  const separated = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(value);
-  const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
+  const separated = /^[^A-Za-z0-9]*(\d{4})[-/](\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(value);
+  const compact = /^[^A-Za-z0-9]*(\d{4})(\d{2})(\d{2})[^A-Za-z0-9]*$/.exec(value);
   const match = separated ?? compact;
   if (!match) return undefined;
   const parts: [number, number, number] = [Number(match[1]), Number(match[2]), Number(match[3])];
@@ -42,24 +42,25 @@ type CalendarDatePathMatch = { date: [number, number, number]; endIndex: number 
 const calendarDatePathAt = (parts: string[], index: number): CalendarDatePathMatch | undefined => {
   const single = parseCalendarDateSegment(parts[index] ?? "");
   if (single) return { date: single, endIndex: index + 1 };
-  const plainYear = /^\d{4}$/.test(parts[index] ?? "") ? Number(parts[index]) : undefined;
-  const versionYear = /^v(\d{4})$/i.exec(parts[index] ?? "");
-  const year = plainYear ?? (versionYear ? Number(versionYear[1]) : undefined);
+  const plainYear = /^[^A-Za-z0-9]*(\d{4})[^A-Za-z0-9]*$/.exec(parts[index] ?? "");
+  const versionYear = /^v[^A-Za-z0-9]*(\d{4})[^A-Za-z0-9]*$/i.exec(parts[index] ?? "");
+  const year = plainYear ? Number(plainYear[1]) : versionYear ? Number(versionYear[1]) : undefined;
   if (year !== undefined) {
-    const monthDay = /^(\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+    const monthDay = /^[^A-Za-z0-9]*(\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
     if (monthDay) {
       const date: [number, number, number] = [year, Number(monthDay[1]), Number(monthDay[2])];
       if (isCalendarDate(...date)) return { date, endIndex: index + 2 };
     }
-    const month = /^\d{2}$/.test(parts[index + 1] ?? "") ? Number(parts[index + 1]) : undefined;
-    const dayMatch = /^(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 2] ?? "");
+    const monthMatch = /^[^A-Za-z0-9]*(\d{2})[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+    const month = monthMatch ? Number(monthMatch[1]) : undefined;
+    const dayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 2] ?? "");
     const day = dayMatch ? Number(dayMatch[1]) : undefined;
     if (month !== undefined && day !== undefined && isCalendarDate(year, month, day)) {
       return { date: [year, month, day], endIndex: index + 3 };
     }
   }
-  const yearMonth = /^(\d{4})[-/](\d{2})$/.exec(parts[index] ?? "");
-  const trailingDayMatch = /^(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+  const yearMonth = /^[^A-Za-z0-9]*(\d{4})[-/](\d{2})[^A-Za-z0-9]*$/.exec(parts[index] ?? "");
+  const trailingDayMatch = /^[^A-Za-z0-9]*(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
   const trailingDay = trailingDayMatch ? Number(trailingDayMatch[1]) : undefined;
   if (yearMonth && trailingDay !== undefined) {
     const date: [number, number, number] = [Number(yearMonth[1]), Number(yearMonth[2]), trailingDay];
@@ -200,7 +201,8 @@ const isDatedProductPrefix = (prefix: string): boolean =>
   isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
   || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
     && (prefix.match(/\d/g)?.length ?? 0) <= 8)
-  || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix);
+  || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix)
+  || /(?:^|[._/-])\d+(?:\.\d+)?kw[-_](?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
