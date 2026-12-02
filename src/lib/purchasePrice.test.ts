@@ -488,6 +488,16 @@ describe("checkout from an existing cart", () => {
     expect(create).not.toHaveBeenCalled();
   });
 
+  it("allows retry after checkout recovers from cached-off delivery settings", async () => {
+    const snapshot = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const options = delivery();
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(snapshot), create, { ...options, displayedFee: null }))
+      .rejects.toThrow("Delivery is now KES 450. Review your new total before checking out.");
+    await expect(createPricedCheckout(wix(snapshot, snapshot), create, { ...options, displayedFee: 450 })).resolves.toEqual(created);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
   it("keeps checkout available when delivery is unavailable and the cart has no delivery fee", async () => {
     const snapshot = cart([paid]);
     expect(await createPricedCheckout(wix(snapshot, snapshot), async () => created, delivery(undefined, true))).toEqual(created);

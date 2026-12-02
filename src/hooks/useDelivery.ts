@@ -13,10 +13,10 @@ const useDelivery = (freshRates = false, active = true) => {
   const [state, setState] = useState<State>({ enabled: false, areas: [], loaded: false, unavailable: false });
 
   const refresh = useCallback(async () => {
-    const options = active ? await loadDeliveryOptions(fetch, freshRates) : { enabled: false, areas: [] };
+    const options = active ? await loadDeliveryOptions(fetch, true) : { enabled: false, areas: [] };
     setState((s) => ({ ...s, ...options, loaded: true }));
     return options;
-  }, [active, freshRates]);
+  }, [active]);
 
   useEffect(() => {
     if (!active) {
