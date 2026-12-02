@@ -50,6 +50,7 @@ describe("campaignParamsFromSearch", () => {
 
   it("drops personal campaign data encoded through several layers", () => {
     expect(campaignParamsFromSearch("?utm_campaign=person%252525252540example.com")).toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=person%25252525252525252540example.com")).toEqual({});
   });
 });
 
@@ -130,6 +131,7 @@ describe("sanitizePageUrl", () => {
     "https://www.mwaleogreenenergy.co.ke/0717-338-060",
     "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
     "https://www.mwaleogreenenergy.co.ke/shop/person%2525252540example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/person%252525252525252540example.com",
   ])("redacts personal-looking path segments: %s", (url) => {
     expect(sanitizePageUrl(url)).toContain(":redacted");
   });
@@ -137,6 +139,12 @@ describe("sanitizePageUrl", () => {
   it("redacts phone numbers split across path segments while keeping safe filters", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/000/001?type=off-grid"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
+  it("redacts unusually long paths before scanning them", () => {
+    const path = "/shop/" + "0700/000/001/".repeat(200);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}?utm_campaign=safe`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
   });
 
   it("continues to redact international numbers in a path segment", () => {

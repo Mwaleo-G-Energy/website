@@ -112,6 +112,8 @@ const decodePathSegment = (value: string): string => {
     .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "");
 };
 
+const hasRemainingPercentEncoding = (value: string): boolean => /%[\da-f]{2}/i.test(value);
+
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
@@ -123,7 +125,7 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
 const cleanCampaignValue = (value: string | null): string | undefined => {
   if (!value || value.length > 100) return undefined;
   const decoded = decodePathSegment(value);
-  if (/@|https?:/i.test(decoded)) return undefined;
+  if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
   return cleaned && !containsPhoneNumber(cleaned) && !containsKenyanPhoneNumber(cleaned) ? cleaned : undefined;
 };
@@ -143,11 +145,12 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    if (url.pathname.length > 2048) return `${url.origin}/:redacted`;
     const pathSegments = url.pathname.split("/");
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
     const safeSegments = decodedSegments.map((segment, index) => {
-      const privateSegment = /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
+      const privateSegment = hasRemainingPercentEncoding(segment) || /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
         || containsKenyanPhoneNumber(maskCalendarDates(segment));
       return privateSegment ? ":redacted" : pathSegments[index];
     });
