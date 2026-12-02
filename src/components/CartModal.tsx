@@ -9,7 +9,7 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
@@ -77,6 +77,10 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       router.push("/cart");
       return;
     }
+    if (!claimCheckoutAttempt()) {
+      setCheckoutError("Checkout is already being prepared. Please wait.");
+      return;
+    }
     setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
@@ -106,6 +110,13 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       }
     } catch (err) {
       if (err instanceof DeliveryAreaRequiredError) {
+        if (deliveryFees.count > 1) {
+          try {
+            window.sessionStorage.setItem("mwaleo.delivery-area-choice-required", "true");
+          } catch {
+            // Checkout can still continue on the cart page if the session store is blocked.
+          }
+        }
         onClose();
         // Remount the cart picker even when the shopper opened the pop-up from the cart page.
         window.location.assign("/cart");
@@ -117,6 +128,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");
     } finally {
       setIsCheckingOut(false);
+      releaseCheckoutAttempt();
     }
   };
 

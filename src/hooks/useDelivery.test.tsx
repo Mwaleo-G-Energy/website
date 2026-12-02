@@ -104,4 +104,20 @@ describe("useDelivery", () => {
     expect(current?.requiresAreaChoice).toBe(true);
     expect(current?.areas).toEqual([{ id: "current-area", place: "CBD", road: "", price: 450 }]);
   });
+
+  it("does not let an older rate request replace areas returned by a picker", async () => {
+    await act(async () => root.render(<Harness active freshRates={false} />));
+    let resolvePending!: (options: { enabled: boolean; areas: { id: string }[] }) => void;
+    loadDeliveryOptions.mockImplementationOnce(() => new Promise((resolve) => { resolvePending = resolve; }));
+    let pending!: Promise<unknown>;
+    await act(async () => { pending = current!.refresh(); });
+    await act(async () => current?.updateAreas([{ id: "new-area", place: "CBD", road: "", price: 450 }]));
+    await act(async () => {
+      resolvePending({ enabled: true, areas: [{ id: "stale-area" }] });
+      await pending;
+    });
+
+    expect(current?.areas).toEqual([{ id: "new-area", place: "CBD", road: "", price: 450 }]);
+    expect(current?.requiresAreaChoice).toBe(true);
+  });
 });

@@ -12,7 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, shouldClearDeliveryFee } from "@/lib/purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt, shouldClearDeliveryFee } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
@@ -23,10 +23,23 @@ const CartPage = () => {
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const delivery = useDelivery(true, checkoutEnabled);
+  const { loaded: deliveryLoaded, enabled: deliveryEnabled, areas: deliveryAreas, updateAreas } = delivery;
 
   useEffect(() => {
     getCart(wixClient);
   }, [wixClient, getCart]);
+
+  useEffect(() => {
+    if (!deliveryLoaded) return;
+    try {
+      if (window.sessionStorage.getItem("mwaleo.delivery-area-choice-required") === "true") {
+        window.sessionStorage.removeItem("mwaleo.delivery-area-choice-required");
+        if (deliveryEnabled) updateAreas(deliveryAreas);
+      }
+    } catch {
+      // A blocked session store should not stop cart checkout.
+    }
+  }, [deliveryLoaded, deliveryEnabled, deliveryAreas, updateAreas]);
 
   // The delivery fee is a line in the cart. It is shown as its own row, never as a product.
   const allLines = cart.lineItems ?? [];
@@ -100,6 +113,10 @@ const CartPage = () => {
       setCheckoutError(areaRequired ? "Choose a delivery area to continue." : "Delivery options are still loading.");
       return;
     }
+    if (!claimCheckoutAttempt()) {
+      setCheckoutError("Checkout is already being prepared. Please wait.");
+      return;
+    }
     setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
@@ -135,6 +152,7 @@ const CartPage = () => {
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Checkout failed. Please try again.");
     } finally {
       setIsCheckingOut(false);
+      releaseCheckoutAttempt();
     }
   };
 

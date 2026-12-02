@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -11,6 +11,16 @@ describe("checkout launch setting", () => {
   it("enables checkout only when the setting explicitly says true", () => {
     expect(checkoutEnabledFromSetting("true")).toBe(true);
     expect(checkoutEnabledFromSetting(" TRUE ")).toBe(true);
+  });
+});
+
+describe("checkout attempt lock", () => {
+  it("allows only one cart surface to start checkout at a time", () => {
+    expect(claimCheckoutAttempt()).toBe(true);
+    expect(claimCheckoutAttempt()).toBe(false);
+    releaseCheckoutAttempt();
+    expect(claimCheckoutAttempt()).toBe(true);
+    releaseCheckoutAttempt();
   });
 });
 
@@ -272,6 +282,17 @@ describe("checkout from an existing cart", () => {
     await expect(createPricedCheckout(fetch, create, options))
       .rejects.toBeInstanceOf(DeliveryAreaRequiredError);
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it("removes duplicate fees when adding the replacement area is unavailable", async () => {
+    const secondFee = { ...fee, id: "fee-2", name: { original: "Delivery: Runda" } };
+    const cleanupDelivery = delivery(vi.fn(async (_area: typeof area) => {}), true);
+    const fetch = wix(cart([paid, fee, secondFee]), cart([paid]), cart([paid]));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(fetch, create, cleanupDelivery)).resolves.toEqual(created);
+    expect(cleanupDelivery.remove).toHaveBeenCalledOnce();
+    expect(cleanupDelivery.remove).toHaveBeenCalledWith(["fee", "fee-2"]);
   });
 
   it("holds the redirect when the cart revision changes even if the current items match", async () => {

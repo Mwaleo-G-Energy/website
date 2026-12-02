@@ -39,11 +39,14 @@ const useDelivery = (freshRates = false, active = true) => {
   }, [active, freshRates]);
 
   const updateAreas = useCallback((areas: DeliveryArea[]) => {
-    setState((s) => ({ ...s, enabled: true, areas, loaded: true, requiresAreaChoice: true, unavailable: false }));
+    requestId.current += 1;
+    setState((s) => ({ ...s, enabled: true, areas, loaded: true, refreshing: false, requiresAreaChoice: true, unavailable: false }));
   }, []);
 
   // Saves the chosen area on the shopper's cart. Throws a message the shopper can read when it fails.
   const choose = useCallback(async (area: DeliveryArea): Promise<void> => {
+    requestId.current += 1;
+    setState((s) => ({ ...s, refreshing: false }));
     let response: Response;
     try {
       response = await fetch("/api/delivery", {

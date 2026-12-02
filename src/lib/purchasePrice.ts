@@ -141,6 +141,18 @@ type CheckoutDelivery = {
   displayedFee?: number | null;
 };
 
+let checkoutAttemptInProgress = false;
+
+export const claimCheckoutAttempt = (): boolean => {
+  if (checkoutAttemptInProgress) return false;
+  checkoutAttemptInProgress = true;
+  return true;
+};
+
+export const releaseCheckoutAttempt = (): void => {
+  checkoutAttemptInProgress = false;
+};
+
 function hasProductPrices(lines: PricedCartItem[]): boolean {
   const products = lines.filter(line => !isCartV2DeliveryLine(line));
   return products.length > 0 && products.every(line =>
@@ -223,6 +235,7 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
 
   const options = await delivery?.loadOptions();
   let areas = options?.enabled ? options.areas : undefined;
+  if (delivery?.unavailable && refreshed.lineItems.filter(isCartV2DeliveryLine).length > 1) areas = undefined;
   let required = Boolean(areas && !delivery?.unavailable);
   let fee = areas ? cartDelivery(refreshed.lineItems, areas, required) : null;
   const previousFee = delivery?.displayedFee === undefined ? fee?.charged : moneyAmount(delivery.displayedFee);
