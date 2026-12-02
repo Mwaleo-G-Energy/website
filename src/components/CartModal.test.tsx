@@ -76,7 +76,7 @@ describe("CartModal", () => {
   it("keeps the saved subtotal while delivery settings load", () => {
     state.delivery = { enabled: false, loaded: false, unavailable: false };
     const html = render(true);
-    expect(html).toContain("Subtotal</span><span>KES 3,950");
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).toContain("Checking delivery options.");
     expect(html).not.toContain("Saved delivery fees will be removed before checkout.");
   });
@@ -105,6 +105,13 @@ describe("CartModal", () => {
     const html = render(true);
     expect(html).toMatch(/<button[^>]*>Checkout<\/button>/);
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+  });
+
+  it("asks for a current delivery area when a saved area has retired", () => {
+    state.delivery = { enabled: true, loaded: true, unavailable: false, areas: [{ id: "r2", place: "Runda", road: "", price: 600 }] };
+    const html = render(true);
+    expect(html).toContain("Choose a current delivery area on the cart page.");
+    expect(html).not.toContain("Saved delivery fees will be removed before checkout.");
   });
 
   it("subtracts the full saved fee quantity and flags repeated fees for review", () => {
@@ -145,16 +152,16 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
-  it("keeps a saved fee in the pending subtotal when Wix omits its subtotal", () => {
+  it("keeps the pending subtotal merchandise-only when Wix omits its subtotal", () => {
     state.delivery = { enabled: true, loaded: false, unavailable: false, areas: [] };
     state.cart = { lineItems: [product, fee] };
-    expect(render(true)).toContain("Subtotal</span><span>KES 3,950");
+    expect(render(true)).toContain("Subtotal</span><span>KES 3,500");
   });
 
   it("formats a numeric Wix subtotal while delivery settings load", () => {
     state.delivery = { enabled: true, loaded: false, unavailable: false, areas: [] };
     state.cart = { lineItems: [product, fee], subtotal: { amount: "3950" } };
-    expect(render(true)).toContain("Subtotal</span><span>KES 3,950");
+    expect(render(true)).toContain("Subtotal</span><span>KES 3,500");
   });
 
   it("does not include a malformed saved delivery fee in the quote subtotal", () => {

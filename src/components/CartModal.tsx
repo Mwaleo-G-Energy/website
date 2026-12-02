@@ -53,16 +53,11 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
     && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
   const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
-  const savedFeeTotalLabel = merchandiseSubtotal !== null && deliveryFees.count === 1
-    && deliveryFees.amount !== null && !invalidDeliveryFee
-    ? formatKes(merchandiseSubtotal + deliveryFees.amount)
-    : null;
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
-    : (!checkoutEnabled || delivery.loaded) && deliveryFees.count > 0
+    : deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount ?? reportedTotalLabel
-        ?? (!delivery.loaded ? savedFeeTotalLabel : null)
         ?? merchandiseSubtotalLabel ?? "Confirm with your quote";
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
     && !retiredArea && !invalidDeliveryFee ? feeAmount : null;
@@ -263,7 +258,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && retiredArea && !delivery.unavailable ? "Choose a current delivery area on the cart page." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
