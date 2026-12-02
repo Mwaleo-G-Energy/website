@@ -106,7 +106,7 @@ const decodePathSegment = (value: string): string => {
     return new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(new Uint8Array(bytes));
   });
   let decoded = value;
-  for (let attempt = 0; attempt < 4; attempt += 1) decoded = decodePercentRuns(decoded);
+  for (let attempt = 0; attempt < 8; attempt += 1) decoded = decodePercentRuns(decoded);
   return decoded
     .replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, "-")
     .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "");
@@ -116,7 +116,7 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
   return decimal !== undefined
-    && integer.length + decimal.length >= 8
+    && integer.length + decimal.length >= 7
     && containsKenyanPhoneNumber(`${integer}${decimal}`);
 };
 

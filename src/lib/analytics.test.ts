@@ -47,6 +47,10 @@ describe("campaignParamsFromSearch", () => {
       expect(campaignParamsFromSearch(`?utm_campaign=${campaign}`)).toEqual({});
     }
   );
+
+  it("drops personal campaign data encoded through several layers", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=person%252525252540example.com")).toEqual({});
+  });
 });
 
 describe("enquiryEventForHref", () => {
@@ -117,12 +121,15 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?min=410000.00&max=41000000");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=42123.45&max=410000.00"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=410000.00");
   });
 
   it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
     "https://www.mwaleogreenenergy.co.ke/0717-338-060",
     "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/person%2525252540example.com",
   ])("redacts personal-looking path segments: %s", (url) => {
     expect(sanitizePageUrl(url)).toContain(":redacted");
   });
