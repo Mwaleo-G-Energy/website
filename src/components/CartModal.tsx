@@ -109,7 +109,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
         window.location.assign("/cart");
         return;
       }
-      if (err instanceof DeliverySelectionError) void delivery.refresh();
+      if (err instanceof DeliverySelectionError) await delivery.refresh();
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");

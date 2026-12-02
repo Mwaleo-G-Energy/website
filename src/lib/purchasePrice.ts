@@ -172,7 +172,10 @@ function merchandiseSignature(lines: PricedCartItem[]): string {
 
 function cartDelivery(lines: PricedCartItem[], areas: DeliveryArea[] | undefined, required: boolean) {
   const fees = lines.filter(isCartV2DeliveryLine);
-  if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
+  if (fees.length > 1) {
+    if (areas && required) throw new DeliveryAreaRequiredError("Choose a current delivery area before checking out.", areas);
+    throw new Error("Delivery fee changed before checkout.");
+  }
   const fee = fees[0];
   if (!fee) {
     if (required && areas) throw new DeliveryAreaRequiredError("Choose a delivery area before checking out.", areas);

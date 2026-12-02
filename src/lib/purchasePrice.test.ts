@@ -260,6 +260,20 @@ describe("checkout from an existing cart", () => {
     await expect(createPricedCheckout(fetch, async () => created)).resolves.toEqual(created);
   });
 
+  it("asks for a current delivery area when multiple saved fees are found", async () => {
+    const duplicateFees = [
+      { ...fee, id: "fee-1", name: { original: "Delivery: Old area" } },
+      { ...fee, id: "fee-2", name: { original: "Delivery: Older area" } },
+    ];
+    const fetch = wix(cart([paid, ...duplicateFees]));
+    const create = vi.fn(async () => created);
+    const options = delivery();
+
+    await expect(createPricedCheckout(fetch, create, options))
+      .rejects.toBeInstanceOf(DeliveryAreaRequiredError);
+    expect(create).not.toHaveBeenCalled();
+  });
+
   it("holds the redirect when the cart revision changes even if the current items match", async () => {
     const fetch = wix(cart([paid], { revision: "12" }), cart([paid], { revision: "14" }));
     await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Cart changed before checkout.");
