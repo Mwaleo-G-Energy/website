@@ -16,7 +16,7 @@ import CartModal from "@/components/CartModal";
 
 const product = { _id: "p1", productName: { original: "Felicity IVEM6048-II" }, price: { amount: "3500", formattedAmount: "KES 3,500" }, quantity: 1 };
 const fee = { _id: "d1", customLineItem: true, productName: { original: "Delivery: Gigiri, Limuru Road" }, price: { amount: "450", formattedAmount: "KES 450" }, quantity: 1 };
-const render = () => renderToStaticMarkup(<CartModal onClose={() => {}} />);
+const render = (checkoutEnabled?: boolean) => renderToStaticMarkup(<CartModal onClose={() => {}} checkoutEnabled={checkoutEnabled} />);
 
 beforeEach(() => {
   state.delivery = { enabled: true, loaded: true, unavailable: false };
@@ -39,7 +39,7 @@ describe("CartModal", () => {
   });
 
   it("shows the merchandise subtotal, saved delivery fee, and total as separate amounts", () => {
-    const html = render();
+    const html = render(true);
     expect(html).toMatch(/Subtotal<\/span><span>KES 3,500/);
     expect(html).toMatch(/Delivery<\/span><span>KES 450/);
     expect(html).toMatch(/Total<\/span><span>KES 3,950/);
@@ -53,7 +53,90 @@ describe("CartModal", () => {
   it("keeps the old wording when delivery fees are off", () => {
     state.delivery = { enabled: false, loaded: true, unavailable: false };
     state.cart = { lineItems: [product], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
-    expect(render()).toContain("Shipping and taxes calculated at checkout.");
+    expect(render(true)).toContain("Shipping and taxes calculated at checkout.");
+  });
+
+  it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
+    const html = render();
+    expect(html).toContain("WhatsApp quote");
+    expect(html).toContain("wa.me/254717338060");
+    expect(html).not.toContain(">Checkout</button>");
+    expect(html).toContain("Confirm delivery details with your quote.");
+    expect(html).not.toContain("Delivery fee is added on the cart page.");
+    expect(html).not.toContain("KES 3,950");
+  });
+
+  it("does not include a malformed saved delivery fee in the quote subtotal", () => {
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render();
+    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Confirm delivery details with your quote.");
+    expect(html).not.toContain("KES 3,950");
+  });
+
+  it("holds enabled checkout when a saved delivery fee has no valid amount", () => {
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render(true);
+    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toContain("WhatsApp quote.");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+    expect(html).not.toContain("KES 3,950");
+  });
+
+  it("shows the Wix subtotal and keeps checkout available when delivery fees are off", () => {
+    state.delivery = { enabled: false, loaded: true, unavailable: false };
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: "500", formattedAmount: "KES 500" } }],
+      subtotal: { amount: "4000", formattedAmount: "KES 4,000" },
+    };
+    const html = render(true);
+    expect(html).toContain("KES 4,000");
+    expect(html).toMatch(/<button[^>]*>Checkout<\/button>/);
+    expect(html).not.toContain("KES NaN");
+  });
+
+  it("shows only one quote message for an unpriced item and an invalid delivery fee", () => {
+    state.cart = {
+      lineItems: [
+        product,
+        { ...product, _id: "p2", price: { amount: "0" } },
+        { ...fee, price: { amount: "unknown", formattedAmount: "" } },
+      ],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render(true);
+    expect(html.match(/WhatsApp quote\./g)).toHaveLength(1);
+    expect(html).toContain("before checking out");
+    expect(html).not.toContain("Delivery needs confirmation.");
+  });
+
+  it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
+    state.cart = { lineItems: [product, fee], subtotal: { amount: "300", formattedAmount: "KES 300" } };
+    const html = render();
+    expect(html).toContain("Confirm with your quote");
+    expect(html).not.toContain("KES -150");
+  });
+
+  it.each(["", "-450", null])("does not subtract an invalid saved delivery fee (%s)", (amount) => {
+    state.cart = {
+      lineItems: [product, { ...fee, price: { amount: amount as string | null, formattedAmount: "" } }],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render();
+    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Confirm delivery details with your quote.");
+    expect(html).not.toContain("KES 3,950");
+  });
+
+  it("shows checkout only when the owner-approved setting is enabled", () => {
+    expect(render(true)).toContain(">Checkout</button>");
   });
 });
 
@@ -61,6 +144,13 @@ it("keeps a saved quote-only item removable and blocks checkout", () => {
   state.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
   const html = render();
   expect(html).toContain("Price on request");
-  expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+  expect(html).not.toContain(">Checkout</button>");
+  expect(html).toContain("WhatsApp quote");
   expect(html).toContain("Remove");
+  expect(html).not.toContain("before checking out");
+});
+
+it("shows the price-on-request warning when enabled checkout is unavailable", () => {
+  state.cart = { lineItems: [product, { ...product, _id: "p2", price: { amount: "0" } }] };
+  expect(render(true)).toContain("before checking out");
 });

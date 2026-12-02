@@ -132,6 +132,7 @@ Values live in Vercel (Preview and Production) and `.env.local`. Wix settings af
 | `NEXT_PUBLIC_MWALEO_PHONE_NUMBER` | optional | Uses the confirmed shop number `254717338060`. |
 | `NEXT_PUBLIC_GA_MEASUREMENT_ID` | optional | No Google Analytics script or enquiry conversion events are sent. Before setting it, confirm the site's privacy notice and consent approach, then turn off GA4 Enhanced Measurement for outbound clicks, site search, form interactions and browser-history pageviews in the web data stream; those automatic events can bypass this site's sanitised tracking. Use a Production property only unless Preview has its own approved property. |
 | `MWALEO_MAINTENANCE_MODE` | no | The storefront runs normally. Set to `true` in Vercel Production and redeploy to show the maintenance notice. Remove the variable or set it to `false` and redeploy to reopen. |
+| `NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED` | no | Hides Wix checkout in the app and offers WhatsApp quotes when unset. This is a storefront UI gate, not a security control; Wix APIs can still be called directly. Keep unset for launch; set to `true` in Vercel Preview and Production and redeploy only after the owner approves a payment method and the operator verifies checkout. |
 | `FEATURED_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
 | `NEW_PRODUCTS_CATEGORY_ID` | optional | The homepage hides the section. |
 
