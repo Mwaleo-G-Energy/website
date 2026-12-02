@@ -94,10 +94,10 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
     const isDateOnly = digits.length === 8 && isCalendarDate(
       Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8)),
     );
-    const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(match[0]);
+    const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})(?:\/\d{1,3})?$/.exec(match[0]);
     const prefixBeforeDate = trailingDate ? match[0].slice(0, trailingDate.index) : "";
     const modelPrefix = `${value.slice(0, match.index)}${prefixBeforeDate}`;
-    const dateIsOnlyAnAttribute = trailingDate && /[A-Za-z0-9]\+\d{1,3}$/.test(modelPrefix) && isCalendarDate(
+    const dateIsOnlyAnAttribute = trailingDate && isModelDateAttribute(modelPrefix) && isCalendarDate(
       Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
     ) && prefixBeforeDate.replace(/\D/g, "").length <= 3;
     if (!isDateOnly && !dateIsOnlyAnAttribute) {
@@ -113,9 +113,22 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
 };
 
 const unprefixedInternationalCountryCodeMinimumLengths = new Map([
+  ["1", 11],
   ["27", 11], ["30", 11], ["31", 11], ["32", 11], ["33", 11], ["34", 11], ["36", 11], ["39", 11], ["44", 12],
   ["49", 11], ["81", 11], ["82", 11], ["84", 11], ["86", 11], ["90", 11], ["91", 11], ["92", 11], ["93", 11], ["94", 11], ["95", 11], ["98", 11],
 ]);
+
+const isModelDateAttribute = (prefix: string): boolean => {
+  const match = /([A-Za-z0-9]+)\+(\d{1,3})$/.exec(prefix);
+  return Boolean(match && !/^(?:call|phone|tel|telephone|whatsapp|contact|wa)$/i.test(match[1]));
+};
+
+const isModelDateSegment = (value: string): boolean => {
+  const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
+  return Boolean(date && isCalendarDate(Number(date[1]), Number(date[2]), Number(date[3]))
+    && isModelDateAttribute(value.slice(0, date.index)) && !/@/.test(value)
+    && !containsPhoneNumber(maskCalendarDates(value)) && !containsKenyanPhoneNumber(maskCalendarDates(value)));
+};
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
   const separators = String.raw`[^A-Za-z0-9]*`;
@@ -200,9 +213,11 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const decoded = decodePathSegment(value);
   if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
+  const possiblePlus = decoded.replace(/^\s+(?=\d{1,3}[-/])/, "+").replace(/([A-Za-z0-9])\s+(?=\d{1,3}[-/])/, "$1+");
   const containsPrivateNumber = (candidate: string): boolean =>
     containsPhoneNumber(candidate) || containsKenyanPhoneNumber(candidate) || containsInternationalPhoneNumber(candidate);
-  return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(cleaned) ? cleaned : undefined;
+  return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(possiblePlus)
+    && !containsPrivateNumber(cleaned) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
@@ -226,8 +241,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const decodedSegments = pathSegments.map(decodePathSegment);
     if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
     const safeSegments = decodedSegments.map((segment, index) => {
-      const privateSegment = hasRemainingPercentEncoding(segment) || /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
-        || containsKenyanPhoneNumber(maskCalendarDates(segment));
+      const privateSegment = !isModelDateSegment(segment) && (hasRemainingPercentEncoding(segment) || /@/.test(segment)
+        || containsPhoneNumber(maskCalendarDates(segment)) || containsKenyanPhoneNumber(maskCalendarDates(segment)));
       return privateSegment ? ":redacted" : pathSegments[index];
     });
     const pathnameForPrivacyCheck = decodedSegments.join("/");
@@ -283,6 +298,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     }
     const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
       segment.split("/").map((part) => ({ part, segmentIndex })));
+    const phoneContextDateSegments = new Set<number>();
     decodedPathParts.forEach(({ part: year }, index) => {
       const month = decodedPathParts[index + 1]?.part;
       const day = decodedPathParts[index + 2]?.part;
@@ -299,7 +315,16 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (digitCount < 8) return;
       const firstSegment = decodedPathParts[first]?.segmentIndex ?? 0;
       const lastSegment = decodedPathParts[index + 3]?.segmentIndex ?? firstSegment;
-      for (let segment = firstSegment; segment <= lastSegment; segment += 1) safeSegments[segment] = ":redacted";
+      for (let segment = firstSegment; segment <= lastSegment; segment += 1) {
+        safeSegments[segment] = ":redacted";
+        phoneContextDateSegments.add(segment);
+      }
+    });
+    decodedSegments.forEach((segment, index) => {
+      if (isModelDateSegment(segment)) {
+        safeSegments[index] = pathSegments[index];
+        if (/^\d{1,3}$/.test(decodedSegments[index + 1] ?? "")) safeSegments[index + 1] = pathSegments[index + 1];
+      }
     });
     decodedPathParts.forEach(({ part: year }, index) => {
       const month = decodedPathParts[index + 1]?.part;
@@ -311,6 +336,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
       for (const part of dateParts) {
+        if (phoneContextDateSegments.has(part.segmentIndex)) return;
         safeSegments[part.segmentIndex] = pathSegments[part.segmentIndex];
       }
     });
