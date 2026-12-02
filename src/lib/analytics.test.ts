@@ -165,6 +165,20 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
+    "/%2B33/1998/03/12/3",
+    "/00/33/1998/03/12/3",
+    "/44/20/7946/0123",
+  ])("redacts phone numbers split across path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("keeps a bare slash-separated calendar date in a path", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/archive/1998/03/12");
+  });
+
+  it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/07/2001/01/23",
     "https://www.mwaleogreenenergy.co.ke/shop/07/20010123",
     "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%8B000%E2%80%8B001",

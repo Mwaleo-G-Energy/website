@@ -50,15 +50,24 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
   return false;
 };
 
-const containsPhoneNumber = (value: string): boolean => {
+const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
   const withoutDates = value.replace(/(?<![A-Za-z0-9])(?:\d{4}-\d{2}-\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate) => {
     const parts = candidate.includes("-") ? candidate.split("-").map(Number) : [
       Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8)),
     ];
-    return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
+    return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " ".repeat(candidate.length) : candidate;
   });
-  return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
+  const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
+  const ranges: Array<[number, number]> = [];
+  let match: RegExpExecArray | null;
+  while ((match = phonePattern.exec(withoutDates)) !== null) {
+    ranges.push([match.index, match.index + match[0].length]);
+    phonePattern.lastIndex = match.index + 1;
+  }
+  return ranges;
 };
+
+const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
 const mobileLineNumber = String.raw`(?:1${kenyanPhoneSeparator}0${kenyanPhoneSeparator}[0-8](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}1${kenyanPhoneSeparator}\d(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}2${kenyanPhoneSeparator}[0468](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}3${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`;
@@ -156,6 +165,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       return privateSegment ? ":redacted" : pathSegments[index];
     });
     const pathnameForPrivacyCheck = decodedSegments.join("/");
+    const crossSegmentKenyanRanges: Array<[number, number]> = [];
     const phonePattern = kenyanPhonePattern;
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -165,6 +175,21 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!match[0].includes("/")) continue;
       const matchStart = match.index;
       const matchEnd = matchStart + match[0].length;
+      crossSegmentKenyanRanges.push([matchStart, matchEnd]);
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
+    }
+    for (const [matchStart, matchEnd] of findPhoneNumberRanges(pathnameForPrivacyCheck)) {
+      const internationalSeparators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
+      const prefixBeforeMatch = pathnameForPrivacyCheck.slice(0, matchStart);
+      const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
+      const hasInternationalPrefix = new RegExp(String.raw`(?:\+|00)${internationalSeparators}$`).test(prefixBeforeMatch)
+        || new RegExp(String.raw`^00${internationalSeparators}\d`).test(candidate);
+      if (!hasInternationalPrefix && crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart)) continue;
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;
