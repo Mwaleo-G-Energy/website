@@ -232,6 +232,10 @@ describe("sanitizePageUrl", () => {
   it("redacts compact-date phone fragments after the matched date", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712/1234/5678"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712//1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712%2F1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it("keeps a safe date after a redacted international phone path", () => {
@@ -393,6 +397,10 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone%3D/1998/03/12/2", "/shop/phone%3D/:redacted"],
     ["/shop/phone;/2026/12/01/2", "/shop/phone;/:redacted"],
     ["/shop/contact_number=/2026/12/01/2", "/shop/contact_number=/:redacted"],
+    ["/shop/phone=1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone;1998/03/12/2", "/shop/:redacted"],
+    ["/shop/label;phone=/2026/12/01/2", "/shop/label;phone=/:redacted"],
+    ["/shop/filter;phone=/2026/12/01/2", "/shop/filter;phone=/:redacted"],
     ["/shop/mobile/2026/12/01/2", "/shop/mobile/:redacted"],
     ["/shop/sms/2026/12/01/2", "/shop/sms/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],
@@ -407,6 +415,11 @@ describe("sanitizePageUrl", () => {
   ])("keeps dated archive slugs with ordinary words: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toBe(`https://www.mwaleogreenenergy.co.ke${path}`);
+  });
+
+  it("keeps dated product slugs with non-phone specs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01");
   });
 
   it.each([

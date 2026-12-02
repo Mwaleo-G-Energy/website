@@ -88,6 +88,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
       : [Number(date[0].slice(0, 4)), Number(date[0].slice(4, 6)), Number(date[0].slice(6, 8))];
     const trailingSegment = value.slice(date.index + date[0].length).split("/")[0];
     if (parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2])
+      && !hasPhoneContextLabel(value.slice(0, date.index))
       && !/^[^A-Za-z0-9]*\d/.test(trailingSegment)
       && start >= date.index && start < date.index + 4 && end <= date.index + date[0].length) return true;
   }
@@ -177,7 +178,7 @@ const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)\+(\d{1,3})$/.exec(prefix);
   const label = prefix.slice(0, prefix.lastIndexOf("+")).toLowerCase();
   return Boolean(match && ["12", "24", "48"].includes(match[2])
-    && /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam|solar[-_]kit|wall)(?:[._/-]|$)/i.test(label)
+    && /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam|solar[-_]kit|wall|battery)(?:[._/-]|$)/i.test(label)
     && !hasUnsafeModelDateContext(label));
 };
 
@@ -191,8 +192,10 @@ const phoneContextLabels = new Set([
   "contact", "contact-number", "contact_number", "contact-us", "wa", "wa.me",
 ]);
 
-const hasPhoneContextLabel = (value: string): boolean => value.split("/").some((part) =>
-  phoneContextLabels.has(part.toLowerCase().replace(/^\W+|\W+$/g, "")));
+const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContextLabels).some((label) => {
+  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  return new RegExp(`(?:^|[/;:=!,])${escapedLabel}(?:$|[/;:=!,])`, "i").test(value);
+});
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -405,17 +408,33 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
       segment.split("/").map((part) => ({ part, segmentIndex })));
     const phoneContextDateSegments = new Set<number>();
-    decodedSegments.forEach((segment, index) => {
+    decodedPathParts.forEach(({ part, segmentIndex }, index) => {
+      const year = /^(?:.*[/;:=!,])?(\d{4})$/.exec(part);
+      const month = decodedPathParts[index + 1]?.part;
+      const day = decodedPathParts[index + 2]?.part;
+      if (!year || !hasPhoneContextLabel(part) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
+        || !isCalendarDate(Number(year[1]), Number(month), Number(day))) return;
+      let last = index + 3;
+      while (last < decodedPathParts.length && /\d/.test(decodedPathParts[last].part)) last += 1;
+      for (let partIndex = index; partIndex < last; partIndex += 1) {
+        const pathSegment = decodedPathParts[partIndex].segmentIndex;
+        safeSegments[pathSegment] = ":redacted";
+        phoneContextDateSegments.add(pathSegment);
+      }
+    });
+    decodedPathParts.forEach(({ part: segment, segmentIndex }, index) => {
       if (!/^\d{8}$/.test(segment) || !isCalendarDate(
         Number(segment.slice(0, 4)), Number(segment.slice(4, 6)), Number(segment.slice(6, 8)),
       )) return;
-      const prefix = decodedSegments.slice(0, index).join("/");
-      if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
+      const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
+      const phonePrefixRedacted = safeSegments[segmentIndex - 1] === ":redacted";
+      if (!phonePrefixRedacted && !findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
       let last = index + 1;
-      while (/\d/.test(decodedSegments[last] ?? "")) last += 1;
+      while (last < decodedPathParts.length && (!decodedPathParts[last].part || /\d/.test(decodedPathParts[last].part))) last += 1;
       for (let part = index; part < last; part += 1) {
-        safeSegments[part] = ":redacted";
-        phoneContextDateSegments.add(part);
+        const pathSegment = decodedPathParts[part].segmentIndex;
+        safeSegments[pathSegment] = ":redacted";
+        phoneContextDateSegments.add(pathSegment);
       }
     });
     decodedPathParts.forEach((_, index) => {
