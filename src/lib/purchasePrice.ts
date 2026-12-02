@@ -85,7 +85,9 @@ type CartLine = {
   customLineItem?: boolean;
   catalogReference?: { catalogItemId?: string | null };
   price?: { amount?: string | null; formattedAmount?: string | null };
+  lineItemPrice?: { amount?: string | null };
   priceUndetermined?: boolean | null;
+  quantity?: number | null;
 };
 
 const cartAmount = (line: CartLine): number | null =>
@@ -99,6 +101,36 @@ export function cartLinePrice(line: CartLine): string {
 export function cartHasPrices(lines: CartLine[]): boolean {
   const products = lines.filter(line => !isDeliveryLine(line));
   return products.length > 0 && products.every(line => cartAmount(line) !== null);
+}
+
+export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amount: number | null; quantityValid: boolean } {
+  const fees = lines.filter(isDeliveryLine);
+  const amounts = fees.map(line => line.priceUndetermined ? null : moneyAmount(line.price?.amount));
+  const quantities = fees.map(line => line.quantity);
+  const quantityValid = quantities.every(quantity => quantity === 1);
+  if (amounts.some(amount => amount === null) || quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) {
+    return { count: fees.length, amount: null, quantityValid };
+  }
+  const amount = fees.reduce<number>((sum, line, index) => sum + (amounts[index] ?? 0) * (quantities[index] ?? 0), 0);
+  return { count: fees.length, amount: Number.isFinite(amount) ? amount : null, quantityValid };
+}
+
+export function cartMerchandiseSubtotal(lines: CartLine[], subtotal: string | number | undefined | null): number | null {
+  const total = moneyAmount(subtotal);
+  const fees = cartDeliveryFeeSummary(lines);
+  if (total !== null && fees.amount !== null && total >= fees.amount) return total - fees.amount;
+
+  const products = lines.filter(line => !isDeliveryLine(line));
+  if (products.length === 0) return null;
+  const amounts = products.map(line => moneyAmount(line.lineItemPrice?.amount) ?? cartAmount(line));
+  if (amounts.some(amount => amount === null)) return null;
+  const quantities = products.map(line => line.quantity);
+  if (quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) return null;
+  const merchandise = products.reduce<number>((sum, line, index) => {
+    const extended = moneyAmount(line.lineItemPrice?.amount);
+    return sum + (extended ?? (amounts[index] ?? 0) * (line.quantity ?? 0));
+  }, 0);
+  return Number.isFinite(merchandise) ? merchandise : null;
 }
 
 type PricedCartItem = CartV2DeliveryLine & {
@@ -119,6 +151,18 @@ type CheckoutDelivery = {
   remove: (ids: string[]) => Promise<unknown>;
   unavailable: boolean;
   displayedFee?: number | null;
+};
+
+let checkoutAttemptInProgress = false;
+
+export const claimCheckoutAttempt = (): boolean => {
+  if (checkoutAttemptInProgress) return false;
+  checkoutAttemptInProgress = true;
+  return true;
+};
+
+export const releaseCheckoutAttempt = (): void => {
+  checkoutAttemptInProgress = false;
 };
 
 function hasProductPrices(lines: PricedCartItem[]): boolean {
@@ -152,7 +196,10 @@ function merchandiseSignature(lines: PricedCartItem[]): string {
 
 function cartDelivery(lines: PricedCartItem[], areas: DeliveryArea[] | undefined, required: boolean) {
   const fees = lines.filter(isCartV2DeliveryLine);
-  if (fees.length > 1) throw new Error("Delivery fee changed before checkout.");
+  if (fees.length > 1) {
+    if (areas && required) throw new DeliveryAreaRequiredError("Choose a current delivery area before checking out.", areas);
+    throw new Error("Delivery fee changed before checkout.");
+  }
   const fee = fees[0];
   if (!fee) {
     if (required && areas) throw new DeliveryAreaRequiredError("Choose a delivery area before checking out.", areas);
@@ -200,6 +247,9 @@ export async function createPricedCheckout<T extends { checkoutId: string }>(
 
   const options = await delivery?.loadOptions();
   let areas = options?.enabled ? options.areas : undefined;
+  const savedFees = refreshed.lineItems.filter(isCartV2DeliveryLine);
+  if (delivery?.unavailable && savedFees.length > 0 && (savedFees.length > 1
+    || !areas || savedFees.some(fee => !areas?.some(area => deliveryLineName(area) === fee.name?.original)))) areas = undefined;
   let required = Boolean(areas && !delivery?.unavailable);
   let fee = areas ? cartDelivery(refreshed.lineItems, areas, required) : null;
   const previousFee = delivery?.displayedFee === undefined ? fee?.charged : moneyAmount(delivery.displayedFee);

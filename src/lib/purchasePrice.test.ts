@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -11,6 +11,16 @@ describe("checkout launch setting", () => {
   it("enables checkout only when the setting explicitly says true", () => {
     expect(checkoutEnabledFromSetting("true")).toBe(true);
     expect(checkoutEnabledFromSetting(" TRUE ")).toBe(true);
+  });
+});
+
+describe("checkout attempt lock", () => {
+  it("allows only one cart surface to start checkout at a time", () => {
+    expect(claimCheckoutAttempt()).toBe(true);
+    expect(claimCheckoutAttempt()).toBe(false);
+    releaseCheckoutAttempt();
+    expect(claimCheckoutAttempt()).toBe(true);
+    releaseCheckoutAttempt();
   });
 });
 
@@ -116,6 +126,54 @@ describe("prices for checkout", () => {
     expect(cartHasPrices([paid, fee])).toBe(true);
     expect(cartHasPrices([paid, { ...paid, priceUndetermined: true }])).toBe(false);
     expect(cartHasPrices([paid, { ...fee, catalogReference: { catalogItemId: "product" } }])).toBe(false);
+  });
+
+  it("subtracts every saved delivery line when calculating the merchandise subtotal", () => {
+    const product = { price: { amount: "3500" } };
+    const firstFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 1 };
+    const secondFee = { customLineItem: true, productName: { original: "Delivery: Runda" }, price: { amount: "300" }, quantity: 1 };
+    expect(cartDeliveryFeeSummary([product, firstFee, secondFee])).toEqual({ count: 2, amount: 750, quantityValid: true });
+    expect(cartMerchandiseSubtotal([product, firstFee, secondFee], "4250")).toBe(3500);
+  });
+
+  it("keeps a cart subtotal unchanged when it has no delivery lines", () => {
+    const product = { price: { amount: "3500" } };
+    expect(cartDeliveryFeeSummary([product])).toEqual({ count: 0, amount: 0, quantityValid: true });
+    expect(cartMerchandiseSubtotal([product], "3500")).toBe(3500);
+  });
+
+  it("calculates the goods subtotal from line prices when the Wix cart has no usable total", () => {
+    const product = { price: { amount: "3500" }, quantity: 1 };
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "unknown" }, quantity: 1 };
+    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null, quantityValid: true });
+    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBe(3500);
+    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], undefined)).toBe(3500);
+    expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBe(3500);
+  });
+
+  it("uses quantity to calculate merchandise when Wix omits the cart subtotal", () => {
+    const product = { price: { amount: "3500" }, quantity: 2 };
+    expect(cartMerchandiseSubtotal([product], undefined)).toBe(7000);
+  });
+
+  it("uses Wix's extended line price before falling back to unit price times quantity", () => {
+    const discounted = { price: { amount: "3500" }, lineItemPrice: { amount: "6499.99" }, quantity: 2 };
+    expect(cartMerchandiseSubtotal([discounted], undefined)).toBe(6499.99);
+    expect(cartMerchandiseSubtotal([{ price: { amount: "3500" }, quantity: 2 }], undefined)).toBe(7000);
+  });
+
+  it("withholds a fee amount when Wix marks the price undetermined", () => {
+    const product = { price: { amount: "3500" } };
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 1, priceUndetermined: true };
+    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null, quantityValid: true });
+    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBeNull();
+  });
+
+  it("subtracts extended saved delivery fees and marks non-unit quantities for review", () => {
+    const product = { price: { amount: "3500" } };
+    const repeatedFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 2 };
+    expect(cartDeliveryFeeSummary([product, repeatedFee])).toEqual({ count: 1, amount: 900, quantityValid: false });
+    expect(cartMerchandiseSubtotal([product, repeatedFee], "4400")).toBe(3500);
   });
 });
 
@@ -224,6 +282,43 @@ describe("checkout from an existing cart", () => {
     await expect(createPricedCheckout(fetch, async () => created)).resolves.toEqual(created);
   });
 
+  it("asks for a current delivery area when multiple saved fees are found", async () => {
+    const duplicateFees = [
+      { ...fee, id: "fee-1", name: { original: "Delivery: Old area" } },
+      { ...fee, id: "fee-2", name: { original: "Delivery: Older area" } },
+    ];
+    const fetch = wix(cart([paid, ...duplicateFees]));
+    const create = vi.fn(async () => created);
+    const options = delivery();
+
+    await expect(createPricedCheckout(fetch, create, options))
+      .rejects.toBeInstanceOf(DeliveryAreaRequiredError);
+    expect(create).not.toHaveBeenCalled();
+  });
+
+  it("removes duplicate fees when adding the replacement area is unavailable", async () => {
+    const secondFee = { ...fee, id: "fee-2", name: { original: "Delivery: Runda" } };
+    const cleanupDelivery = delivery(vi.fn(async (_area: typeof area) => {}), true);
+    const fetch = wix(cart([paid, fee, secondFee]), cart([paid]), cart([paid]));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(fetch, create, cleanupDelivery)).resolves.toEqual(created);
+    expect(cleanupDelivery.remove).toHaveBeenCalledOnce();
+    expect(cleanupDelivery.remove).toHaveBeenCalledWith(["fee", "fee-2"]);
+  });
+
+  it("removes one retired saved fee when the replacement area is unavailable", async () => {
+    const retiredFee = { ...fee, name: { original: "Delivery: Old area" } };
+    const options = delivery(vi.fn(async (_area: typeof area) => {}), true);
+    const fetch = wix(cart([paid, retiredFee]), cart([paid]), cart([paid]));
+    const create = vi.fn(async () => created);
+
+    await expect(createPricedCheckout(fetch, create, options)).resolves.toEqual(created);
+    expect(options.choose).not.toHaveBeenCalled();
+    expect(options.remove).toHaveBeenCalledExactlyOnceWith(["fee"]);
+    expect(create).toHaveBeenCalledOnce();
+  });
+
   it("holds the redirect when the cart revision changes even if the current items match", async () => {
     const fetch = wix(cart([paid], { revision: "12" }), cart([paid], { revision: "14" }));
     await expect(createPricedCheckout(fetch, async () => created)).rejects.toThrow("Cart changed before checkout.");
@@ -310,11 +405,11 @@ describe("checkout from an existing cart", () => {
     expect(choose).not.toHaveBeenCalled();
   });
 
-  it.each([false, true])("rejects an outdated delivery area in the refreshed cart when delivery is unavailable: %s", async (unavailable) => {
+  it("asks for a current area when a retired fee remains and delivery is available", async () => {
     const fetch = wix(cart([paid, { ...fee, name: { original: "Delivery: Retired area" } }]));
     const choose = vi.fn();
     const create = vi.fn(async () => created);
-    await expect(createPricedCheckout(fetch, create, delivery(choose, unavailable)))
+    await expect(createPricedCheckout(fetch, create, delivery(choose)))
       .rejects.toMatchObject({
         message: "Choose a current delivery area before checking out.",
         areas: [area],
@@ -450,6 +545,16 @@ describe("checkout from an existing cart", () => {
       .rejects.toThrow("Delivery is now KES 450. Review your new total before checking out.");
     expect(options.choose).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
+  });
+
+  it("allows retry after checkout recovers from cached-off delivery settings", async () => {
+    const snapshot = cart([paid, { ...fee, pricing: { unitPrice: { amount: "450" } } }]);
+    const options = delivery();
+    const create = vi.fn(async () => created);
+    await expect(createPricedCheckout(wix(snapshot), create, { ...options, displayedFee: null }))
+      .rejects.toThrow("Delivery is now KES 450. Review your new total before checking out.");
+    await expect(createPricedCheckout(wix(snapshot, snapshot), create, { ...options, displayedFee: 450 })).resolves.toEqual(created);
+    expect(create).toHaveBeenCalledOnce();
   });
 
   it("keeps checkout available when delivery is unavailable and the cart has no delivery fee", async () => {

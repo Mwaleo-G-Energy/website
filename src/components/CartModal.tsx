@@ -9,8 +9,8 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
-import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
+import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt } from "@/lib/purchasePrice";
+import { deliveryLineName, formatKes, isDeliveryLine } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
@@ -23,8 +23,9 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const router = useRouter();
-  const delivery = useDelivery(false, checkoutEnabled);
+  const delivery = useDelivery(true, checkoutEnabled);
 
   // The delivery fee is a line in the cart, shown on the cart page and not here as a product.
   const allLines = cart.lineItems ?? [];
@@ -35,42 +36,51 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
   const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
   const quoteLabel = quoteUsesWhatsApp ? "WhatsApp quote" : "Contact for a quote";
-  const fee = allLines.find(isDeliveryLine);
+  const deliveryLines = allLines.filter(isDeliveryLine);
+  const fee = deliveryLines[0];
+  const retiredArea = delivery.enabled && deliveryLines.length === 1
+    && !(delivery.areas ?? []).some((area) => deliveryLineName(area) === fee?.productName?.original);
+  const deliveryFees = cartDeliveryFeeSummary(allLines);
+  const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
+  const invalidReportedTotal = cart.subtotal?.amount != null
+    && (reportedTotal === null || !Number.isFinite(reportedTotal) || (deliveryFees.amount !== null && reportedTotal < deliveryFees.amount));
+  const reportedTotalLabel = reportedTotal === null || invalidReportedTotal ? null : formatKes(reportedTotal);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
-  const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
-  const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
-  const subtotalLabel = checkoutEnabled && !delivery.enabled
-    ? cart.subtotal?.formattedAmount
-    : invalidDeliveryFee
-    ? "Confirm with your quote"
-    : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = checkoutEnabled && feeAmount !== null
-    && !invalidDeliveryFee ? feeAmount : null;
+  const feeAmount = deliveryLines.length === 1 ? deliveryFeeAmount(fee?.price?.amount) : null;
+  const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
+  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
+  const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
+  const subtotalLabel = !pricedCart
+    ? "Awaiting quote"
+    : deliveryFees.count > 0
+      ? merchandiseSubtotalLabel ?? "Confirm with your quote"
+      : cart.subtotal?.formattedAmount ?? reportedTotalLabel
+        ?? merchandiseSubtotalLabel ?? "Confirm with your quote";
+  const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
+    && !retiredArea && !invalidDeliveryFee ? feeAmount : null;
+  const calculatedTotal = merchandiseSubtotal !== null && displayedFee !== null
+    ? formatKes(merchandiseSubtotal + displayedFee)
+    : null;
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || delivery.refreshing || isCheckingOut) return;
     setCheckoutError(null);
     if (!pricedCart) {
       setCheckoutError(QUOTE_CART_NOTICE);
-      return;
-    }
-    if (delivery.enabled && invalidDeliveryFee) {
-      setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
     if (!delivery.loaded) {
       setCheckoutError("Delivery options are still loading.");
       return;
     }
-    // With delivery fees on, the shopper picks a delivery area on the cart page first.
-    if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
-      onClose();
-      router.push("/cart");
+    if (!claimCheckoutAttempt()) {
+      setCheckoutError("Checkout is already being prepared. Please wait.");
       return;
     }
+    setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -99,14 +109,23 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       }
     } catch (err) {
       if (err instanceof DeliveryAreaRequiredError) {
+        try {
+          window.sessionStorage.setItem("mwaleo.delivery-area-choice-required", "true");
+        } catch {
+          // Checkout can still continue on the cart page if the session store is blocked.
+        }
         onClose();
         // Remount the cart picker even when the shopper opened the pop-up from the cart page.
         window.location.assign("/cart");
         return;
       }
+      if (err instanceof DeliverySelectionError) await delivery.refresh();
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
+      releaseCheckoutAttempt();
     }
   };
 
@@ -234,12 +253,12 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   </div>
                   <div className="flex items-center justify-between font-semibold text-gray-900">
                     <span>Total</span>
-                    <span>{cart.subtotal?.formattedAmount ?? (Number.isFinite(total) ? formatKes(total) : "See cart")}</span>
+                    <span>{calculatedTotal ?? cart.subtotal?.formattedAmount ?? "See cart"}</span>
                   </div>
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && retiredArea && !delivery.unavailable ? "Choose a current delivery area on the cart page." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
@@ -251,15 +270,14 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
               )}
               {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-gray-600">
-                  Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                  Delivery fee will be checked before checkout. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
-              {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
+              {checkoutEnabled && delivery.loaded && !delivery.enabled && invalidDeliveryFee && (
                 <p role="status" className="text-xs text-gray-600">
-                  The saved delivery line will be checked before checkout.
+                  Saved delivery lines will be removed before checkout.
                 </p>
               )}
-
               <div className="flex gap-3">
                 <button
                   onClick={handleViewCart}
@@ -270,7 +288,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 {checkoutEnabled ? (
                   <button
                     className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isLoading || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee)}
+                    disabled={isLoading || isCheckingOut || delivery.refreshing || !delivery.loaded || !pricedCart}
                     onClick={handleCheckout}
                   >
                     {isLoading ? "Loading..." : "Checkout"}
