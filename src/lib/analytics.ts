@@ -62,7 +62,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
 };
 
 const findRawPhoneNumberRanges = (value: string): Array<[number, number]> => {
-  const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
+  const phonePattern = /(?<!\d)\d(?:[^A-Za-z0-9]*\d){8,}(?!\d)/g;
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
   while ((match = phonePattern.exec(value)) !== null) {
@@ -85,7 +85,7 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
-  const separators = String.raw`[\s()+./,_:;|*~\\\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
+  const separators = String.raw`[^A-Za-z0-9]*`;
   const internationalPhonePattern = new RegExp(String.raw`(?:\+${separators}\d|(?<!\d)00${separators}[1-9])(?:${separators}\d){7,14}(?!\d)`, "g");
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
@@ -94,7 +94,17 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
     const isDateOnly = digits.length === 8 && isCalendarDate(
       Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8)),
     );
-    if (!isDateOnly) ranges.push([match.index, match.index + match[0].length]);
+    const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(match[0]);
+    const dateIsOnlyAnAttribute = trailingDate && isCalendarDate(
+      Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
+    ) && match[0].slice(0, trailingDate.index).replace(/\D/g, "").length <= 3;
+    if (!isDateOnly && !dateIsOnlyAnAttribute) {
+      const dateSuffixIsRoute = trailingDate && isCalendarDate(
+        Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
+      ) && match[0].slice(0, trailingDate.index).replace(/\D/g, "").length >= 8;
+      const end = dateSuffixIsRoute ? match.index + trailingDate.index : match.index + match[0].length;
+      ranges.push([match.index, end]);
+    }
     internationalPhonePattern.lastIndex = match.index + 1;
   }
   return ranges;
@@ -106,7 +116,7 @@ const unprefixedInternationalCountryCodeMinimumLengths = new Map([
 ]);
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
-  const separators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
+  const separators = String.raw`[^A-Za-z0-9]*`;
   const digits = value.replace(/\D/g, "").length;
   return digits <= 15 && Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
     digits >= minimumLength && new RegExp(String.raw`^${code.split("").join(separators)}${separators}\d`).test(value));
@@ -269,21 +279,36 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         segmentStart = segmentEnd + 1;
       });
     }
-    decodedSegments.forEach((year, index) => {
-      const month = decodedSegments[index + 1];
-      const day = decodedSegments[index + 2];
-      const suffix = decodedSegments[index + 3];
+    const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
+      segment.split("/").map((part) => ({ part, segmentIndex })));
+    decodedPathParts.forEach(({ part: year }, index) => {
+      const month = decodedPathParts[index + 1]?.part;
+      const day = decodedPathParts[index + 2]?.part;
+      const suffix = decodedPathParts[index + 3]?.part;
       if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
         || !/^\d{1,3}$/.test(suffix ?? "")
         || !isCalendarDate(Number(year), Number(month), Number(day))) return;
-      const preceding = decodedSegments[index - 1] ?? "";
-      const hasPhoneContext = /^(?:call|phone|tel|telephone|whatsapp|contact)$/i.test(preceding);
+      const preceding = decodedPathParts[index - 1]?.part ?? "";
+      const hasPhoneContext = /(?:^|[-_])(?:call|phone|tel|telephone|whatsapp|contact)(?:$|[-_])/i.test(preceding);
       const hasNumericPrefix = /^\d+$/.test(preceding);
       if (!hasPhoneContext && !hasNumericPrefix) return;
       const first = hasPhoneContext ? index : index - 1;
-      const digitCount = decodedSegments.slice(first, index + 4).join("").replace(/\D/g, "").length;
+      const digitCount = decodedPathParts.slice(first, index + 4).map(({ part }) => part).join("").replace(/\D/g, "").length;
       if (digitCount < 8) return;
-      for (let segment = first; segment < index + 4; segment += 1) safeSegments[segment] = ":redacted";
+      const firstSegment = decodedPathParts[first]?.segmentIndex ?? 0;
+      const lastSegment = decodedPathParts[index + 3]?.segmentIndex ?? firstSegment;
+      for (let segment = firstSegment; segment <= lastSegment; segment += 1) safeSegments[segment] = ":redacted";
+    });
+    decodedPathParts.forEach(({ part: year }, index) => {
+      const month = decodedPathParts[index + 1]?.part;
+      const day = decodedPathParts[index + 2]?.part;
+      if (!/^\d{4}$/.test(year) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
+        || !isCalendarDate(Number(year), Number(month), Number(day))) return;
+      const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
+      if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
+      for (const part of decodedPathParts.slice(index, index + 3)) {
+        safeSegments[part.segmentIndex] = pathSegments[part.segmentIndex];
+      }
     });
     if (orderIdPresent && safeSegments[2] !== ":redacted") safeSegments[2] = ":id";
     const pathname = safeSegments.reduce<string[]>((segments, segment) => {
