@@ -229,6 +229,11 @@ describe("sanitizePageUrl", () => {
       .not.toContain("0700-000-001");
   });
 
+  it("redacts compact-date phone fragments after the matched date", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712/1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
   it("keeps a safe date after a redacted international phone path", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01");
@@ -385,6 +390,9 @@ describe("sanitizePageUrl", () => {
     ["/shop/whatsapp-number/2026/12/01/2", "/shop/whatsapp-number/:redacted"],
     ["/shop/callback%21/2026/12/01/2", "/shop/callback%21/:redacted"],
     ["/shop/contact-number%21/2026/12/01/2", "/shop/contact-number%21/:redacted"],
+    ["/shop/phone%3D/1998/03/12/2", "/shop/phone%3D/:redacted"],
+    ["/shop/phone;/2026/12/01/2", "/shop/phone;/:redacted"],
+    ["/shop/contact_number=/2026/12/01/2", "/shop/contact_number=/:redacted"],
     ["/shop/mobile/2026/12/01/2", "/shop/mobile/:redacted"],
     ["/shop/sms/2026/12/01/2", "/shop/sms/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],

@@ -192,7 +192,7 @@ const phoneContextLabels = new Set([
 ]);
 
 const hasPhoneContextLabel = (value: string): boolean => value.split("/").some((part) =>
-  phoneContextLabels.has(part.toLowerCase().replace(/^[.!:]+|[.!:]+$/g, "")));
+  phoneContextLabels.has(part.toLowerCase().replace(/^\W+|\W+$/g, "")));
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -385,15 +385,39 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const hasOverlappingKenyanMatch = overlapsKenyanPhoneNumber(pathnameForPrivacyCheck, matchStart, matchEnd);
       if (hasOverlappingKenyanMatch && !beginsWithInternationalCountryCode(candidate)) continue;
       let segmentStart = 0;
+      let matchedDateSegment = -1;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;
-        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        if (matchStart < segmentEnd && matchEnd > segmentStart) {
+          safeSegments[index] = ":redacted";
+          if (/^\d{8}$/.test(segment) && isCalendarDate(
+            Number(segment.slice(0, 4)), Number(segment.slice(4, 6)), Number(segment.slice(6, 8)),
+          )) matchedDateSegment = index;
+        }
         segmentStart = segmentEnd + 1;
       });
+      if (matchedDateSegment >= 0) {
+        for (let index = matchedDateSegment + 1; index < decodedSegments.length && /\d/.test(decodedSegments[index]); index += 1) {
+          safeSegments[index] = ":redacted";
+        }
+      }
     }
     const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
       segment.split("/").map((part) => ({ part, segmentIndex })));
     const phoneContextDateSegments = new Set<number>();
+    decodedSegments.forEach((segment, index) => {
+      if (!/^\d{8}$/.test(segment) || !isCalendarDate(
+        Number(segment.slice(0, 4)), Number(segment.slice(4, 6)), Number(segment.slice(6, 8)),
+      )) return;
+      const prefix = decodedSegments.slice(0, index).join("/");
+      if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
+      let last = index + 1;
+      while (/\d/.test(decodedSegments[last] ?? "")) last += 1;
+      for (let part = index; part < last; part += 1) {
+        safeSegments[part] = ":redacted";
+        phoneContextDateSegments.add(part);
+      }
+    });
     decodedPathParts.forEach((_, index) => {
       const date = calendarDatePathAt(decodedPathParts.map(({ part }) => part), index);
       if (!date) return;
