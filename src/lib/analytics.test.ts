@@ -28,6 +28,10 @@ describe("campaignParamsFromSearch", () => {
       .toEqual({ campaign_name: "battery-48-2026-12-01" });
     expect(campaignParamsFromSearch("?utm_campaign=ivam12048p1g1-2026-12-01"))
       .toEqual({ campaign_name: "ivam12048p1g1-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=ivcm2012~3024p1g2-2026-12-01"))
+      .toEqual({ campaign_name: "ivcm2012~3024p1g2-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=ivem07-2001-01-23")).toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=lpbf07-2001-01-23")).toEqual({});
   });
 
   it.each([
@@ -66,8 +70,12 @@ describe("campaignParamsFromSearch", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
     expect(campaignParamsFromSearch("?utm_campaign=archive-33-1998-03-12-3-2026-12-01"))
       .toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=33-1998-03-12-2026-12-01"))
+      .toEqual({});
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=archive-33-1998-03-12-3-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(campaignParamsFromSearch("?utm_campaign=33-1998-03-12-2026-12-01"))
+      .toEqual({});
   });
 
   it.each([
@@ -138,6 +146,12 @@ describe("sanitizePageUrl", () => {
   it("keeps approved ad click IDs for conversion attribution", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1&email=private%40example.com"))
       .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1");
+  });
+
+  it("drops phone numbers that cross date boundaries in ad click IDs", () => {
+    const value = "33-1998-03-12-3-2026-12-01";
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?gclid=${value}&gbraid=${value}&wbraid=${value}&srsltid=${value}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
   });
 
   it("drops phone numbers placed in advertising click-ID parameters", () => {
@@ -399,6 +413,9 @@ describe("sanitizePageUrl", () => {
     "/archive/2025/06/15/2",
     "/archive/1998/03/12/2/notes",
     "/archive/1998/03/12/123-release",
+    "/archive/1998/03/12/2notes",
+    "/archive/1998/03/12/4-notes",
+    "/archive/1998/03/12/4/notes",
   ])("redacts a phone-shaped date with a numeric route suffix: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toBe(path.endsWith("/notes")
@@ -559,6 +576,10 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/product/solar-battery-kit-3.5kw-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/ivam12048p1g1-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/product/ivam12048p1g1-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/ivcm2012~3024p1g2-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/ivcm2012~3024p1g2-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/battery-51.2v-100ah-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/battery-51.2v-100ah-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem-07-2001-01-23"))
@@ -741,6 +762,14 @@ describe("sanitizePageUrl", () => {
   ])("redacts phone numbers embedded in path segments: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${path}?type=off-grid`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
+  it.each([
+    "٠٧٠٠-٠٠٠-٠٠١",
+    "۰۷۰۰-۰۰۰-۰۰۱",
+  ])("redacts phone numbers written with Unicode decimal digits: %s", (phone) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${phone}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it("keeps bare dates but redacts date-shaped paths that complete a phone", () => {
