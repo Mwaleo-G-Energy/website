@@ -21,6 +21,7 @@ const CartPage = () => {
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const delivery = useDelivery(true, checkoutEnabled);
 
   useEffect(() => {
@@ -69,13 +70,13 @@ const CartPage = () => {
   }, [strandedFee, clear, getCart, wixClient]);
 
   const deliveryName = deliveryLine?.productName?.original;
-  const retiredArea = Boolean(deliveryLine) && delivery.enabled
+  const retiredArea = delivery.enabled && deliveryLines.length === 1
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
   const displayedTotal = checkoutEnabled
     ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
     : "Confirm with your quote";
-  const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
-  const holdCheckout = !delivery.loaded || areaRequired || (delivery.enabled && invalidDeliveryFee);
+  const areaRequired = checkoutEnabled && ((delivery.requiresAreaChoice && !delivery.unavailable) || (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
+  const holdCheckout = !delivery.loaded || delivery.refreshing || areaRequired || (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1);
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -85,13 +86,13 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || delivery.refreshing || isCheckingOut) return;
     setCheckoutError(null);
     if (!pricedCart) {
       setCheckoutError(QUOTE_CART_NOTICE);
       return;
     }
-    if (delivery.enabled && invalidDeliveryFee) {
+    if (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1) {
       setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
@@ -99,6 +100,7 @@ const CartPage = () => {
       setCheckoutError(areaRequired ? "Choose a delivery area to continue." : "Delivery options are still loading.");
       return;
     }
+    setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -131,6 +133,8 @@ const CartPage = () => {
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Checkout failed. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
     }
   };
 
@@ -294,7 +298,7 @@ const CartPage = () => {
               <div className="mt-5">
                 <DeliveryPicker
                   areas={delivery.areas}
-                  selectedLabel={retiredArea ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
+                  selectedLabel={retiredArea || delivery.requiresAreaChoice ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
                   selectedPrice={!invalidDeliveryFee && deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
                   free={freeDelivery}
                   onChosen={async (area) => {
@@ -338,7 +342,7 @@ const CartPage = () => {
             {checkoutEnabled ? (
               <button
                 onClick={handleCheckout}
-                disabled={isLoading || holdCheckout || !pricedCart}
+                disabled={isLoading || isCheckingOut || holdCheckout || !pricedCart}
                 className="w-full mt-5 bg-brand-navy text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 Proceed to Checkout

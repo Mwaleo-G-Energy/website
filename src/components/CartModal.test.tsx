@@ -80,6 +80,14 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 4,250");
   });
 
+  it("lets duplicate fees reach the fresh delivery check when cached settings are on", () => {
+    const secondFee = { ...fee, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
+    state.cart = { lineItems: [product, fee, secondFee], subtotal: { amount: "4250", formattedAmount: "KES 4,250" } };
+    const html = render(true);
+    expect(html).toMatch(/<button[^>]*>Checkout<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
+  });
+
   it("subtracts the full saved fee quantity and flags repeated fees for review", () => {
     state.delivery = { enabled: false, loaded: true, unavailable: false };
     const repeatedFee = { ...fee, quantity: 2 };

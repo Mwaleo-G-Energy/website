@@ -128,6 +128,14 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("Choose a delivery area to continue.");
   });
 
+  it("lets duplicate saved delivery fees reach fresh checkout validation", () => {
+    const secondFee = { ...delivery, _id: "d2", productName: { original: "Delivery: Runda" } };
+    store.cart = { lineItems: [product, delivery, secondFee], subtotal: { amount: "4400", formattedAmount: "KES 4,400" } };
+    const html = renderEnabled();
+    expect(html).not.toContain("Choose a current delivery area to continue.");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
   it("keeps enabled checkout open when delivery could not be added", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = renderEnabled();

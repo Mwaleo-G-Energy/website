@@ -23,6 +23,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const router = useRouter();
   const delivery = useDelivery(false, checkoutEnabled);
 
@@ -56,13 +57,13 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
     && !invalidDeliveryFee ? feeAmount : null;
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || delivery.refreshing || isCheckingOut) return;
     setCheckoutError(null);
     if (!pricedCart) {
       setCheckoutError(QUOTE_CART_NOTICE);
       return;
     }
-    if (delivery.enabled && invalidDeliveryFee) {
+    if (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1) {
       setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
@@ -76,6 +77,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       router.push("/cart");
       return;
     }
+    setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -113,6 +115,8 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
     }
   };
 
@@ -275,7 +279,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 {checkoutEnabled ? (
                   <button
                     className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                    disabled={isLoading || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee)}
+                    disabled={isLoading || isCheckingOut || delivery.refreshing || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee && deliveryFees.count === 1)}
                     onClick={handleCheckout}
                   >
                     {isLoading ? "Loading..." : "Checkout"}

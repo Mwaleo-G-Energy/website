@@ -65,4 +65,43 @@ describe("useDelivery", () => {
     expect(current?.enabled).toBe(true);
     expect(current?.areas).toEqual([{ id: "area-2" }]);
   });
+
+  it("keeps the latest settings when older concurrent refreshes finish later", async () => {
+    await act(async () => root.render(<Harness active freshRates={false} />));
+    let resolveOld!: (options: { enabled: boolean; areas: { id: string }[] }) => void;
+    let resolveNew!: (options: { enabled: boolean; areas: { id: string }[] }) => void;
+    loadDeliveryOptions
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveOld = resolve; }))
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveNew = resolve; }));
+
+    let oldRefresh!: Promise<unknown>;
+    let newRefresh!: Promise<unknown>;
+    await act(async () => {
+      oldRefresh = current!.refresh();
+      newRefresh = current!.refresh();
+    });
+    expect(current?.refreshing).toBe(true);
+
+    await act(async () => {
+      resolveNew({ enabled: false, areas: [] });
+      await newRefresh;
+    });
+    expect(current?.enabled).toBe(false);
+    expect(current?.refreshing).toBe(false);
+
+    await act(async () => {
+      resolveOld({ enabled: true, areas: [{ id: "stale" }] });
+      await oldRefresh;
+    });
+    expect(current?.enabled).toBe(false);
+    expect(current?.areas).toEqual([]);
+    expect(current?.refreshing).toBe(false);
+  });
+
+  it("requires an explicit area choice after checkout returns fresh options", async () => {
+    await act(async () => root.render(<Harness active />));
+    await act(async () => current?.updateAreas([{ id: "current-area", place: "CBD", road: "", price: 450 }]));
+    expect(current?.requiresAreaChoice).toBe(true);
+    expect(current?.areas).toEqual([{ id: "current-area", place: "CBD", road: "", price: 450 }]);
+  });
 });
