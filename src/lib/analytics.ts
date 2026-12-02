@@ -47,7 +47,27 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     if (isCalendarDate(year, month, day) && start >= versionDate.index + 1 && start < versionDate.index + 5
       && end <= versionDate.index + versionDate[0].length) return true;
   }
+  const dateWithRouteSuffix = /(?<=\/)(\d{4})\/(\d{2})\/(\d{2})\/(\d{1,3})(?=\/(?!\d)|$)/g;
+  let dateSuffix: RegExpExecArray | null;
+  while ((dateSuffix = dateWithRouteSuffix.exec(value)) !== null) {
+    const year = Number(dateSuffix[1]);
+    const month = Number(dateSuffix[2]);
+    const day = Number(dateSuffix[3]);
+    if (isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
+      && end <= dateSuffix.index + dateSuffix[0].length) return true;
+  }
   return false;
+};
+
+const findRawPhoneNumberRanges = (value: string): Array<[number, number]> => {
+  const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
+  const ranges: Array<[number, number]> = [];
+  let match: RegExpExecArray | null;
+  while ((match = phonePattern.exec(value)) !== null) {
+    ranges.push([match.index, match.index + match[0].length]);
+    phonePattern.lastIndex = match.index + 1;
+  }
+  return ranges;
 };
 
 const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
@@ -57,20 +77,13 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
     ];
     return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " ".repeat(candidate.length) : candidate;
   });
-  const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
-  const ranges: Array<[number, number]> = [];
-  let match: RegExpExecArray | null;
-  while ((match = phonePattern.exec(withoutDates)) !== null) {
-    ranges.push([match.index, match.index + match[0].length]);
-    phonePattern.lastIndex = match.index + 1;
-  }
-  return ranges;
+  return findRawPhoneNumberRanges(withoutDates);
 };
 
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
-  const internationalPhonePattern = /(?<![\w])(?:\+|00)[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
+  const internationalPhonePattern = /(?<!\d)(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
   while ((match = internationalPhonePattern.exec(value)) !== null) {
@@ -80,15 +93,16 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
   return ranges;
 };
 
-const internationalCountryCodes = new Set([
-  "1", "20", "27", "30", "31", "32", "33", "34", "36", "39", "40", "41", "43", "44", "45", "46", "47", "48", "49",
-  "51", "52", "53", "54", "55", "56", "57", "58", "60", "61", "62", "63", "64", "65", "66", "81", "82", "84", "86",
-  "90", "91", "92", "93", "94", "95", "98",
+const unprefixedInternationalCountryCodeMinimumLengths = new Map([
+  ["27", 11], ["30", 11], ["31", 11], ["32", 11], ["33", 11], ["34", 11], ["36", 11], ["39", 11], ["44", 12],
+  ["81", 11], ["82", 11], ["84", 11], ["86", 11], ["90", 11], ["91", 11], ["92", 11], ["93", 11], ["94", 11], ["95", 11], ["98", 11],
 ]);
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
   const separators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
-  return Array.from(internationalCountryCodes).some((code) => new RegExp(String.raw`^${code}${separators}\d`).test(value));
+  const digits = value.replace(/\D/g, "").length;
+  return Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
+    digits >= minimumLength && new RegExp(String.raw`^${code}${separators}\d`).test(value));
 };
 
 const beginsWithKenyanInternationalPrefix = (value: string): boolean => {
@@ -99,7 +113,7 @@ const beginsWithKenyanInternationalPrefix = (value: string): boolean => {
 const kenyanPhoneSeparator = String.raw`[\s()+./,_:;|*~\\\-\u00a0\u2000-\u200a\u202f\u2010-\u2015]*`;
 const mobileLineNumber = String.raw`(?:1${kenyanPhoneSeparator}0${kenyanPhoneSeparator}[0-8](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}1${kenyanPhoneSeparator}\d(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}2${kenyanPhoneSeparator}[0468](?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}3${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6}|1${kenyanPhoneSeparator}4${kenyanPhoneSeparator}[0-6](?:${kenyanPhoneSeparator}\d){6}|7(?:${kenyanPhoneSeparator}\d){8})`;
 const fixedAreaNumber = String.raw`(?:2${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){6,7}|4${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}3(?:${kenyanPhoneSeparator}\d){7}|4${kenyanPhoneSeparator}[45](?:${kenyanPhoneSeparator}\d){5,7}|4${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}0(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}1(?:${kenyanPhoneSeparator}\d){6,7}|5${kenyanPhoneSeparator}[2-7](?:${kenyanPhoneSeparator}\d){5,7}|5${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|5${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}[01](?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}2(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}4(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}5(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}6(?:${kenyanPhoneSeparator}\d){6,7}|6${kenyanPhoneSeparator}7(?:${kenyanPhoneSeparator}\d){5,7}|6${kenyanPhoneSeparator}8(?:${kenyanPhoneSeparator}\d){7}|6${kenyanPhoneSeparator}9(?:${kenyanPhoneSeparator}\d){5,7})`;
-const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4${kenyanPhoneSeparator}${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|254${kenyanPhoneSeparator}${mobileLineNumber}|${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|254${kenyanPhoneSeparator}${fixedAreaNumber}|0${kenyanPhoneSeparator}${fixedAreaNumber}|${fixedAreaNumber}|0(?:${kenyanPhoneSeparator}\d){9})`, "g");
+const kenyanPhonePattern = new RegExp(String.raw`(?<!\d)(?:2${kenyanPhoneSeparator}5${kenyanPhoneSeparator}4${kenyanPhoneSeparator}${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${mobileLineNumber}|254${kenyanPhoneSeparator}${mobileLineNumber}|${mobileLineNumber}|00${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|000${kenyanPhoneSeparator}254${kenyanPhoneSeparator}${fixedAreaNumber}|254${kenyanPhoneSeparator}${fixedAreaNumber}|0${kenyanPhoneSeparator}${fixedAreaNumber}|${fixedAreaNumber}|0${kenyanPhoneSeparator}${mobileLineNumber})`, "g");
 
 const containsKenyanPhoneNumber = (value: string): boolean => {
   kenyanPhonePattern.lastIndex = 0;
@@ -213,7 +227,17 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     for (const [matchStart, matchEnd] of findInternationalPhoneRanges(pathnameForPrivacyCheck)) {
       const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
       if (beginsWithKenyanInternationalPrefix(candidate)
-        && crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart)) continue;
+        && overlapsKenyanPhoneNumber(pathnameForPrivacyCheck, matchStart, matchEnd)) continue;
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
+    }
+    for (const [matchStart, matchEnd] of findRawPhoneNumberRanges(pathnameForPrivacyCheck)) {
+      const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
+      if (!beginsWithInternationalCountryCode(candidate)) continue;
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;
@@ -223,7 +247,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     }
     for (const [matchStart, matchEnd] of findPhoneNumberRanges(pathnameForPrivacyCheck)) {
       const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
-      const hasOverlappingKenyanMatch = crossSegmentKenyanRanges.some(([start, end]) => start < matchEnd && end > matchStart);
+      const hasOverlappingKenyanMatch = overlapsKenyanPhoneNumber(pathnameForPrivacyCheck, matchStart, matchEnd);
       if (hasOverlappingKenyanMatch && !beginsWithInternationalCountryCode(candidate)) continue;
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {

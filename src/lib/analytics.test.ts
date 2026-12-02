@@ -177,6 +177,8 @@ describe("sanitizePageUrl", () => {
   it.each([
     "/%2B33/19980312/3",
     "/%2B33/1998-03-12/3",
+    "/phone%2B33/1998/03/12/3",
+    "/33/1998/03/12/3",
   ])("redacts an explicit international phone even when its digits resemble a date: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
@@ -190,11 +192,23 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
-    "/shop/%2B254/717/338/060/2",
-    "/shop/700/000/001/222",
-  ])("preserves a numeric route suffix after a complete Kenyan phone: %s", (path) => {
+    ["/shop/%2B254/717/338/060/2", "/shop/:redacted/2"],
+    ["/shop/700/000/001/222", "/shop/:redacted/222"],
+    ["/shop/120/123/456/2", "/shop/:redacted/2"],
+    ["/shop/20/712/3456/2", "/shop/:redacted/2"],
+    ["/shop/%2B254717338060/2", "/shop/:redacted/2"],
+  ])("preserves a numeric route suffix after a complete Kenyan phone: %s", (path, expectedPath) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
-      .toMatch(/:redacted\/(?:2|222)$/);
+      .toBe(`https://www.mwaleogreenenergy.co.ke${expectedPath}`);
+  });
+
+  it.each([
+    "/archive/2026/12/01/2",
+    "/archive/2025/06/15/2",
+    "/archive/1998/03/12/2/notes",
+  ])("keeps a valid slash date with a numeric route suffix: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
+      .toBe(`https://www.mwaleogreenenergy.co.ke${path}`);
   });
 
   it.each([
