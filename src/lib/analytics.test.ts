@@ -35,7 +35,7 @@ describe("campaignParamsFromSearch", () => {
     expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
   });
 
-  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717~338~060", "0717–338–060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
     "drops a phone number embedded in campaign text: %s",
     (campaign) => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
@@ -75,9 +75,27 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1");
   });
 
+  it("drops phone numbers placed in advertising click-ID parameters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=0717338060&wbraid=254-717-338-060"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter");
+  });
+
   it("drops phone-shaped values from price filter URLs", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=0717%20338%20060&max=254717338060"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
+  it("keeps realistic decimal price filters while rejecting phone-length integer filters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
+    "https://www.mwaleogreenenergy.co.ke/0717-338-060",
+    "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
+  ])("redacts personal-looking path segments: %s", (url) => {
+    expect(sanitizePageUrl(url)).toContain(":redacted");
   });
 
   it("removes order IDs from page paths before sending them to analytics", () => {

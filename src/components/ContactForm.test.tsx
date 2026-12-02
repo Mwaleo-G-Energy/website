@@ -105,5 +105,14 @@ describe("ContactForm", () => {
       form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
     });
     expect(trackContactSubmissionSafely).toHaveBeenCalledWith(true, true);
+
+    vi.mocked(trackContactSubmissionSafely).mockClear();
+    if (trap) trap.value = "";
+    fillContactFields();
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "Temporary failure" }) } as Response);
+    await act(async () => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(trackContactSubmissionSafely).toHaveBeenCalledWith(false, false);
   });
 });
