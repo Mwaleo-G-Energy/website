@@ -160,10 +160,9 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
     const trailingDate = /[-/](\d{4})[-/](\d{2})[-/](\d{2})(?:\/(\d{1,3}))?$/.exec(match[0]);
     const prefixBeforeDate = trailingDate ? match[0].slice(0, trailingDate.index) : "";
     const modelPrefix = `${value.slice(0, match.index)}${prefixBeforeDate}`;
-    const dateIsOnlyAnAttribute = trailingDate && isModelDateAttribute(modelPrefix) && isCalendarDate(
+    const dateIsOnlyAnAttribute = trailingDate && isDatedProductPrefix(modelPrefix) && isCalendarDate(
       Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
-    ) && !trailingDate[4] && !/\d/.test(value.slice(match.index + match[0].length))
-      && prefixBeforeDate.replace(/\D/g, "").length <= 3;
+    ) && !trailingDate[4] && !/\d/.test(value.slice(match.index + match[0].length));
     if (!isDateOnly && !dateIsOnlyAnAttribute) {
       const dateSuffixIsRoute = trailingDate && isCalendarDate(
         Number(trailingDate[1]), Number(trailingDate[2]), Number(trailingDate[3]),
@@ -195,7 +194,9 @@ const isFelicityModelPrefix = (prefix: string): boolean =>
 
 const isDatedProductPrefix = (prefix: string): boolean =>
   isFelicityModelPrefix(prefix) || isModelDateAttribute(prefix)
-  || /(?:^|[._/-])solar[-_]kit-\d+(?:\.\d+)?kw$/i.test(prefix);
+  || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:[-~][a-z0-9]+)*(?:kw|kva|kv|v|ah)?$/i.test(prefix)
+    && (prefix.match(/\d/g)?.length ?? 0) <= 7)
+  || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
@@ -441,9 +442,19 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const suffix = parts[date.endIndex] ?? "";
       let firstNumericPrefix = index;
       let prefixDigits = 0;
-      while (/^\d+$/.test(parts[firstNumericPrefix - 1] ?? "")) {
-        firstNumericPrefix -= 1;
-        prefixDigits += parts[firstNumericPrefix].length;
+      while (firstNumericPrefix > 0) {
+        const previousPart = parts[firstNumericPrefix - 1] ?? "";
+        const previousDigits = previousPart.replace(/\D/g, "").length;
+        if (previousDigits > 0 && /^[^\p{L}\p{N}]*$/u.test(previousPart.replace(/\d/g, ""))) {
+          firstNumericPrefix -= 1;
+          prefixDigits += previousDigits;
+          continue;
+        }
+        if (!/[\p{L}\p{N}]/u.test(previousPart)) {
+          firstNumericPrefix -= 1;
+          continue;
+        }
+        break;
       }
       const precedingPath = parts.slice(0, index).join("/");
       const previousSegmentIndex = decodedPathParts[index]?.segmentIndex ?? 0;
