@@ -51,12 +51,14 @@ const maskCalendarDates = (value: string): string =>
       ? candidate.split(/[-/]/).map(Number)
       : [Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8))];
     if (parts.length !== 3 || !isCalendarDate(parts[0], parts[1], parts[2])) return candidate;
-    const prefix = value.slice(0, offset).split(/[A-Za-z@]/).at(-1) ?? "";
-    const phoneDigits = (prefix + candidate).replace(/\D/g, "");
-    const dateBelongsToPhone = /^0[17]\d{8}$/.test(phoneDigits)
+    const prefixDigits = value.slice(0, offset).replace(/\D/g, "");
+    const dateDigits = candidate.replace(/\D/g, "");
+    const dateBelongsToPhone = Array.from({ length: Math.min(4, prefixDigits.length) }, (_, index) =>
+      prefixDigits.slice(-(index + 1)) + dateDigits
+    ).some(phoneDigits => /^0[17]\d{8}$/.test(phoneDigits)
       || /^254[17]\d{8}$/.test(phoneDigits)
-      || /^00(?:\d){12}$/.test(phoneDigits)
-      || /^000(?:\d){12}$/.test(phoneDigits);
+      || /^00\d{12}$/.test(phoneDigits)
+      || /^000\d{12}$/.test(phoneDigits));
     return dateBelongsToPhone ? candidate : "x".repeat(candidate.length);
   });
 
@@ -105,7 +107,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const pathSegments = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id").split("/");
     const decodedSegments = pathSegments.map(decodePathSegment);
     const safeSegments = decodedSegments.map((segment, index) =>
-      /@/.test(segment) || containsKenyanPhoneNumber(maskCalendarDates(segment)) ? ":redacted" : pathSegments[index]
+      /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
+        || containsKenyanPhoneNumber(maskCalendarDates(segment)) ? ":redacted" : pathSegments[index]
     );
     const pathnameForPrivacyCheck = maskCalendarDates(decodedSegments.join("/"));
     const phonePattern = kenyanPhonePattern;
