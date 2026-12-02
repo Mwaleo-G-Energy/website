@@ -363,6 +363,9 @@ describe("sanitizePageUrl", () => {
   it.each([
     "/archive/2071/01/23/4",
     "/shop/archive/2071/01/23/4",
+    "/shop/archive/2026/12/01/2",
+    "/archive/releases/2026/12/01/2",
+    "/archive/releases/2026/12/01/23",
   ])("redacts future or nested archive-shaped phone paths: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toContain(":redacted");
@@ -425,6 +428,11 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone%20number%3D1998/03/12/2", "/shop/:redacted"],
     ["/shop/telephone%20number%3D1998/03/12/2", "/shop/:redacted"],
     ["/shop/phone-number=1998-03-12/;/2", "/shop/:redacted"],
+    ["/shop/phone__number/1998/03/12/2", "/shop/phone__number/:redacted"],
+    ["/shop/phone%20%20number!/1998/03/12/2", "/shop/phone%20%20number!/:redacted"],
+    ["/shop/call_me/1998/03/12/2", "/shop/call_me/:redacted"],
+    ["/shop/contact%20us/1998/03/12/2", "/shop/contact%20us/:redacted"],
+    ["/shop/whatsapp.number/1998/03/12/2", "/shop/whatsapp.number/:redacted"],
     ["/shop/mobile_number=1998/03/12/2", "/shop/:redacted"],
     ["/shop/mobile-number/1998/03/12/2", "/shop/mobile-number/:redacted"],
     ["/shop/mobile-number/2026/12/01/23", "/shop/mobile-number/:redacted"],
@@ -432,6 +440,8 @@ describe("sanitizePageUrl", () => {
     ["/shop/0-1926-06/15/55", "/shop/:redacted"],
     ["/shop/0-19260615/55", "/shop/:redacted"],
     ["/shop/0-1926/06-15/55", "/shop/:redacted"],
+    ["/shop/0700000001/345678/90", "/shop/:redacted"],
+    ["/shop/0700000001/290/22123", "/shop/:redacted"],
     ["/shop/2071/01/23/4", "/shop/:redacted"],
     ["/shop/%2B290/22123/2071/01/23/4", "/shop/:redacted"],
     ["/shop/label;phone=/2026/12/01/2", "/shop/label;phone=/:redacted"],
@@ -461,6 +471,14 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii+48-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/off-grid-inverter+48-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/off-grid-inverter+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem8~12048-ii+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem8~12048-ii+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem+12-2026-12-01/2"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem+24-2026-12-01/23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it.each([

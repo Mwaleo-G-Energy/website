@@ -116,7 +116,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const archiveDateIsPast = year < now.getUTCFullYear()
       || year === now.getUTCFullYear() && (month < now.getUTCMonth() + 1
         || month === now.getUTCMonth() + 1 && day <= now.getUTCDate());
-    const archiveDate = /^\/archive(?:\/|$)/i.test(value) && archiveDateIsPast
+    const archiveDate = /^\/archive\/\d{4}\/\d{2}\/\d{2}(?:\/|$)/i.test(value) && archiveDateIsPast
       && !hasPhoneContextLabel(value.slice(0, dateSuffix.index));
     if ((routeDigits < 9 || archiveDate) && isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
       && end <= dateSuffix.index + dateSuffix[0].length) return true;
@@ -185,7 +185,7 @@ const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)(?:\+|-)(\d{1,3})(?:v)?$/i.exec(prefix);
   const label = prefix.slice(0, prefix.lastIndexOf("+")).toLowerCase();
   return Boolean(match && ["12", "24", "48"].includes(match[2])
-    && /(?:^|[._/-])(?:ivem\d*|ivcm\d*|ivgm\d*|ivam\d*|solar[-_]kit|off[-_]grid[-_]inverter|wall|battery)(?:[._/-]|$)/i.test(label)
+    && /(?:^|[._/-])(?:ivem\d*(?:~\d+)?|ivcm\d*(?:~\d+)?|ivgm\d*(?:~\d+)?|ivam\d*(?:~\d+)?|solar[-_]kit|off[-_]grid[-_]inverter|wall|battery)(?:[._/-]|$)/i.test(label)
     && !hasUnsafeModelDateContext(label));
 };
 
@@ -200,7 +200,8 @@ const phoneContextLabels = new Set([
 ]);
 
 const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContextLabels).some((label) => {
-  const escapedLabel = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedLabel = label.split(/[-_ .]+/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
+    .join("[^a-z0-9]+");
   return new RegExp(`(?:^|[^a-z0-9])${escapedLabel}(?=$|/|[^a-z0-9]*\\d)`, "i").test(value);
 });
 
@@ -410,6 +411,16 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         }
       }
     }
+    decodedSegments.forEach((segment, index) => {
+      const normalized = maskCalendarDates(segment);
+      if (!containsKenyanPhoneNumber(normalized) && !containsInternationalPhoneNumber(normalized)) return;
+      let last = index + 1;
+      while (last < decodedSegments.length && (!decodedSegments[last] || /\d/.test(decodedSegments[last])
+        || /^[^A-Za-z0-9]*$/.test(decodedSegments[last]))) last += 1;
+      const trailingDigits = decodedSegments.slice(index + 1, last).join("").replace(/\D/g, "").length;
+      if (trailingDigits < 7) return;
+      for (let tail = index + 1; tail < last; tail += 1) safeSegments[tail] = ":redacted";
+    });
     const decodedPathParts = decodedSegments.flatMap((segment, segmentIndex) =>
       segment.split("/").map((part) => ({ part, segmentIndex })));
     const phoneContextDateSegments = new Set<number>();
@@ -519,6 +530,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         const precedingContext = decodedSegments.slice(0, index).join("/");
         if (hasPhoneContextLabel(precedingContext) || hasUnsafeModelDateContext(precedingContext)
           || hasExtraNumericModelRoute(decodedSegments, index)) return;
+        const lowVoltageModel = /\+(?:12|24)(?:v)?-/i.test(segment);
+        if (lowVoltageModel && /^\d{1,3}$/.test(decodedSegments[index + 1] ?? "")) return;
         safeSegments[index] = pathSegments[index];
         const following = decodedSegments.slice(index + 1).join("/");
         const followingContainsPhone = containsPhoneNumber(following) || containsKenyanPhoneNumber(following)
