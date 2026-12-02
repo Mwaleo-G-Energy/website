@@ -29,7 +29,7 @@ const isCalendarDate = (year: number, month: number, day: number): boolean => {
 };
 
 const parseCalendarDateSegment = (value: string): [number, number, number] | undefined => {
-  const separated = /^(\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
+  const separated = /^(\d{4})[-/](\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(value);
   const compact = /^(\d{4})(\d{2})(\d{2})$/.exec(value);
   const match = separated ?? compact;
   if (!match) return undefined;
@@ -46,19 +46,21 @@ const calendarDatePathAt = (parts: string[], index: number): CalendarDatePathMat
   const versionYear = /^v(\d{4})$/i.exec(parts[index] ?? "");
   const year = plainYear ?? (versionYear ? Number(versionYear[1]) : undefined);
   if (year !== undefined) {
-    const monthDay = /^(\d{2})[-/](\d{2})$/.exec(parts[index + 1] ?? "");
+    const monthDay = /^(\d{2})[-/](\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
     if (monthDay) {
       const date: [number, number, number] = [year, Number(monthDay[1]), Number(monthDay[2])];
       if (isCalendarDate(...date)) return { date, endIndex: index + 2 };
     }
     const month = /^\d{2}$/.test(parts[index + 1] ?? "") ? Number(parts[index + 1]) : undefined;
-    const day = /^\d{2}$/.test(parts[index + 2] ?? "") ? Number(parts[index + 2]) : undefined;
+    const dayMatch = /^(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 2] ?? "");
+    const day = dayMatch ? Number(dayMatch[1]) : undefined;
     if (month !== undefined && day !== undefined && isCalendarDate(year, month, day)) {
       return { date: [year, month, day], endIndex: index + 3 };
     }
   }
   const yearMonth = /^(\d{4})[-/](\d{2})$/.exec(parts[index] ?? "");
-  const trailingDay = /^\d{2}$/.test(parts[index + 1] ?? "") ? Number(parts[index + 1]) : undefined;
+  const trailingDayMatch = /^(\d{2})(?:[^A-Za-z0-9]*\d+)?[^A-Za-z0-9]*$/.exec(parts[index + 1] ?? "");
+  const trailingDay = trailingDayMatch ? Number(trailingDayMatch[1]) : undefined;
   if (yearMonth && trailingDay !== undefined) {
     const date: [number, number, number] = [Number(yearMonth[1]), Number(yearMonth[2]), trailingDay];
     if (isCalendarDate(...date)) return { date, endIndex: index + 2 };
@@ -73,7 +75,9 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const parts = date[0].includes("-") || date[0].includes("/")
       ? date[0].split(/[-/]/).map(Number)
       : [Number(date[0].slice(0, 4)), Number(date[0].slice(4, 6)), Number(date[0].slice(6, 8))];
+    const trailingSegment = value.slice(date.index + date[0].length).split("/")[0];
     if (parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2])
+      && !/^[^A-Za-z0-9]*\d/.test(trailingSegment)
       && start >= date.index && start < date.index + 4 && end <= date.index + date[0].length) return true;
   }
   const versionDates = /(?<![A-Za-z0-9])v(\d{4})[-/](\d{2})[-/](\d{2})(?![A-Za-z0-9])/gi;
@@ -82,10 +86,12 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const year = Number(versionDate[1]);
     const month = Number(versionDate[2]);
     const day = Number(versionDate[3]);
-    if (isCalendarDate(year, month, day) && start >= versionDate.index + 1 && start < versionDate.index + 5
+    const trailingSegment = value.slice(versionDate.index + versionDate[0].length).split("/")[0];
+    if (isCalendarDate(year, month, day) && !/^[^A-Za-z0-9]*\d/.test(trailingSegment)
+      && start >= versionDate.index + 1 && start < versionDate.index + 5
       && end <= versionDate.index + versionDate[0].length) return true;
   }
-  const dateWithRouteSuffix = /(?<=\/)(\d{4})\/(\d{2})\/(\d{2})\/(\d{1,3})(?=\/(?!\d)|$)/g;
+  const dateWithRouteSuffix = /(?<=\/)(\d{4})\/(\d{2})\/(\d{2})\/(\d{1,3})(?=\/(?![^/]*\d)|$)/g;
   let dateSuffix: RegExpExecArray | null;
   while ((dateSuffix = dateWithRouteSuffix.exec(value)) !== null) {
     const year = Number(dateSuffix[1]);
@@ -176,6 +182,12 @@ const isModelDateSegment = (value: string): boolean => {
     && isModelDateAttribute(value.slice(0, date.index)) && !/@/.test(value)
     && !containsPhoneNumber(maskCalendarDates(value)) && !containsKenyanPhoneNumber(maskCalendarDates(value))
     && !containsInternationalPhoneNumber(maskCalendarDates(value)));
+};
+
+const hasExtraNumericModelRoute = (segments: string[], index: number): boolean => {
+  const next = segments[index + 1] ?? "";
+  const tail = /^\d{1,3}$/.test(next) ? segments.slice(index + 2) : segments.slice(index + 1);
+  return tail.some((segment) => /\d/.test(segment));
 };
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
@@ -303,9 +315,11 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
     const safeSegments = decodedSegments.map((segment, index) => {
       const precedingContext = decodedSegments.slice(0, index).join("/");
-      const safeModelDate = isModelDateSegment(segment) && !hasUnsafeModelDateContext(precedingContext);
-      const privateSegment = !safeModelDate && (hasRemainingPercentEncoding(segment) || /@/.test(segment)
-        || containsPhoneNumber(maskCalendarDates(segment)) || containsKenyanPhoneNumber(maskCalendarDates(segment)));
+      const modelDate = isModelDateSegment(segment);
+      const safeModelDate = modelDate && !hasUnsafeModelDateContext(precedingContext)
+        && !hasExtraNumericModelRoute(decodedSegments, index);
+      const privateSegment = (modelDate && !safeModelDate) || (!safeModelDate && (hasRemainingPercentEncoding(segment) || /@/.test(segment)
+        || containsPhoneNumber(maskCalendarDates(segment)) || containsKenyanPhoneNumber(maskCalendarDates(segment))));
       return privateSegment ? ":redacted" : pathSegments[index];
     });
     const pathnameForPrivacyCheck = decodedSegments.join("/");
@@ -404,7 +418,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     decodedSegments.forEach((segment, index) => {
       if (isModelDateSegment(segment)) {
         const precedingContext = decodedSegments.slice(0, index).join("/");
-        if (hasPhoneContextLabel(precedingContext) || hasUnsafeModelDateContext(precedingContext)) return;
+        if (hasPhoneContextLabel(precedingContext) || hasUnsafeModelDateContext(precedingContext)
+          || hasExtraNumericModelRoute(decodedSegments, index)) return;
         safeSegments[index] = pathSegments[index];
         const following = decodedSegments.slice(index + 1).join("/");
         const followingContainsPhone = containsPhoneNumber(following) || containsKenyanPhoneNumber(following)
