@@ -188,7 +188,7 @@ const hasUnsafeModelDateContext = (value: string): boolean =>
 
 const phoneContextLabels = new Set([
   "call", "call-me", "call.me", "callback", "callus", "phone", "phone-number", "phone_number",
-  "tel", "telephone", "telephone-number", "mobile", "sms", "whatsapp", "whatsapp-number",
+  "tel", "telephone", "telephone-number", "telephone_number", "mobile", "sms", "whatsapp", "whatsapp-number", "whatsapp_number",
   "contact", "contact-number", "contact_number", "contact-us", "wa", "wa.me",
 ]);
 
@@ -409,11 +409,13 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       segment.split("/").map((part) => ({ part, segmentIndex })));
     const phoneContextDateSegments = new Set<number>();
     decodedPathParts.forEach(({ part, segmentIndex }, index) => {
-      const year = /^(?:.*[/;:=!,])?(\d{4})$/.exec(part);
+      const year = /^(.*?)(\d{4})$/.exec(part);
       const month = decodedPathParts[index + 1]?.part;
       const day = decodedPathParts[index + 2]?.part;
-      if (!year || !hasPhoneContextLabel(part) || !/^\d{2}$/.test(month ?? "") || !/^\d{2}$/.test(day ?? "")
-        || !isCalendarDate(Number(year[1]), Number(month), Number(day))) return;
+      const monthValue = /^\D*(\d{2})\D*$/.exec(month ?? "")?.[1];
+      const dayValue = /^\D*(\d{2})\D*$/.exec(day ?? "")?.[1];
+      if (!year || !year[1] || !hasPhoneContextLabel(year[1]) || !monthValue || !dayValue
+        || !isCalendarDate(Number(year[2]), Number(monthValue), Number(dayValue))) return;
       let last = index + 3;
       while (last < decodedPathParts.length && /\d/.test(decodedPathParts[last].part)) last += 1;
       for (let partIndex = index; partIndex < last; partIndex += 1) {
@@ -423,8 +425,9 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       }
     });
     decodedPathParts.forEach(({ part: segment, segmentIndex }, index) => {
-      if (!/^\d{8}$/.test(segment) || !isCalendarDate(
-        Number(segment.slice(0, 4)), Number(segment.slice(4, 6)), Number(segment.slice(6, 8)),
+      const compactDate = /^(\d{8})/.exec(segment)?.[1];
+      if (!compactDate || !isCalendarDate(
+        Number(compactDate.slice(0, 4)), Number(compactDate.slice(4, 6)), Number(compactDate.slice(6, 8)),
       )) return;
       const prefix = decodedPathParts.slice(0, index).map(({ part }) => part).join("/");
       const phonePrefixRedacted = safeSegments[segmentIndex - 1] === ":redacted";

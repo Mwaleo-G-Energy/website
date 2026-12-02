@@ -236,6 +236,10 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712%2F1234/5678"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712;1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712;/1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it("keeps a safe date after a redacted international phone path", () => {
@@ -399,6 +403,9 @@ describe("sanitizePageUrl", () => {
     ["/shop/contact_number=/2026/12/01/2", "/shop/contact_number=/:redacted"],
     ["/shop/phone=1998/03/12/2", "/shop/:redacted"],
     ["/shop/phone;1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone;1998/03/12;/2", "/shop/:redacted"],
+    ["/shop/whatsapp_number=1998/03/12/2", "/shop/:redacted"],
+    ["/shop/telephone_number=1998/03/12/2", "/shop/:redacted"],
     ["/shop/label;phone=/2026/12/01/2", "/shop/label;phone=/:redacted"],
     ["/shop/filter;phone=/2026/12/01/2", "/shop/filter;phone=/:redacted"],
     ["/shop/mobile/2026/12/01/2", "/shop/mobile/:redacted"],
