@@ -44,12 +44,12 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const feeAmount = deliveryLines.length === 1 ? deliveryFeeAmount(fee?.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
   const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
-    && (deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
   const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
   const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
-    : deliveryFees.count > 0
+    : delivery.loaded && deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount;
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
@@ -244,7 +244,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
@@ -259,7 +259,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
-              {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
+              {checkoutEnabled && delivery.loaded && !delivery.enabled && invalidDeliveryFee && (
                 <p role="status" className="text-xs text-gray-600">
                   Saved delivery lines will be removed before checkout.
                 </p>

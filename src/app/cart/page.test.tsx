@@ -58,6 +58,16 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
+  it("keeps the saved total visible while delivery settings load", () => {
+    store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    const html = renderEnabled();
+    expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>KES 3,950/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,950/);
+    expect(html).toContain("Checking delivery options");
+    expect(html).not.toContain("Will be removed before checkout");
+  });
+
   it("does not let a stale malformed delivery fee block checkout when fees are off", () => {
     store.cart = {
       lineItems: [product, { ...delivery, price: { amount: "unknown", formattedAmount: "" } }],

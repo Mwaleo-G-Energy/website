@@ -120,24 +120,31 @@ describe("prices for checkout", () => {
 
   it("subtracts every saved delivery line when calculating the merchandise subtotal", () => {
     const product = { price: { amount: "3500" } };
-    const firstFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" } };
-    const secondFee = { customLineItem: true, productName: { original: "Delivery: Runda" }, price: { amount: "300" } };
-    expect(cartDeliveryFeeSummary([product, firstFee, secondFee])).toEqual({ count: 2, amount: 750 });
+    const firstFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 1 };
+    const secondFee = { customLineItem: true, productName: { original: "Delivery: Runda" }, price: { amount: "300" }, quantity: 1 };
+    expect(cartDeliveryFeeSummary([product, firstFee, secondFee])).toEqual({ count: 2, amount: 750, quantityValid: true });
     expect(cartMerchandiseSubtotal([product, firstFee, secondFee], "4250")).toBe(3500);
   });
 
   it("keeps a cart subtotal unchanged when it has no delivery lines", () => {
     const product = { price: { amount: "3500" } };
-    expect(cartDeliveryFeeSummary([product])).toEqual({ count: 0, amount: 0 });
+    expect(cartDeliveryFeeSummary([product])).toEqual({ count: 0, amount: 0, quantityValid: true });
     expect(cartMerchandiseSubtotal([product], "3500")).toBe(3500);
   });
 
   it("withholds the merchandise subtotal when a saved fee or cart total is invalid", () => {
     const product = { price: { amount: "3500" } };
-    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "unknown" } };
-    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null });
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "unknown" }, quantity: 1 };
+    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null, quantityValid: true });
     expect(cartMerchandiseSubtotal([product, fee], "3950")).toBeNull();
     expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBeNull();
+  });
+
+  it("subtracts extended saved delivery fees and marks non-unit quantities for review", () => {
+    const product = { price: { amount: "3500" } };
+    const repeatedFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 2 };
+    expect(cartDeliveryFeeSummary([product, repeatedFee])).toEqual({ count: 1, amount: 900, quantityValid: false });
+    expect(cartMerchandiseSubtotal([product, repeatedFee], "4400")).toBe(3500);
   });
 });
 

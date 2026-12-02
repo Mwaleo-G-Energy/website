@@ -42,13 +42,13 @@ const CartPage = () => {
   const deliveryFee = deliveryLines.length === 1 ? deliveryFeeAmount(deliveryLine?.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
   const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
-    && (deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || !Number.isFinite(total) || cartMerchandiseSubtotal(allLines, cart.subtotal?.amount) === null));
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
   const productsSubtotal = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
   const displayedSubtotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00"
+    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.loaded && deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00"
     : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
@@ -72,7 +72,7 @@ const CartPage = () => {
   const retiredArea = Boolean(deliveryLine) && delivery.enabled
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
   const displayedTotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
+    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
     : "Confirm with your quote";
   const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
   const holdCheckout = !delivery.loaded || areaRequired || (delivery.enabled && invalidDeliveryFee);
@@ -244,10 +244,15 @@ const CartPage = () => {
 
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between text-gray-600">
-                <span>{checkoutEnabled && !delivery.enabled && deliveryLine ? "Products subtotal" : `Subtotal (${products.length} ${products.length === 1 ? "item" : "items"})`}</span>
+                <span>{checkoutEnabled && delivery.loaded && !delivery.enabled && deliveryLine ? "Products subtotal" : `Subtotal (${products.length} ${products.length === 1 ? "item" : "items"})`}</span>
                 <span className="font-semibold text-gray-900">{displayedSubtotal}</span>
               </div>
-              {checkoutEnabled && !delivery.enabled && deliveryLine ? (
+              {checkoutEnabled && !delivery.loaded ? (
+                <div className="flex justify-between text-gray-400 text-xs">
+                  <span>Delivery</span>
+                  <span>Checking delivery options</span>
+                </div>
+              ) : checkoutEnabled && !delivery.enabled && deliveryLine ? (
                 <div className="flex justify-between text-gray-600">
                   <span>{deliveryLines.length === 1 ? "Saved delivery line" : "Saved delivery lines"}</span>
                   <span className="font-semibold text-gray-900">Will be removed before checkout</span>

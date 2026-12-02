@@ -86,6 +86,7 @@ type CartLine = {
   catalogReference?: { catalogItemId?: string | null };
   price?: { amount?: string | null; formattedAmount?: string | null };
   priceUndetermined?: boolean | null;
+  quantity?: number | null;
 };
 
 const cartAmount = (line: CartLine): number | null =>
@@ -101,12 +102,16 @@ export function cartHasPrices(lines: CartLine[]): boolean {
   return products.length > 0 && products.every(line => cartAmount(line) !== null);
 }
 
-export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amount: number | null } {
+export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amount: number | null; quantityValid: boolean } {
   const fees = lines.filter(isDeliveryLine);
   const amounts = fees.map(line => moneyAmount(line.price?.amount));
-  if (amounts.some(amount => amount === null)) return { count: fees.length, amount: null };
-  const amount = amounts.reduce<number>((sum, current) => sum + (current ?? 0), 0);
-  return { count: fees.length, amount: Number.isFinite(amount) ? amount : null };
+  const quantities = fees.map(line => line.quantity);
+  const quantityValid = quantities.every(quantity => quantity === 1);
+  if (amounts.some(amount => amount === null) || quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) {
+    return { count: fees.length, amount: null, quantityValid };
+  }
+  const amount = fees.reduce<number>((sum, line, index) => sum + (amounts[index] ?? 0) * (quantities[index] ?? 0), 0);
+  return { count: fees.length, amount: Number.isFinite(amount) ? amount : null, quantityValid };
 }
 
 export function cartMerchandiseSubtotal(lines: CartLine[], subtotal: string | number | undefined | null): number | null {

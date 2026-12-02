@@ -54,6 +54,14 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("keeps the saved subtotal while delivery settings load", () => {
+    state.delivery = { enabled: false, loaded: false, unavailable: false };
+    const html = render(true);
+    expect(html).toContain("Subtotal</span><span>KES 3,950");
+    expect(html).toContain("Checking delivery options.");
+    expect(html).not.toContain("Saved delivery fees will be removed before checkout.");
+  });
+
   it("subtracts all saved delivery lines from the quote subtotal", () => {
     const secondFee = { ...fee, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
     state.cart = { lineItems: [product, fee, secondFee], subtotal: { amount: "4250", formattedAmount: "KES 4,250" } };
@@ -70,6 +78,16 @@ describe("CartModal", () => {
     expect(html).toContain("Subtotal</span><span>KES 3,500");
     expect(html).toContain("Saved delivery lines will be removed before checkout.");
     expect(html).not.toContain("KES 4,250");
+  });
+
+  it("subtracts the full saved fee quantity and flags repeated fees for review", () => {
+    state.delivery = { enabled: false, loaded: true, unavailable: false };
+    const repeatedFee = { ...fee, quantity: 2 };
+    state.cart = { lineItems: [product, repeatedFee], subtotal: { amount: "4400", formattedAmount: "KES 4,400" } };
+    const html = render(true);
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
+    expect(html).toContain("Saved delivery lines will be removed before checkout.");
+    expect(html).not.toContain("KES 4,400");
   });
 
   it("is empty when the cart holds only a delivery fee", () => {
