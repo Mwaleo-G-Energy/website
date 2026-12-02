@@ -10,7 +10,7 @@ import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt } from "@/lib/purchasePrice";
-import { formatKes, isDeliveryLine } from "@/lib/delivery";
+import { deliveryLineName, formatKes, isDeliveryLine } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
@@ -38,6 +38,8 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const quoteLabel = quoteUsesWhatsApp ? "WhatsApp quote" : "Contact for a quote";
   const deliveryLines = allLines.filter(isDeliveryLine);
   const fee = deliveryLines[0];
+  const retiredArea = delivery.enabled && deliveryLines.length === 1
+    && !(delivery.areas ?? []).some((area) => deliveryLineName(area) === fee?.productName?.original);
   const deliveryFees = cartDeliveryFeeSummary(allLines);
   const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
   const invalidReportedTotal = cart.subtotal?.amount != null
@@ -56,7 +58,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount ?? merchandiseSubtotalLabel ?? "Confirm with your quote";
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
-    && !invalidDeliveryFee ? feeAmount : null;
+    && !retiredArea && !invalidDeliveryFee ? feeAmount : null;
   const calculatedTotal = merchandiseSubtotal !== null && displayedFee !== null
     ? formatKes(merchandiseSubtotal + displayedFee)
     : null;
@@ -254,7 +256,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
