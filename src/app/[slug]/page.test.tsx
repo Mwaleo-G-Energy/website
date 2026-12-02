@@ -95,3 +95,14 @@ describe("product page prices", () => {
     }
   });
 });
+
+describe("product page way back", () => {
+  it("has a way back to the shop above the breadcrumb, which works without scripts", async () => {
+    const html = await render({ priceData: { price: 48000 } });
+    const back = html.indexOf("Back to shop");
+    expect(back).toBeGreaterThan(-1);
+    expect(back).toBeLessThan(html.indexOf("Shop</a>"));
+    expect(html).toMatch(/<a [^>]*href="\/shop"[^>]*>[^<]*<svg/);
+  });
+});
+

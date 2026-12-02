@@ -12,12 +12,17 @@ const card = (extra: Partial<ProductCard> = {}): ProductCard => ({
   priceLabel: "KES 3,500",
   compareAtLabel: null,
   discountPercent: null,
+  stockStatus: "unknown",
   ...extra,
 });
 
 const render = (c: ProductCard) => renderToStaticMarkup(<ProductCardView product={c} />);
 
 describe("ProductCardView", () => {
+  it("marks its link, so the shop can remember where the shopper was when they opened the product", () => {
+    expect(render(card()).match(/<a [^>]*href="\/felicity-ivem6048-ii"[^>]*>/)?.[0]).toContain("data-product-link");
+  });
+
   it("links the whole card to the product page", () => {
     expect(render(card())).toContain('href="/felicity-ivem6048-ii"');
   });
@@ -42,6 +47,16 @@ describe("ProductCardView", () => {
     const html = render(card());
     expect(html).not.toMatch(/<s[\s>]/);
     expect(html).not.toContain("Sale");
+  });
+
+  it("shows the Wix stock status or asks the shopper to check when it is unknown", () => {
+    expect(render(card({ stockStatus: "in_stock" }))).toContain("In stock");
+    expect(render(card({ stockStatus: "out_of_stock" }))).toContain("Out of stock");
+    expect(render(card({ stockStatus: "partially_out_of_stock" }))).toContain("Some options out of stock");
+    expect(render(card({ stockStatus: "preorder_available" }))).toContain("Available for preorder");
+    expect(render(card({ stockStatus: "some_preorder" }))).toContain("Some options available for preorder");
+    expect(render(card({ stockStatus: "in_stock_and_preorder" }))).toContain("In stock or available for preorder");
+    expect(render(card())).toContain("Check availability");
   });
 
   it("shows the old price struck through, the new price, and the percent off when on sale", () => {

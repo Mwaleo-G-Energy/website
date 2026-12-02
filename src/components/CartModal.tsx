@@ -9,37 +9,62 @@ import { useCallback, useState } from "react";
 import { useRouter } from "next/navigation";
 import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
-import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
 import { formatKes, isDeliveryLine, needsDeliveryArea } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
 
 interface CartModalProps {
   onClose: () => void;
+  checkoutEnabled?: boolean;
 }
 
-const CartModal = ({ onClose }: CartModalProps) => {
+const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModalProps) => {
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const router = useRouter();
-  const delivery = useDelivery();
+  const delivery = useDelivery(false, checkoutEnabled);
 
   // The delivery fee is a line in the cart, shown on the cart page and not here as a product.
   const allLines = cart.lineItems ?? [];
   const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
+  const quoteHref = cartQuoteHref(products);
+  const quoteUsesWhatsApp = quoteHref !== "/contact";
+  const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
+  const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
+  const quoteLabel = quoteUsesWhatsApp ? "WhatsApp quote" : "Contact for a quote";
   const fee = allLines.find(isDeliveryLine);
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, delivery, reloadCart);
-  const feeAmount = fee ? Number(fee.price?.amount) : NaN;
+  useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
+  const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
-  const subtotalLabel = Number.isFinite(feeAmount) && Number.isFinite(total) ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
-  const displayedFee = delivery.enabled && Number.isFinite(feeAmount) ? feeAmount : null;
+  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
+  const subtotalLabel = checkoutEnabled && !delivery.enabled
+    ? cart.subtotal?.formattedAmount
+    : invalidDeliveryFee
+    ? "Confirm with your quote"
+    : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
+  const displayedFee = checkoutEnabled && feeAmount !== null
+    && !invalidDeliveryFee ? feeAmount : null;
 
   const handleCheckout = async () => {
+    if (!checkoutEnabled) return;
     setCheckoutError(null);
+    if (!pricedCart) {
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
+    if (delivery.enabled && invalidDeliveryFee) {
+      setCheckoutError("Delivery needs confirmation before checkout.");
+      return;
+    }
+    if (!delivery.loaded) {
+      setCheckoutError("Delivery options are still loading.");
+      return;
+    }
     // With delivery fees on, the shopper picks a delivery area on the cart page first.
     if (needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable)) {
       onClose();
@@ -214,14 +239,24 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : delivery.enabled ? "Delivery fee is added on the cart page." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
               {/* Checkout error */}
-              {(checkoutError || !pricedCart) && (
+              {checkoutEnabled && (checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-red-500 bg-red-50 px-3 py-2 rounded-md">
-                  {checkoutError || QUOTE_CART_NOTICE}
+                  {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                </p>
+              )}
+              {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
+                <p role="status" className="text-xs text-gray-600">
+                  Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                </p>
+              )}
+              {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
+                <p role="status" className="text-xs text-gray-600">
+                  The saved delivery line will be checked before checkout.
                 </p>
               )}
 
@@ -232,13 +267,24 @@ const CartModal = ({ onClose }: CartModalProps) => {
                 >
                   View Cart
                 </button>
-                <button
-                  className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
-                  disabled={isLoading || !delivery.loaded || !pricedCart}
-                  onClick={handleCheckout}
-                >
-                  {isLoading ? "Loading..." : "Checkout"}
-                </button>
+                {checkoutEnabled ? (
+                  <button
+                    className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium bg-brand-navy text-white hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:cursor-not-allowed disabled:opacity-60"
+                    disabled={isLoading || !delivery.loaded || !pricedCart || (delivery.enabled && invalidDeliveryFee)}
+                    onClick={handleCheckout}
+                  >
+                    {isLoading ? "Loading..." : "Checkout"}
+                  </button>
+                ) : (
+                  <a
+                    href={quoteHref}
+                    target={quoteTarget}
+                    rel={quoteRel}
+                    className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
+                  >
+                    {quoteLabel}
+                  </a>
+                )}
               </div>
             </div>
           </>

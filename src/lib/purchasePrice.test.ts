@@ -1,7 +1,95 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartHasPrices, createPricedCheckout, positivePrice, productPrice, variantPrice } from "./purchasePrice";
+import { cartHasPrices, cartQuoteHref, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+
+describe("checkout launch setting", () => {
+  it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
+    expect(checkoutEnabledFromSetting(value)).toBe(false);
+  });
+
+  it("enables checkout only when the setting explicitly says true", () => {
+    expect(checkoutEnabledFromSetting("true")).toBe(true);
+    expect(checkoutEnabledFromSetting(" TRUE ")).toBe(true);
+  });
+});
+
+describe("saved delivery fee cleanup", () => {
+  it("clears old delivery lines in quote-only carts and fee-only enabled carts", () => {
+    expect(shouldClearDeliveryFee(false, true, 2)).toBe(true);
+    expect(shouldClearDeliveryFee(true, true, 0)).toBe(true);
+  });
+
+  it("keeps delivery lines while an enabled checkout cart still has products", () => {
+    expect(shouldClearDeliveryFee(true, true, 1)).toBe(false);
+    expect(shouldClearDeliveryFee(true, false, 0)).toBe(false);
+  });
+});
+
+describe("cartQuoteHref", () => {
+  it("starts a WhatsApp quote with cart product names and quantities", () => {
+    const href = cartQuoteHref([
+      { productName: { original: "Felicity IVEM6048-II" }, quantity: 2, price: { amount: "3500", formattedAmount: "KES 3,500" }, url: { url: "https://www.mwaleogreenenergy.co.ke/ivem6048-ii" } },
+      { productName: { original: "48V battery" }, quantity: 1 },
+    ], "https://wa.me/254717338060");
+    const url = new URL(href);
+    expect(url.origin + url.pathname).toBe("https://wa.me/254717338060");
+    expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2; KES 3,500)");
+    expect(url.searchParams.get("text")).toContain("KES 3,500");
+    expect(url.searchParams.get("text")).toContain("https://www.mwaleogreenenergy.co.ke/ivem6048-ii");
+    expect(url.searchParams.get("text")).toContain("Hello Mwaleo Green Energy");
+    expect(url.searchParams.get("text")).toContain("48V battery (qty 1; Price on request)");
+    expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+    expect(href).toContain("%20");
+    expect(href).not.toContain("+");
+  });
+
+  it("includes selected product options and asks the shopper to confirm delivery", () => {
+    const href = cartQuoteHref([{
+      productName: { original: "Hybrid inverter" }, quantity: 1,
+      descriptionLines: [{ name: { original: "Capacity" }, plainText: { original: "8 kW" } }],
+    }], "https://wa.me/254717338060");
+    const text = new URL(href).searchParams.get("text");
+    expect(text).toContain("Hybrid inverter (Capacity: 8 kW) (qty 1; Price on request)");
+    expect(text).toContain("Delivery: To be confirmed");
+  });
+
+  it("includes Wix colour options in the WhatsApp quote", () => {
+    const href = cartQuoteHref([{
+      productName: { original: "Solar panel" }, quantity: 1,
+      descriptionLines: [{ name: { original: "Colour" }, colorInfo: { original: "Black" } }],
+    }], "https://wa.me/254717338060");
+    expect(new URL(href).searchParams.get("text")).toContain("Solar panel (Colour: Black) (qty 1; Price on request)");
+  });
+
+  it("uses the contact page if no WhatsApp URL is configured", () => {
+    expect(cartQuoteHref([], null)).toBe("/contact");
+    expect(cartQuoteHref([], "not a URL")).toBe("/contact");
+  });
+
+  it("keeps a WhatsApp quote available when a product name has a broken surrogate", () => {
+    const href = cartQuoteHref([{ productName: { original: String.fromCharCode(0xd800) } }], "https://wa.me/254717338060");
+    expect(href).toContain("wa.me/254717338060");
+    expect(new URL(href).searchParams.get("text")).toContain("\uFFFD");
+  });
+
+  it("adds the quote message when the WhatsApp URL already has a query", () => {
+    const url = new URL(cartQuoteHref([], "https://wa.me/254717338060?app_absent=0"));
+    expect(url.searchParams.get("app_absent")).toBe("0");
+    expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+  });
+});
+
+describe("delivery fee display amount", () => {
+  it.each([undefined, null, "", "   ", "-450", "unknown", "0x1C2", "1e3", Infinity])("rejects invalid fee amount %s", value => {
+    expect(deliveryFeeAmount(value)).toBeNull();
+  });
+
+  it("accepts non-negative numeric fees", () => {
+    expect(deliveryFeeAmount("450")).toBe(450);
+    expect(deliveryFeeAmount(0)).toBe(0);
+  });
+});
 
 describe("prices for checkout", () => {
   it.each([undefined, null, 0, "", -5, "0.00", "0.00001", "x", "0x20", Infinity])("treats %s as quote-only", value => {

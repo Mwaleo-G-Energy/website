@@ -1,0 +1,250 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { campaignParamsFromSearch, enquiryEventForHref, initializeAnalytics, sanitizePageUrl, sanitizeReferrerUrl, shouldTrackContactSubmission, shouldTrackPageView, trackAnalyticsEvent, trackContactSubmissionSafely, trackPageView } from "@/lib/analytics";
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("campaignParamsFromSearch", () => {
+  it("keeps only campaign source, medium and name", () => {
+    expect(campaignParamsFromSearch("?utm_source=google&utm_medium=cpc&utm_campaign=solar-winter&email=jane%40example.com"))
+      .toEqual({ campaign_source: "google", campaign_medium: "cpc", campaign_name: "solar-winter" });
+  });
+
+  it("drops contact-like values and leaves absent campaign fields out", () => {
+    expect(campaignParamsFromSearch("?utm_source=jane%40example.com&utm_medium=%2B254717338060&utm_campaign=solar"))
+      .toEqual({ campaign_name: "solar" });
+    expect(campaignParamsFromSearch("?utm_source=" )).toEqual({});
+  });
+
+  it("keeps date-based campaign names while dropping phone-number values", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01&utm_source=254717338060"))
+      .toEqual({ campaign_name: "winter-2026-12-01" });
+  });
+
+  it("keeps campaign dates with a version suffix", () => {
+    expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01-2"))
+      .toEqual({ campaign_name: "winter-2026-12-01-2" });
+  });
+
+  it.each([
+    "dec-1-2026-to-dec-31-2026",
+    "black-friday-2026-50-off-100000",
+    "winter-2026-12-01_2",
+  ])("keeps non-phone numeric campaign label: %s", (campaign) => {
+    expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
+  });
+
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717~338~060", "0717–338–060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
+    "drops a phone number embedded in campaign text: %s",
+    (campaign) => {
+      expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
+    }
+  );
+});
+
+describe("enquiryEventForHref", () => {
+  it("maps WhatsApp and phone links to separate events", () => {
+    expect(enquiryEventForHref("https://wa.me/254717338060?text=product%20details")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("https://api.whatsapp.com/send?phone=254717338060")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("whatsapp://send?phone=254717338060")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("http://wa.me/254717338060")).toBe("whatsapp_click");
+    expect(enquiryEventForHref("tel:+254717338060")).toBe("phone_click");
+    expect(enquiryEventForHref("mailto:shop@example.com")).toBeNull();
+  });
+});
+
+describe("sanitizePageUrl", () => {
+  it("keeps the page path and safe UTM fields while dropping other query data and fragments", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar&email=jane%40example.com&token=secret#top"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar");
+  });
+
+  it("keeps only safe shop filter dimensions and never sends search text", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?name=personal+model+search&type=off-grid&phase=single&voltage=48&power=8&min=25,000&max=100000&sort=asc+price&page=2&email=private%40example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?search=1&type=off-grid&phase=single&voltage=48&power=8&sort=asc+price&min=25000&max=100000&page=2");
+  });
+
+  it("keeps safe listing dimensions from homepage filters too", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/?type=off-grid&phase=single&name=private+search"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/?search=1&type=off-grid&phase=single");
+  });
+
+  it("keeps approved ad click IDs for conversion attribution", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1&email=private%40example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=abc-123&gbraid=gb-456&wbraid=wb_789&srsltid=s-1");
+  });
+
+  it("drops phone numbers placed in advertising click-ID parameters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/inverter?gclid=0717338060&wbraid=254-717-338-060"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter");
+  });
+
+  it("drops phone-shaped values from price filter URLs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=0717%20338%20060&max=254717338060"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
+  it("keeps realistic decimal price filters while rejecting phone-length integer filters", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50");
+  });
+
+  it.each([
+    "https://www.mwaleogreenenergy.co.ke/shop/0717338060",
+    "https://www.mwaleogreenenergy.co.ke/0717-338-060",
+    "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
+  ])("redacts personal-looking path segments: %s", (url) => {
+    expect(sanitizePageUrl(url)).toContain(":redacted");
+  });
+
+  it("removes order IDs from page paths before sending them to analytics", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/orders/private-order-id?secret=123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+  });
+
+  it("rejects non-web URLs", () => {
+    expect(sanitizePageUrl("tel:+254717338060")).toBeUndefined();
+  });
+});
+
+describe("sanitizeReferrerUrl", () => {
+  it("keeps internal page paths but reduces external referrers to their origin", () => {
+    expect(sanitizeReferrerUrl("https://www.google.com/search?q=personal+search"))
+      .toBe("https://www.google.com");
+    expect(sanitizeReferrerUrl("https://www.mwaleogreenenergy.co.ke/orders/order-123?email=private@example.com"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");
+    expect(sanitizeReferrerUrl("https://website-preview.vercel.app/shop?name=private", "https://website-preview.vercel.app"))
+      .toBe("https://website-preview.vercel.app/shop?search=1");
+  });
+});
+
+describe("trackAnalyticsEvent", () => {
+  it("does not send events without a valid GA4 measurement ID", () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("window", { gtag });
+    trackAnalyticsEvent("whatsapp_click", "");
+    expect(gtag).not.toHaveBeenCalled();
+  });
+
+  it("sends the event with a sanitized page URL and no clicked link or enquiry details", () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("window", {
+      gtag,
+      location: { href: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar&email=jane%40example.com" },
+      document: { referrer: "https://www.google.com/search?q=jane%40example.com" },
+    });
+    trackAnalyticsEvent("whatsapp_click", "G-ABC123");
+    expect(gtag).toHaveBeenNthCalledWith(1, "set", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
+    });
+    expect(gtag).toHaveBeenNthCalledWith(2, "event", "whatsapp_click", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/shop?utm_source=google&utm_medium=cpc&utm_campaign=solar",
+    });
+  });
+
+  it("does not replace the in-app page referrer with the original external referrer", () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("window", {
+      gtag,
+      location: { href: "https://www.mwaleogreenenergy.co.ke/product/inverter" },
+      document: { referrer: "https://www.google.com" },
+    });
+    trackPageView("https://www.mwaleogreenenergy.co.ke/shop", "https://www.google.com", "G-ABC123");
+    trackPageView("https://www.mwaleogreenenergy.co.ke/product/inverter", "https://www.mwaleogreenenergy.co.ke/shop", "G-ABC123");
+    trackAnalyticsEvent("whatsapp_click", "G-ABC123");
+    expect(gtag).toHaveBeenNthCalledWith(5, "set", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/product/inverter",
+    });
+    expect(gtag).toHaveBeenNthCalledWith(6, "event", "whatsapp_click", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/product/inverter",
+    });
+  });
+});
+
+describe("initializeAnalytics", () => {
+  it("queues tag setup before page views and sets only sanitized automatic event locations", () => {
+    const dataLayer: unknown[] = [];
+    vi.stubGlobal("window", {
+      dataLayer,
+      location: { href: "https://www.mwaleogreenenergy.co.ke/orders/private-id?email=jane%40example.com" },
+      document: { referrer: "https://www.google.com/search?q=jane%40example.com" },
+    });
+
+    initializeAnalytics("G-ABC123");
+    initializeAnalytics("G-ABC123");
+
+    expect(dataLayer).toHaveLength(2);
+    expect(Array.from(dataLayer[0] as IArguments).slice(0, 1)).toEqual(["js"]);
+    expect(Array.from(dataLayer[1] as IArguments)).toEqual([
+      "config",
+      "G-ABC123",
+      {
+        send_page_view: false,
+        page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+        page_referrer: "https://www.google.com",
+      },
+    ]);
+  });
+});
+
+describe("trackPageView", () => {
+  it("skips duplicate sanitized page locations", () => {
+    const previous = "https://www.mwaleogreenenergy.co.ke/shop?search=1";
+    expect(shouldTrackPageView(previous, previous)).toBe(false);
+    expect(shouldTrackPageView(previous, "https://www.mwaleogreenenergy.co.ke/shop?search=1&page=2")).toBe(true);
+    expect(shouldTrackPageView(previous, undefined)).toBe(false);
+  });
+
+  it("sends a manual page view with only sanitized locations", () => {
+    const gtag = vi.fn();
+    vi.stubGlobal("window", { gtag });
+    trackPageView(
+      "https://www.mwaleogreenenergy.co.ke/orders/order-123?email=jane%40example.com",
+      "https://www.google.com/search?q=jane%40example.com",
+      "G-ABC123"
+    );
+    expect(gtag).toHaveBeenCalledWith("event", "page_view", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+      page_referrer: "https://www.google.com",
+    });
+    expect(gtag).toHaveBeenNthCalledWith(1, "set", {
+      page_location: "https://www.mwaleogreenenergy.co.ke/orders/:id",
+      page_referrer: "https://www.google.com",
+    });
+  });
+
+  it("queues gtag arguments in the format Google processes before its script loads", () => {
+    const dataLayer: unknown[] = [];
+    vi.stubGlobal("window", { dataLayer, location: { href: "https://www.mwaleogreenenergy.co.ke/contact" }, document: { referrer: "" } });
+    trackAnalyticsEvent("phone_click", "G-ABC123");
+    expect(dataLayer).toHaveLength(2);
+    expect(Array.isArray(dataLayer[0])).toBe(false);
+    expect(Array.from(dataLayer[0] as IArguments)).toEqual(["set", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
+    expect(Array.isArray(dataLayer[1])).toBe(false);
+    expect(Array.from(dataLayer[1] as IArguments)).toEqual(["event", "phone_click", { page_location: "https://www.mwaleogreenenergy.co.ke/contact" }]);
+  });
+});
+
+describe("shouldTrackContactSubmission", () => {
+  it("counts a successful human submission, not an error or a filled bot trap", () => {
+    expect(shouldTrackContactSubmission(true, false)).toBe(true);
+    expect(shouldTrackContactSubmission(false, false)).toBe(false);
+    expect(shouldTrackContactSubmission(true, true)).toBe(false);
+  });
+});
+
+describe("trackContactSubmissionSafely", () => {
+  it("does not let analytics failures turn a successful form response into an error", () => {
+    const track = vi.fn(() => { throw new Error("blocked"); });
+    expect(() => trackContactSubmissionSafely(true, false, track)).not.toThrow();
+    expect(track).toHaveBeenCalledOnce();
+  });
+
+  it("does not track failed or trapped submissions", () => {
+    const track = vi.fn();
+    trackContactSubmissionSafely(false, false, track);
+    trackContactSubmissionSafely(true, true, track);
+    expect(track).not.toHaveBeenCalled();
+  });
+});

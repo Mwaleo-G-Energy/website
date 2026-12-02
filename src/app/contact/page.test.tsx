@@ -18,6 +18,13 @@ describe("Contact page", () => {
     expect(html).not.toMatch(/Stanbank House/i);
   });
 
+  it("shows the confirmed weekday and Saturday hours and asks visitors to confirm Sunday", () => {
+    expect(html).toContain("Opening hours");
+    expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");
+    expect(html).toContain("Saturday: 10:00 AM–6:00 PM");
+    expect(html).toContain("Sunday: Hours are not confirmed. Contact us before visiting.");
+  });
+
   it("checks whether the Wix form is available before claiming it can send messages", () => {
     expect(html).toContain("Send us a message");
     expect(html).toContain("Loading the message form");

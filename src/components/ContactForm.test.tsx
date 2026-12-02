@@ -1,7 +1,22 @@
+// @vitest-environment jsdom
+import { createRoot, type Root } from "react-dom/client";
+import { act } from "react-dom/test-utils";
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import ContactForm from "@/components/ContactForm";
+import { trackContactSubmissionSafely } from "@/lib/analytics";
 vi.mock("@/lib/contact", () => ({ WHATSAPP_URL: "https://wa.me/254717338060", PHONE_URL: "tel:+254717338060", SHOP_LOCALITY: "Nairobi CBD" }));
+vi.mock("@/lib/analytics", () => ({ trackContactSubmissionSafely: vi.fn() }));
+(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+let root: Root | undefined;
+afterEach(() => {
+  if (root) act(() => root?.unmount());
+  root = undefined;
+  document.body.innerHTML = "";
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const html = renderToStaticMarkup(<ContactForm initialAvailable />);
 
@@ -59,5 +74,45 @@ describe("ContactForm", () => {
 
   it("uses no pink", () => {
     expect(html).not.toMatch(/pink|rose|fuchsia/);
+  });
+
+  it("tracks only a successful form submission with an empty bot trap", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({}) }));
+    const container = document.createElement("div");
+    document.body.append(container);
+    await act(async () => {
+      root = createRoot(container);
+      root.render(<ContactForm initialAvailable />);
+    });
+    const form = container.querySelector("form");
+    expect(form).not.toBeNull();
+    const fillContactFields = () => {
+      container.querySelector<HTMLInputElement>('[name="name"]')!.value = "Sample Customer";
+      container.querySelector<HTMLInputElement>('[name="email"]')!.value = "customer@example.com";
+      container.querySelector<HTMLTextAreaElement>('[name="message"]')!.value = "Please send product details.";
+    };
+    fillContactFields();
+    await act(async () => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(trackContactSubmissionSafely).toHaveBeenCalledWith(true, false);
+
+    vi.mocked(trackContactSubmissionSafely).mockClear();
+    fillContactFields();
+    const trap = container.querySelector<HTMLInputElement>('[name="c_ref_check"]');
+    if (trap) trap.value = "filled by a bot";
+    await act(async () => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(trackContactSubmissionSafely).toHaveBeenCalledWith(true, true);
+
+    vi.mocked(trackContactSubmissionSafely).mockClear();
+    if (trap) trap.value = "";
+    fillContactFields();
+    vi.mocked(fetch).mockResolvedValue({ ok: false, status: 500, json: async () => ({ error: "Temporary failure" }) } as Response);
+    await act(async () => {
+      form?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    });
+    expect(trackContactSubmissionSafely).toHaveBeenCalledWith(false, false);
   });
 });

@@ -12,15 +12,16 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartHasPrices, cartLinePrice, createPricedCheckout, QUOTE_CART_NOTICE } from "@/lib/purchasePrice";
+import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, shouldClearDeliveryFee } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
+  const checkoutEnabled = isCheckoutEnabled();
   const wixClient = useWixClient();
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
-  const delivery = useDelivery(true);
+  const delivery = useDelivery(true, checkoutEnabled);
 
   useEffect(() => {
     getCart(wixClient);
@@ -30,20 +31,31 @@ const CartPage = () => {
   const allLines = cart.lineItems ?? [];
   const pricedCart = cartHasPrices(allLines);
   const products = allLines.filter((item) => !isDeliveryLine(item));
+  const quoteHref = cartQuoteHref(products);
+  const quoteUsesWhatsApp = quoteHref !== "/contact";
+  const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
+  const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
+  const quoteLabel = quoteUsesWhatsApp ? "Request a quote on WhatsApp" : "Contact us for a quote";
   const deliveryLine = allLines.find(isDeliveryLine);
-  const deliveryFee = deliveryLine ? Number(deliveryLine.price?.amount) : null;
+  const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
+  const invalidDeliveryFee = Boolean(deliveryLine)
+    && (deliveryFee === null || !Number.isFinite(total) || total < deliveryFee);
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
-    deliveryFee !== null && Number.isFinite(deliveryFee) && Number.isFinite(total) ? formatKes(total - deliveryFee) : null;
+    !invalidDeliveryFee && deliveryFee !== null ? formatKes(total - deliveryFee) : null;
+  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const displayedSubtotal = checkoutEnabled
+    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.enabled ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : cart.subtotal?.formattedAmount ?? "KES 0.00"
+    : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
   const reloadCart = useCallback(() => getCart(wixClient), [getCart, wixClient]);
-  useDeliveryFeeSync(allLines, delivery, reloadCart);
+  useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
 
   // A delivery fee left behind after the last product is removed would charge for nothing, so it goes too.
   const { clear } = delivery;
-  const strandedFee = Boolean(deliveryLine) && products.length === 0;
+  const strandedFee = shouldClearDeliveryFee(checkoutEnabled, Boolean(deliveryLine), products.length);
   const triedClearing = useRef(false);
   useEffect(() => {
     if (!strandedFee) {
@@ -57,8 +69,11 @@ const CartPage = () => {
   const deliveryName = deliveryLine?.productName?.original;
   const retiredArea = Boolean(deliveryLine) && delivery.enabled
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
-  const areaRequired = (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable);
-  const holdCheckout = !delivery.loaded || areaRequired;
+  const displayedTotal = checkoutEnabled
+    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.enabled && retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00"
+    : "Confirm with your quote";
+  const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
+  const holdCheckout = !delivery.loaded || areaRequired || (delivery.enabled && invalidDeliveryFee);
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -68,7 +83,20 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
+    if (!checkoutEnabled) return;
     setCheckoutError(null);
+    if (!pricedCart) {
+      setCheckoutError(QUOTE_CART_NOTICE);
+      return;
+    }
+    if (delivery.enabled && invalidDeliveryFee) {
+      setCheckoutError("Delivery needs confirmation before checkout.");
+      return;
+    }
+    if (holdCheckout) {
+      setCheckoutError(areaRequired ? "Choose a delivery area to continue." : "Delivery options are still loading.");
+      return;
+    }
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -214,15 +242,28 @@ const CartPage = () => {
 
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between text-gray-600">
-                <span>Subtotal ({products.length} {products.length === 1 ? "item" : "items"})</span>
-                <span className="font-semibold text-gray-900">{pricedCart ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : "Awaiting quote"}</span>
+                <span>{checkoutEnabled && !delivery.enabled && deliveryLine ? "Cart subtotal" : `Subtotal (${products.length} ${products.length === 1 ? "item" : "items"})`}</span>
+                <span className="font-semibold text-gray-900">{displayedSubtotal}</span>
               </div>
-              {delivery.enabled ? (
+              {checkoutEnabled && !delivery.enabled && deliveryLine ? (
+                <div className="flex justify-between text-gray-600">
+                  <span>Saved delivery line</span>
+                  <span className="font-semibold text-gray-900">{deliveryFee !== null && !invalidDeliveryFee ? deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee) : "Confirm with your quote"}</span>
+                </div>
+              ) : checkoutEnabled && delivery.enabled ? (
                 <div className="flex justify-between text-gray-600">
                   <span>Delivery</span>
                   <span className="font-semibold text-gray-900">
-                    {deliveryLine && !retiredArea ? (deliveryFee === 0 ? "Free" : (deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee ?? 0))) : freeDelivery ? "Free once you choose an area" : "Choose an area"}
+                    {deliveryLine && !retiredArea && !invalidDeliveryFee && deliveryFee !== null
+                      ? deliveryFee === 0 ? "Free" : deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee)
+                      : invalidDeliveryFee ? "Confirm delivery"
+                        : freeDelivery ? "Free once you choose an area" : "Choose an area"}
                   </span>
+                </div>
+              ) : !checkoutEnabled ? (
+                <div className="flex justify-between text-gray-600">
+                  <span>Delivery</span>
+                  <span className="font-semibold text-gray-900">Confirm with your quote</span>
                 </div>
               ) : (
                 <div className="flex justify-between text-gray-400 text-xs">
@@ -231,22 +272,22 @@ const CartPage = () => {
                 </div>
               )}
               <div className="flex justify-between text-gray-400 text-xs">
-                <span>Taxes</span>
-                <span>Calculated at checkout</span>
+                <span>VAT</span>
+                <span>Included in listed prices</span>
               </div>
             </div>
 
             <div className="border-t border-gray-200 mt-4 pt-4 flex justify-between font-bold">
               <span>Total</span>
-              <span>{pricedCart ? (retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00" : "Awaiting quote"}</span>
+              <span>{displayedTotal}</span>
             </div>
 
-            {delivery.enabled && (
+            {delivery.enabled && checkoutEnabled && (
               <div className="mt-5">
                 <DeliveryPicker
                   areas={delivery.areas}
                   selectedLabel={retiredArea ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
-                  selectedPrice={deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
+                  selectedPrice={!invalidDeliveryFee && deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
                   free={freeDelivery}
                   onChosen={async (area) => {
                     await delivery.choose(area);
@@ -268,23 +309,42 @@ const CartPage = () => {
               </p>
             )}
 
-            {delivery.enabled && delivery.unavailable && !deliveryLine && (
-              <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
-                We could not add the delivery fee online. You can still check out, and we will confirm the delivery fee with you on WhatsApp.
+            {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
+              <p role="status" className="mt-3 text-xs text-gray-600">
+                Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 
-            {(checkoutError || !pricedCart) && (
-              <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">{checkoutError || QUOTE_CART_NOTICE}</p>
+            {checkoutEnabled && delivery.enabled && delivery.unavailable && !deliveryLine && (
+              <p role="status" className="mt-3 rounded-lg bg-gray-100 px-3 py-2 text-xs text-gray-700">
+                We could not add the delivery fee online. You can continue to checkout, and we will confirm delivery with you on WhatsApp. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+              </p>
             )}
 
-            <button
-              onClick={handleCheckout}
-              disabled={isLoading || holdCheckout || !pricedCart}
-              className="w-full mt-5 bg-brand-navy text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              Proceed to Checkout
-            </button>
+            {checkoutEnabled && (checkoutError || !pricedCart) && (
+              <p role="status" className="mt-3 text-xs text-red-500 bg-red-50 px-3 py-2 rounded-lg">
+                {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+              </p>
+            )}
+
+            {checkoutEnabled ? (
+              <button
+                onClick={handleCheckout}
+                disabled={isLoading || holdCheckout || !pricedCart}
+                className="w-full mt-5 bg-brand-navy text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+              >
+                Proceed to Checkout
+              </button>
+            ) : (
+              <a
+                href={quoteHref}
+                target={quoteTarget}
+                rel={quoteRel}
+                className="mt-5 flex min-h-12 w-full items-center justify-center rounded-xl bg-brand-navy px-4 py-3.5 text-center text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
+              >
+                {quoteLabel}
+              </a>
+            )}
 
             <Link href="/shop" className="block text-center mt-3 text-sm text-gray-500 hover:text-black transition-colors">
               Continue Shopping

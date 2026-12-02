@@ -12,6 +12,7 @@ import { breadcrumbJsonLd, jsonLdScript, productJsonLd, productMetadata } from "
 import type { SeoTag } from "@/lib/categoryPages";
 import { SITE_URL } from "@/lib/site";
 import Link from "next/link";
+import BackToShop from "@/components/BackToShop";
 
 type Props = {
     params: { slug: string };
@@ -117,6 +118,10 @@ const SinglePage = async ({ params }: Props) => {
                     ),
                 }}
             />
+            {/* The way back to the list the product was opened from */}
+            <div className="mb-1 sm:mb-2">
+                <BackToShop productPath={`/${slug}`} />
+            </div>
             {/* IMG */}
             <div className="mb-5 flex items-center gap-2 text-xs text-gray-500 sm:mb-8">
                 <Link href="/shop" className="underline decoration-brand-gold underline-offset-4 hover:text-brand-leaf-ink">Shop</Link>
