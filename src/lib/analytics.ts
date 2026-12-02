@@ -145,7 +145,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    if (url.pathname.length > 256) return `${url.origin}/:redacted`;
+    if (url.pathname.length > 128) return `${url.origin}/:redacted`;
     const pathSegments = url.pathname.split("/");
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);

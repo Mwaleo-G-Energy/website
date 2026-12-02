@@ -149,6 +149,14 @@ describe("sanitizePageUrl", () => {
     const dateHeavyPath = "/shop/" + "2026-12-01-".repeat(185);
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${dateHeavyPath}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+    const mediumDateHeavyPath = "/shop/" + "2026-12-01-".repeat(23);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${mediumDateHeavyPath}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+  });
+
+  it("redacts the whole path when an unresolved encoding could split a phone number", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/0700/person%25252525252525252525252f/000/001"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
   });
 
   it("continues to redact international numbers in a path segment", () => {
