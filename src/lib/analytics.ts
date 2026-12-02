@@ -1,0 +1,185 @@
+import { SITE_URL } from "@/lib/site";
+
+export type EnquiryEvent = "whatsapp_click" | "phone_click" | "contact_form_submit";
+export type CampaignParams = {
+  campaign_source?: string;
+  campaign_medium?: string;
+  campaign_name?: string;
+};
+
+export const GA_MEASUREMENT_ID = process.env.NEXT_PUBLIC_GA_MEASUREMENT_ID ?? "";
+const CAMPAIGN_FIELDS = [
+  ["utm_source", "campaign_source"],
+  ["utm_medium", "campaign_medium"],
+  ["utm_campaign", "campaign_name"],
+] as const;
+
+type AnalyticsWindow = Window & {
+  dataLayer?: unknown[];
+  gtag?: (...args: unknown[]) => void;
+  __mwaleoAnalyticsMeasurementId?: string;
+};
+
+const validMeasurementId = (value: string): boolean => /^G-[A-Z\d]+$/i.test(value);
+
+const isCalendarDate = (year: number, month: number, day: number): boolean => {
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
+};
+
+const containsPhoneNumber = (value: string): boolean => {
+  const withoutDates = value.replace(/(?<![A-Za-z0-9])(?:\d{4}-\d{2}-\d{2}|\d{8})(?![A-Za-z0-9])/g, (candidate) => {
+    const parts = candidate.includes("-") ? candidate.split("-").map(Number) : [
+      Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8)),
+    ];
+    return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
+  });
+  return /(?<!\d)\d(?:[\s()+./_-]*\d){8,}(?!\d)/.test(withoutDates);
+};
+
+const cleanCampaignValue = (value: string | null): string | undefined => {
+  if (!value || value.length > 100 || /@|https?:/i.test(value) || containsPhoneNumber(value)) return undefined;
+  const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
+  return cleaned || undefined;
+};
+
+export const campaignParamsFromSearch = (search: string): CampaignParams => {
+  const query = new URLSearchParams(search);
+  const result: CampaignParams = {};
+  for (const [queryKey, eventKey] of CAMPAIGN_FIELDS) {
+    const value = cleanCampaignValue(query.get(queryKey));
+    if (value) result[eventKey] = value;
+  }
+  return result;
+};
+
+export const sanitizePageUrl = (value: string | null | undefined): string | undefined => {
+  if (!value) return undefined;
+  try {
+    const url = new URL(value);
+    if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
+    const pathname = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id");
+    const campaigns = campaignParamsFromSearch(url.search);
+    const query = new URLSearchParams();
+    if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
+    if (campaigns.campaign_medium) query.set("utm_medium", campaigns.campaign_medium);
+    if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
+    if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
+      const search = url.searchParams;
+      if (search.get("name")?.trim()) query.set("search", "1");
+      const type = search.get("type")?.toLowerCase();
+      if (type && ["off-grid", "hybrid", "battery", "kit", "solar-panels", "physical", "digital"].includes(type)) query.set("type", type);
+      const phase = search.get("phase")?.toLowerCase();
+      if (phase && ["single", "three", "single-phase", "three-phase", "1", "3"].includes(phase)) query.set("phase", phase);
+      const voltage = search.get("voltage");
+      if (voltage && ["12", "24", "48"].includes(voltage)) query.set("voltage", voltage);
+      const power = search.get("power")?.replace(/[ ,]/g, "");
+      if (power && /^\d{1,3}(?:\.\d{1,2})?$/.test(power)) query.set("power", power);
+      const sort = search.get("sort")?.toLowerCase();
+      if (sort && ["asc price", "desc price", "asc name", "desc name", "asc lastupdated", "desc lastupdated", "asc created", "desc created"].includes(sort)) {
+        query.set("sort", sort);
+      }
+      for (const key of ["min", "max"] as const) {
+        const amount = search.get(key)?.replace(/[ ,]/g, "");
+        if (amount && /^\d{1,12}(?:\.\d{1,2})?$/.test(amount)) query.set(key, amount);
+      }
+      const page = search.get("page");
+      if (page && /^\d{1,5}$/.test(page) && Number(page) > 0) query.set("page", String(Number(page)));
+    }
+    const queryString = query.toString();
+    return `${url.origin}${pathname}${queryString ? `?${queryString}` : ""}`;
+  } catch {
+    return undefined;
+  }
+};
+
+export const sanitizeReferrerUrl = (value: string | null | undefined, internalOrigin?: string): string | undefined => {
+  const sanitized = sanitizePageUrl(value);
+  if (!sanitized) return undefined;
+  try {
+    const url = new URL(sanitized);
+    return url.origin === new URL(SITE_URL).origin || url.origin === internalOrigin ? sanitized : url.origin;
+  } catch {
+    return undefined;
+  }
+};
+
+export const shouldTrackPageView = (previousPage: string | undefined, nextPage: string | undefined): boolean =>
+  Boolean(nextPage && nextPage !== previousPage);
+
+export const enquiryEventForHref = (href: string): EnquiryEvent | null => {
+  try {
+    const url = new URL(href, "https://mwaleo.invalid");
+    if (url.protocol === "tel:") return "phone_click";
+    if (url.protocol === "whatsapp:" || ((url.protocol === "http:" || url.protocol === "https:") && ["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname.toLowerCase()))) {
+      return "whatsapp_click";
+    }
+  } catch {
+    return null;
+  }
+  return null;
+};
+
+export const trackAnalyticsEvent = (eventName: EnquiryEvent, measurementId = GA_MEASUREMENT_ID): void => {
+  if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
+  const target = window as AnalyticsWindow;
+  target.dataLayer = target.dataLayer ?? [];
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageLocation = sanitizePageUrl(target.location?.href);
+  target.gtag("set", {
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+  });
+  target.gtag("event", eventName, {
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+  });
+};
+
+export const initializeAnalytics = (measurementId = GA_MEASUREMENT_ID): void => {
+  if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
+  const target = window as AnalyticsWindow;
+  if (target.__mwaleoAnalyticsMeasurementId === measurementId) return;
+  target.dataLayer = target.dataLayer ?? [];
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageLocation = sanitizePageUrl(target.location?.href);
+  const pageReferrer = sanitizeReferrerUrl(target.document?.referrer, target.location?.origin);
+  target.gtag("js", new Date());
+  target.gtag("config", measurementId, {
+    send_page_view: false,
+    ...(pageLocation ? { page_location: pageLocation } : {}),
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
+  target.__mwaleoAnalyticsMeasurementId = measurementId;
+};
+
+export const trackPageView = (pageUrl: string, referrerUrl: string | undefined, measurementId = GA_MEASUREMENT_ID): void => {
+  if (!validMeasurementId(measurementId) || typeof window === "undefined") return;
+  const pageLocation = sanitizePageUrl(pageUrl);
+  if (!pageLocation) return;
+  const target = window as AnalyticsWindow;
+  target.dataLayer = target.dataLayer ?? [];
+  target.gtag = target.gtag ?? function (...args: unknown[]) { target.dataLayer?.push(arguments); };
+  const pageReferrer = sanitizeReferrerUrl(referrerUrl, target.location?.origin);
+  target.gtag("set", {
+    page_location: pageLocation,
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
+  target.gtag("event", "page_view", {
+    page_location: pageLocation,
+    ...(pageReferrer ? { page_referrer: pageReferrer } : {}),
+  });
+};
+
+export const shouldTrackContactSubmission = (responseOk: boolean, botTrapFilled: boolean): boolean => responseOk && !botTrapFilled;
+
+export const trackContactSubmissionSafely = (
+  responseOk: boolean,
+  botTrapFilled: boolean,
+  track: () => void = () => trackAnalyticsEvent("contact_form_submit")
+): void => {
+  if (!shouldTrackContactSubmission(responseOk, botTrapFilled)) return;
+  try {
+    track();
+  } catch {
+    // An analytics failure must not change the result of a successfully sent enquiry.
+  }
+};

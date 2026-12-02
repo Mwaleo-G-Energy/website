@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import BottomTabBar from "@/components/BottomTabBar";
+import AnalyticsTracker from "@/components/AnalyticsTracker";
 import { WixClientContextProvider } from "@/context/wixContext";
 import { THEME_SCRIPT } from "@/lib/theme";
 
@@ -85,6 +86,9 @@ export default function RootLayout({
           {children}
           <Footer />
           <WhatsAppButton />
+          <Suspense fallback={null}>
+            <AnalyticsTracker />
+          </Suspense>
           <Suspense fallback={null}>
             <BottomTabBar />
           </Suspense>
