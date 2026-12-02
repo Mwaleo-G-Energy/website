@@ -26,6 +26,8 @@ describe("campaignParamsFromSearch", () => {
       .toEqual({ campaign_name: "solar-12-2026-12-01" });
     expect(campaignParamsFromSearch("?utm_campaign=battery-48-2026-12-01"))
       .toEqual({ campaign_name: "battery-48-2026-12-01" });
+    expect(campaignParamsFromSearch("?utm_campaign=ivam12048p1g1-2026-12-01"))
+      .toEqual({ campaign_name: "ivam12048p1g1-2026-12-01" });
   });
 
   it.each([
@@ -58,6 +60,14 @@ describe("campaignParamsFromSearch", () => {
   it("drops a date-shaped campaign value when its suffix completes a Kenyan phone", () => {
     expect(campaignParamsFromSearch("?utm_campaign=winter-2026-12-01-2"))
       .toEqual({});
+    expect(campaignParamsFromSearch("?utm_campaign=phone-2026-12-01"))
+      .toEqual({});
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=phone-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+    expect(campaignParamsFromSearch("?utm_campaign=archive-33-1998-03-12-3-2026-12-01"))
+      .toEqual({});
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=archive-33-1998-03-12-3-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
   });
 
   it.each([
@@ -388,6 +398,7 @@ describe("sanitizePageUrl", () => {
     "/archive/2026/12/01/2",
     "/archive/2025/06/15/2",
     "/archive/1998/03/12/2/notes",
+    "/archive/1998/03/12/123-release",
   ])("redacts a phone-shaped date with a numeric route suffix: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
       .toBe(path.endsWith("/notes")
@@ -544,10 +555,16 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/battery-48v-100ah-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/solar-battery-kit-3-5kw-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/solar-battery-kit-3-5kw-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/solar-battery-kit-3.5kw-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/solar-battery-kit-3.5kw-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/ivam12048p1g1-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/ivam12048p1g1-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/ivem6048-ii.2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/ivem-07-2001-01-23"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/ivem-０７-2001-01-23"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/ivem-6048-ii-2026-12-01"))

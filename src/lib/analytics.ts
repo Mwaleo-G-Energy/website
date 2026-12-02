@@ -89,7 +89,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
       : [Number(date[0].slice(0, 4)), Number(date[0].slice(4, 6)), Number(date[0].slice(6, 8))];
     const trailingSegment = value.slice(date.index + date[0].length).split("/")[0];
     if (parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2])
-      && !hasPhoneContextLabel(value.slice(0, date.index))
+      && !hasPhoneContextLabel(value.slice(0, date.index) + date[0])
       && !/^[^A-Za-z0-9]*\d/.test(trailingSegment)
       && start >= date.index && start < date.index + 4 && end <= date.index + date[0].length) return true;
   }
@@ -192,13 +192,14 @@ const isFelicitySkuPrefix = (prefix: string): boolean =>
   && (prefix.match(/\d/g)?.length ?? 0) <= 9;
 
 const isDatedProductPrefix = (prefix: string): boolean => !hasUnsafeModelDateContext(prefix) && (
-  isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
+  isFelicityModelPrefix(prefix) && (prefix.match(/\d/g)?.length ?? 0) >= 4
+  || isFelicitySkuPrefix(prefix) || isModelDateAttribute(prefix)
   || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
     && (prefix.match(/\d/g)?.length ?? 0) <= 8)
   || /(?:^|[._/-])battery-\d{1,3}v-\d{1,3}ah$/i.test(prefix)
-  || /(?:^|[._/-])solar-battery-kit-\d+(?:-\d+)?kw$/i.test(prefix)
-  || /(?:^|[._/-])(?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:\.\d+)?kw$/i.test(prefix)
-  || /(?:^|[._/-])\d+(?:\.\d+)?kw[-_](?:solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix)
+  || /(?:^|[._/-])solar-battery-kit-\d+(?:[.-]\d+)?kw$/i.test(prefix)
+  || /(?:^|[._/-])(?:solar[-_]battery[-_]kit|solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:[.-]\d+)?kw$/i.test(prefix)
+  || /(?:^|[._/-])\d+(?:[.-]\d+)?kw[-_](?:solar[-_]battery[-_]kit|solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)$/i.test(prefix)
   || /(?:^|[._/-])solar[-_](?:12|24|48)(?:v)?$/i.test(prefix)
 );
 
@@ -221,10 +222,14 @@ const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContext
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
-  return Boolean(date && isCalendarDate(Number(date[1]), Number(date[2]), Number(date[3]))
-    && isModelDateAttribute(value.slice(0, date.index)) && !/@/.test(value)
-    && !containsPhoneNumber(maskCalendarDates(value)) && !containsKenyanPhoneNumber(maskCalendarDates(value))
-    && !containsInternationalPhoneNumber(maskCalendarDates(value)));
+  if (!date || !isCalendarDate(Number(date[1]), Number(date[2]), Number(date[3])) || /@/.test(value)) return false;
+  const prefix = value.slice(0, date.index).replace(/[._/-]+$/, "");
+  const verifiedSku = isFelicitySkuPrefix(prefix) && !containsPhoneNumber(prefix)
+    && !containsKenyanPhoneNumber(prefix) && !containsInternationalPhoneNumber(prefix);
+  const safeModelDate = isModelDateAttribute(prefix) && !containsPhoneNumber(maskCalendarDates(value))
+    && !containsKenyanPhoneNumber(maskCalendarDates(value))
+    && !containsInternationalPhoneNumber(maskCalendarDates(value));
+  return verifiedSku || safeModelDate;
 };
 
 const hasExtraNumericModelRoute = (segments: string[], index: number): boolean => {
@@ -244,6 +249,23 @@ const beginsWithInternationalCountryCode = (value: string): boolean => {
 const containsInternationalPhoneNumber = (value: string): boolean =>
   findInternationalPhoneRanges(value).length > 0 || findRawPhoneNumberRanges(value).some(([start, end]) =>
     beginsWithInternationalCountryCode(value.slice(start, end)));
+
+const containsPhoneAcrossCalendarDate = (value: string): boolean => {
+  const datePattern = /(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g;
+  let match: RegExpExecArray | null;
+  while ((match = datePattern.exec(value)) !== null) {
+    const dateStart = match.index;
+    const candidate = match[0];
+    const parts = candidate.includes("-") || candidate.includes("/")
+      ? candidate.split(/[-/]/).map(Number)
+      : [Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8))];
+    if (parts.length !== 3 || !isCalendarDate(parts[0], parts[1], parts[2])) continue;
+    const localValue = value.replace(new RegExp(datePattern.source, "g"), (otherDate, offset: number) =>
+      offset === dateStart ? otherDate : " ".repeat(otherDate.length));
+    if (containsKenyanPhoneNumber(localValue) || containsInternationalPhoneNumber(localValue)) return true;
+  }
+  return false;
+};
 
 const beginsWithKenyanInternationalPrefix = (value: string): boolean => {
   const digits = value.replace(/\D/g, "");
@@ -308,7 +330,7 @@ const decodePathSegment = (value: string): string => {
   });
   let decoded = value;
   for (let attempt = 0; attempt < 8; attempt += 1) decoded = decodePercentRuns(decoded);
-  return decoded
+  return decoded.normalize("NFKC")
     .replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, "-")
     .replace(/[\u00ad\u200b-\u200f\u202a-\u202e\u2060\u2066-\u2069\ufeff]/g, "");
 };
@@ -336,13 +358,17 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const datedProduct = /^(.*?)[._/-](\d{4})-(\d{2})-(\d{2})$/.exec(decoded);
   const datedProductPrefix = datedProduct?.[1] ?? "";
   const datedProductPossiblePlus = datedProductPrefix.replace(/(^|[^A-Za-z0-9])\s*(?=\d(?:[^A-Za-z0-9]*\d){7,14}(?!\d))/g, "$1+");
+  const verifiedFelicitySku = isFelicitySkuPrefix(datedProductPrefix)
+    && !containsPrivateNumber(datedProductPrefix);
   if (datedProduct && isCalendarDate(Number(datedProduct[2]), Number(datedProduct[3]), Number(datedProduct[4]))
     && isDatedProductPrefix(datedProductPrefix)
     && cleaned && !containsPrivateNumber(datedProductPrefix) && !containsPrivateNumber(datedProductPossiblePlus)
-    && !containsKenyanPhoneNumber(decoded) && !containsInternationalPhoneNumber(decoded)) {
+    && (verifiedFelicitySku || !containsKenyanPhoneNumber(decoded) && !containsInternationalPhoneNumber(decoded)
+      && !containsPhoneAcrossCalendarDate(decoded))) {
     return cleaned;
   }
   return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(possiblePlus)
+    && !containsPhoneAcrossCalendarDate(decoded)
     && !containsPrivateNumber(cleaned) ? cleaned : undefined;
 };
 
@@ -461,7 +487,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         if (calendarDatePathAt(parts, suffixEndIndex)) break;
         const suffixPart = parts[suffixEndIndex] ?? "";
         const digitCount = suffixPart.replace(/\D/g, "").length;
-        if (digitCount > 0 && !/[\p{L}\p{N}]/u.test(suffixPart.replace(/\d/g, ""))) {
+        const startsWithNumericData = /^[^\p{L}]*\d/u.test(suffixPart);
+        if (digitCount > 0 && (startsWithNumericData || !/[\p{L}\p{N}]/u.test(suffixPart.replace(/\d/g, "")))) {
           suffixDigits += digitCount;
           suffixEndIndex += 1;
           continue;
@@ -542,8 +569,12 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!dateParts || !isCalendarDate(...dateParts)) return;
       const normalizedProductPrefix = prefix.replace(/[._/-]+$/, "");
       const fullDatedValue = `${prefix}${decodedPathParts.slice(index, last).map(({ part: value }) => value).join("/")}`;
+      const verifiedFelicitySku = isFelicitySkuPrefix(normalizedProductPrefix)
+        && !containsPhoneNumber(normalizedProductPrefix) && !containsKenyanPhoneNumber(normalizedProductPrefix)
+        && !containsInternationalPhoneNumber(normalizedProductPrefix);
       if (isDatedProductPrefix(normalizedProductPrefix)
-        && !containsKenyanPhoneNumber(fullDatedValue) && !containsInternationalPhoneNumber(fullDatedValue)) return;
+        && (verifiedFelicitySku
+          || !containsKenyanPhoneNumber(fullDatedValue) && !containsInternationalPhoneNumber(fullDatedValue))) return;
       if (!labelContext && prefix.replace(/\D/g, "").length === 0) return;
       while (last < decodedPathParts.length && (!decodedPathParts[last].part || /\d/.test(decodedPathParts[last].part)
         || /^[^A-Za-z0-9]*$/.test(decodedPathParts[last].part))) last += 1;
