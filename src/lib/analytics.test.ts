@@ -240,15 +240,17 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712;/1234/5678"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712/;/1234/5678"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
   it("keeps a safe date after a redacted international phone path", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B33/1998/03/12/3/2026/12/01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026-12-01/2"))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026-12-01/2");
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/12/01/2"))
-      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01/2");
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/12/07/1234/5678"))
       .not.toContain("/2026/12/07");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07/12/345/678"))
@@ -409,8 +411,18 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone-1998/03/12/2", "/shop/:redacted"],
     ["/shop/phone%201998/03/12/2", "/shop/:redacted"],
     ["/shop/phone.1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone=1998-03/12/2", "/shop/:redacted"],
+    ["/shop/phone%281998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone_1998/03/12/2", "/shop/:redacted"],
     ["/shop/mobile_number=1998/03/12/2", "/shop/:redacted"],
+    ["/shop/mobile-number/1998/03/12/2", "/shop/mobile-number/:redacted"],
+    ["/shop/mobile-number/2026/12/01/23", "/shop/mobile-number/:redacted"],
     ["/shop/0-1926/06/15/55", "/shop/:redacted"],
+    ["/shop/0-1926-06/15/55", "/shop/:redacted"],
+    ["/shop/0-19260615/55", "/shop/:redacted"],
+    ["/shop/0-1926/06-15/55", "/shop/:redacted"],
+    ["/shop/2071/01/23/4", "/shop/:redacted"],
+    ["/shop/%2B290/22123/2071/01/23/4", "/shop/:redacted"],
     ["/shop/label;phone=/2026/12/01/2", "/shop/label;phone=/:redacted"],
     ["/shop/filter;phone=/2026/12/01/2", "/shop/filter;phone=/:redacted"],
     ["/shop/mobile/2026/12/01/2", "/shop/mobile/:redacted"],
@@ -432,6 +444,12 @@ describe("sanitizePageUrl", () => {
   it("keeps dated product slugs with non-phone specs", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/lithium-battery-48v-2026/12/02"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/lithium-battery-48v-2026/12/02");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem6048-ii+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/off-grid-inverter+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/off-grid-inverter+48-2026-12-01");
   });
 
   it.each([
