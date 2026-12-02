@@ -108,7 +108,15 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
   });
 
-  it.each(["0700/000_001", "0700/000%2F001", "25470123/4567"])("redacts phone numbers with encoded, mixed or date-like path segments: %s", (path) => {
+  it.each([
+    "0700/000_001",
+    "0700/000%2F001",
+    "25470123/4567",
+    "tel-0700/000/001",
+    "0700/000%2F001-solar",
+    "0700%2D000%2D001%FF",
+    "0700–000–001",
+  ])("redacts phone numbers embedded in path segments: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${path}?type=off-grid`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
   });

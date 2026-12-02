@@ -34,11 +34,16 @@ const containsPhoneNumber = (value: string): boolean => {
     ];
     return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " " : candidate;
   });
-  return /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(withoutDates);
+  return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
-const containsPhoneNumberInPath = (value: string): boolean =>
-  /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(value);
+const decodePathSeparators = (value: string): string => value
+  .replace(/%E2%80%(?:8[0-9aA]|90|9[1-5]|AF)/gi, encoded => decodeURIComponent(encoded))
+  .replace(/%C2%A0/gi, "\u00a0")
+  .replace(/%([\da-f]{2})/gi, (encoded, hex: string) => {
+    const byte = Number.parseInt(hex, 16);
+    return byte < 0x80 ? String.fromCharCode(byte) : encoded;
+  });
 
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
@@ -71,29 +76,27 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
     const pathSegments = url.pathname.replace(/^\/orders\/[^/]+(?=\/|$)/i, "/orders/:id").split("/");
-    const decodedSegments = pathSegments.map((segment) => {
-      try {
-        return decodeURIComponent(segment);
-      } catch {
-        return segment;
-      }
-    });
+    const decodedSegments = pathSegments.map(decodePathSeparators);
     const safeSegments = decodedSegments.map((segment, index) =>
       /@/.test(segment) || containsPhoneNumber(segment) ? ":redacted" : pathSegments[index]
     );
-    for (let end = decodedSegments.length - 1; end >= 0;) {
-      if (!/^[+\d\s().,/_:;|*-]+$/.test(decodedSegments[end])) {
-        end -= 1;
-        continue;
-      }
-      let start = end;
-      while (start > 0 && /^[+\d\s().,/_:;|*-]+$/.test(decodedSegments[start - 1])) start -= 1;
-      if (containsPhoneNumberInPath(decodedSegments.slice(start, end + 1).join("/"))) {
-        safeSegments.splice(start, end - start + 1, ":redacted");
-      }
-      end = start - 1;
+    const pathnameForPrivacyCheck = decodedSegments.join("/");
+    const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
+    let match: RegExpExecArray | null;
+    while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
+      const matchStart = match.index;
+      const matchEnd = matchStart + match[0].length;
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
     }
-    const pathname = safeSegments.join("/");
+    const pathname = safeSegments.reduce<string[]>((segments, segment) => {
+      if (segment !== ":redacted" || segments[segments.length - 1] !== ":redacted") segments.push(segment);
+      return segments;
+    }, []).join("/");
     const campaigns = campaignParamsFromSearch(url.search);
     const query = new URLSearchParams();
     if (campaigns.campaign_source) query.set("utm_source", campaigns.campaign_source);
