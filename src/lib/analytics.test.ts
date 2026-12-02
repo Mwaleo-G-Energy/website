@@ -494,6 +494,10 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5048-salv-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivam12048p1g1+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivam12048p1g1+48-2026-12-01");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv+48-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/felicity-ivem3~5kw-lv+48-2026-12-01");
   });
 
   it.each([

@@ -186,12 +186,12 @@ const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)(?:\+|-)(\d{1,3})(?:v)?$/i.exec(prefix);
   const label = prefix.slice(0, prefix.lastIndexOf("+")).toLowerCase();
   return Boolean(match && ["12", "24", "48"].includes(match[2])
-    && /(?:^|[._/-])(?:ivem\d*(?:~\d+)?|ivcm\d*(?:~\d+)?|ivgm\d*(?:~\d+)?|ivam\d*(?:~\d+)?|solar[-_]kit|off[-_]grid[-_]inverter|wall|battery)(?:[._/-]|$)/i.test(label)
+    && /(?:^|[._/-])(?:(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:p\d+g\d+)?(?:-[a-z0-9]+)?|solar[-_]kit|off[-_]grid[-_]inverter|wall|battery)(?:[._/-]|$)/i.test(label)
     && !hasUnsafeModelDateContext(label));
 };
 
 const isFelicityModelPrefix = (prefix: string): boolean =>
-  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:-[a-z0-9]+)?$/i.test(prefix);
+  /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:p\d+g\d+)?(?:-[a-z0-9]+)?$/i.test(prefix);
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
