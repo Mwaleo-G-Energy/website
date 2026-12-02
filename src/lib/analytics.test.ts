@@ -132,6 +132,7 @@ describe("sanitizePageUrl", () => {
     "https://www.mwaleogreenenergy.co.ke/shop/customer%40example.com",
     "https://www.mwaleogreenenergy.co.ke/shop/person%2525252540example.com",
     "https://www.mwaleogreenenergy.co.ke/shop/person%252525252525252540example.com",
+    "https://www.mwaleogreenenergy.co.ke/shop/0700/person%25252525252525252525252f/000/001",
   ])("redacts personal-looking path segments: %s", (url) => {
     expect(sanitizePageUrl(url)).toContain(":redacted");
   });
@@ -142,8 +143,11 @@ describe("sanitizePageUrl", () => {
   });
 
   it("redacts unusually long paths before scanning them", () => {
-    const path = "/shop/" + "0700/000/001/".repeat(200);
+    const path = "/shop/" + "0700/000/001/".repeat(30);
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}?utm_campaign=safe`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
+    const dateHeavyPath = "/shop/" + "2026-12-01-".repeat(185);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${dateHeavyPath}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/:redacted");
   });
 

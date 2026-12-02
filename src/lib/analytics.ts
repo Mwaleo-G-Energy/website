@@ -145,10 +145,11 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
   try {
     const url = new URL(value);
     if (url.protocol !== "https:" && url.protocol !== "http:") return undefined;
-    if (url.pathname.length > 2048) return `${url.origin}/:redacted`;
+    if (url.pathname.length > 256) return `${url.origin}/:redacted`;
     const pathSegments = url.pathname.split("/");
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
+    if (decodedSegments.some(hasRemainingPercentEncoding)) return `${url.origin}/:redacted`;
     const safeSegments = decodedSegments.map((segment, index) => {
       const privateSegment = hasRemainingPercentEncoding(segment) || /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
         || containsKenyanPhoneNumber(maskCalendarDates(segment));
