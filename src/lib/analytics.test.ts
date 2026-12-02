@@ -108,6 +108,11 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
   });
 
+  it.each(["0700/000_001", "0700/000%2F001", "25470123/4567"])("redacts phone numbers with encoded, mixed or date-like path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${path}?type=off-grid`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted?type=off-grid");
+  });
+
   it("removes order IDs from page paths before sending them to analytics", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/orders/private-order-id?secret=123"))
       .toBe("https://www.mwaleogreenenergy.co.ke/orders/:id");

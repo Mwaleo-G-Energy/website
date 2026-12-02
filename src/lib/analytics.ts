@@ -37,6 +37,9 @@ const containsPhoneNumber = (value: string): boolean => {
   return /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
+const containsPhoneNumberInPath = (value: string): boolean =>
+  /(?<!\d)\d(?:[\s()+./,_:;|*-]*\d){8,}(?!\d)/.test(value);
+
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer)) return true;
@@ -79,13 +82,13 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       /@/.test(segment) || containsPhoneNumber(segment) ? ":redacted" : pathSegments[index]
     );
     for (let end = decodedSegments.length - 1; end >= 0;) {
-      if (!/^[+\d(). -]+$/.test(decodedSegments[end])) {
+      if (!/^[+\d\s().,/_:;|*-]+$/.test(decodedSegments[end])) {
         end -= 1;
         continue;
       }
       let start = end;
-      while (start > 0 && /^[+\d(). -]+$/.test(decodedSegments[start - 1])) start -= 1;
-      if (containsPhoneNumber(decodedSegments.slice(start, end + 1).join("/"))) {
+      while (start > 0 && /^[+\d\s().,/_:;|*-]+$/.test(decodedSegments[start - 1])) start -= 1;
+      if (containsPhoneNumberInPath(decodedSegments.slice(start, end + 1).join("/"))) {
         safeSegments.splice(start, end - start + 1, ":redacted");
       }
       end = start - 1;
