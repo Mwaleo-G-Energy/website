@@ -127,6 +127,7 @@ const CartPage = () => {
       }
     } catch (err) {
       if (err instanceof DeliveryAreaRequiredError) delivery.updateAreas(err.areas);
+      else if (err instanceof DeliverySelectionError) void delivery.refresh();
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Checkout failed. Please try again.");

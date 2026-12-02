@@ -140,6 +140,13 @@ describe("prices for checkout", () => {
     expect(cartMerchandiseSubtotal([product, { ...fee, price: { amount: "450" } }], "300")).toBeNull();
   });
 
+  it("withholds a fee amount when Wix marks the price undetermined", () => {
+    const product = { price: { amount: "3500" } };
+    const fee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 1, priceUndetermined: true };
+    expect(cartDeliveryFeeSummary([product, fee])).toEqual({ count: 1, amount: null, quantityValid: true });
+    expect(cartMerchandiseSubtotal([product, fee], "3950")).toBeNull();
+  });
+
   it("subtracts extended saved delivery fees and marks non-unit quantities for review", () => {
     const product = { price: { amount: "3500" } };
     const repeatedFee = { customLineItem: true, productName: { original: "Delivery: CBD" }, price: { amount: "450" }, quantity: 2 };

@@ -12,6 +12,12 @@ type State = { enabled: boolean; areas: DeliveryArea[]; loaded: boolean; unavail
 const useDelivery = (freshRates = false, active = true) => {
   const [state, setState] = useState<State>({ enabled: false, areas: [], loaded: false, unavailable: false });
 
+  const refresh = useCallback(async () => {
+    const options = active ? await loadDeliveryOptions(fetch, freshRates) : { enabled: false, areas: [] };
+    setState((s) => ({ ...s, ...options, loaded: true }));
+    return options;
+  }, [active, freshRates]);
+
   useEffect(() => {
     if (!active) {
       setState((s) => ({ ...s, loaded: true }));
@@ -63,7 +69,7 @@ const useDelivery = (freshRates = false, active = true) => {
     await fetch("/api/delivery", { method: "DELETE" }).catch(() => {});
   }, []);
 
-  return { ...state, choose, clear, markUnavailable, updateAreas };
+  return { ...state, choose, clear, markUnavailable, refresh, updateAreas };
 };
 
 export default useDelivery;

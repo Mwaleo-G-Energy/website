@@ -49,7 +49,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
-    : delivery.loaded && deliveryFees.count > 0
+    : (!checkoutEnabled || delivery.loaded) && deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount;
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
@@ -109,6 +109,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
         window.location.assign("/cart");
         return;
       }
+      if (err instanceof DeliverySelectionError) void delivery.refresh();
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Something went wrong during checkout. Please try again.");

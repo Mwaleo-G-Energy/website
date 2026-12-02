@@ -52,4 +52,13 @@ describe("useDelivery", () => {
     expect(current?.enabled).toBe(true);
     expect(current?.areas).toEqual([{ id: "area-1" }]);
   });
+
+  it("refreshes rates after a checkout lookup recovers", async () => {
+    await act(async () => root.render(<Harness active />));
+    loadDeliveryOptions.mockResolvedValueOnce({ enabled: true, areas: [{ id: "area-2" }] });
+    await act(async () => { await current?.refresh(); });
+    expect(current?.loaded).toBe(true);
+    expect(current?.enabled).toBe(true);
+    expect(current?.areas).toEqual([{ id: "area-2" }]);
+  });
 });

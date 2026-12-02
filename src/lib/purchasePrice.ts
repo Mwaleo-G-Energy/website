@@ -104,7 +104,7 @@ export function cartHasPrices(lines: CartLine[]): boolean {
 
 export function cartDeliveryFeeSummary(lines: CartLine[]): { count: number; amount: number | null; quantityValid: boolean } {
   const fees = lines.filter(isDeliveryLine);
-  const amounts = fees.map(line => moneyAmount(line.price?.amount));
+  const amounts = fees.map(line => line.priceUndetermined ? null : moneyAmount(line.price?.amount));
   const quantities = fees.map(line => line.quantity);
   const quantityValid = quantities.every(quantity => quantity === 1);
   if (amounts.some(amount => amount === null) || quantities.some(quantity => !Number.isInteger(quantity) || (quantity ?? 0) < 1)) {

@@ -111,6 +111,13 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("uses a merchandise-only subtotal immediately in quote-only mode", () => {
+    state.delivery = { enabled: false, loaded: false, unavailable: false };
+    const html = render();
+    expect(html).toContain("Subtotal</span><span>KES 3,500");
+    expect(html).not.toContain("KES 3,950");
+  });
+
   it("does not include a malformed saved delivery fee in the quote subtotal", () => {
     state.cart = {
       lineItems: [product, { ...fee, price: { amount: "unknown", formattedAmount: "" } }],
