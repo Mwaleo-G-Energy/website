@@ -65,7 +65,7 @@ const CartPage = () => {
   const productsSubtotal = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
   const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote";
   const displayedSubtotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.loaded && deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote"
+    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote"
     : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.

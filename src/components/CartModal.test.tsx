@@ -107,6 +107,13 @@ describe("CartModal", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Checkout/);
   });
 
+  it("asks for a current delivery area when a saved area has retired", () => {
+    state.delivery = { enabled: true, loaded: true, unavailable: false, areas: [{ id: "r2", place: "Runda", road: "", price: 600 }] };
+    const html = render(true);
+    expect(html).toContain("Choose a current delivery area on the cart page.");
+    expect(html).not.toContain("Saved delivery fees will be removed before checkout.");
+  });
+
   it("subtracts the full saved fee quantity and flags repeated fees for review", () => {
     state.delivery = { enabled: false, loaded: true, unavailable: false };
     const repeatedFee = { ...fee, quantity: 2 };

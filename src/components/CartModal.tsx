@@ -263,7 +263,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                 </>
               ) : (
                 <p className="text-xs text-gray-400">
-                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
+                  {!checkoutEnabled ? "Confirm delivery details with your quote." : !delivery.loaded ? "Checking delivery options." : delivery.enabled && retiredArea && !delivery.unavailable ? "Choose a current delivery area on the cart page." : delivery.enabled && !retiredArea ? "Delivery fee is added on the cart page." : deliveryLines.length > 0 && !invalidDeliveryFee ? "Saved delivery fees will be removed before checkout." : "Shipping and taxes calculated at checkout."}
                 </p>
               )}
 
