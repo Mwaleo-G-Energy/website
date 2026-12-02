@@ -193,6 +193,10 @@ const isModelDateAttribute = (prefix: string): boolean => {
 const isFelicityModelPrefix = (prefix: string): boolean =>
   /(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:p\d+g\d+)?(?:-[a-z0-9]+)?$/i.test(prefix);
 
+const isDatedProductPrefix = (prefix: string): boolean =>
+  isFelicityModelPrefix(prefix) || isModelDateAttribute(prefix)
+  || /(?:^|[._/-])solar[-_]kit-\d+(?:\.\d+)?kw$/i.test(prefix);
+
 const hasUnsafeModelDateContext = (value: string): boolean =>
   hasPhoneContextLabel(value)
   || /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
@@ -435,7 +439,18 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!date) return;
       const dateDigits = parts.slice(index, date.endIndex).join("").replace(/\D/g, "").length;
       const suffix = parts[date.endIndex] ?? "";
-      if (!/^\d{1,3}$/.test(suffix) || dateDigits + suffix.length < 9) return;
+      let firstNumericPrefix = index;
+      let prefixDigits = 0;
+      while (/^\d+$/.test(parts[firstNumericPrefix - 1] ?? "")) {
+        firstNumericPrefix -= 1;
+        prefixDigits += parts[firstNumericPrefix].length;
+      }
+      const precedingPath = parts.slice(0, index).join("/");
+      const previousSegmentIndex = decodedPathParts[index]?.segmentIndex ?? 0;
+      const priorPhoneRedacted = safeSegments[previousSegmentIndex - 1] === ":redacted";
+      const numberLikeDatePrefix = prefixDigits > 0 && prefixDigits + dateDigits >= 9
+        && !priorPhoneRedacted && !isDatedProductPrefix(precedingPath);
+      if (!numberLikeDatePrefix && (!/^\d{1,3}$/.test(suffix) || dateDigits + suffix.length < 9)) return;
       const archiveMatch = /^\/archive\/(\d{4})\/(\d{2})\/(\d{2})\/\d{1,3}(?:\/|$)/i.exec(pathnameForPrivacyCheck);
       const [year, month, day] = date.date;
       const now = new Date();
@@ -446,7 +461,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         && archiveMatch && Number(archiveMatch[1]) === year
         && Number(archiveMatch[2]) === month && Number(archiveMatch[3]) === day && archiveIsPast);
       if (isAllowedArchiveDate) return;
-      for (let partIndex = index; partIndex <= date.endIndex; partIndex += 1) {
+      for (let partIndex = firstNumericPrefix; partIndex <= (numberLikeDatePrefix ? date.endIndex - 1 : date.endIndex); partIndex += 1) {
         const segmentIndex = decodedPathParts[partIndex]?.segmentIndex;
         if (segmentIndex === undefined) continue;
         safeSegments[segmentIndex] = ":redacted";
@@ -485,8 +500,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         last = monthDay ? index + 2 : index + 3;
       }
       if (!dateParts || !isCalendarDate(...dateParts)) return;
-      if (isFelicityModelPrefix(prefix.replace(/[-/]+$/, ""))) return;
-      if (isModelDateAttribute(prefix.replace(/[-/]+$/, ""))) return;
+      if (isDatedProductPrefix(prefix.replace(/[-/]+$/, ""))) return;
       if (!labelContext && prefix.replace(/\D/g, "").length === 0) return;
       while (last < decodedPathParts.length && (!decodedPathParts[last].part || /\d/.test(decodedPathParts[last].part)
         || /^[^A-Za-z0-9]*$/.test(decodedPathParts[last].part))) last += 1;

@@ -445,6 +445,8 @@ describe("sanitizePageUrl", () => {
     ["/shop/0-1926-06/15/55", "/shop/:redacted"],
     ["/shop/0-19260615/55", "/shop/:redacted"],
     ["/shop/0-1926/06-15/55", "/shop/:redacted"],
+    ["/shop/32/1998/03/12", "/shop/:redacted"],
+    ["/shop/256/2026/12/01", "/shop/:redacted"],
     ["/shop/0700000001/345678/90", "/shop/:redacted"],
     ["/shop/0700000001/290/22123", "/shop/:redacted"],
     ["/shop/2071/01/23/4", "/shop/:redacted"],
@@ -468,6 +470,8 @@ describe("sanitizePageUrl", () => {
   });
 
   it("keeps dated product slugs with non-phone specs", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/solar-kit-5kW-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01"))
       .toBe("https://www.mwaleogreenenergy.co.ke/product/lithium-battery+48-2026-12-01");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/product/lithium-battery-48v-2026/12/02"))
