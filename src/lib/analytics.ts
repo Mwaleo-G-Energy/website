@@ -38,10 +38,21 @@ const containsPhoneNumber = (value: string): boolean => {
   return /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/.test(withoutDates);
 };
 
-const decodePathSegment = (value: string): string => value.replace(/(?:%[\da-f]{2})+/gi, encoded => {
-  const bytes = encoded.match(/[\da-f]{2}/gi)?.map(byte => Number.parseInt(byte, 16)) ?? [];
-  return new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(new Uint8Array(bytes));
-});
+const decodePathSegment = (value: string): string => {
+  const decodePercentRuns = (input: string): string => input.replace(/(?:%[\da-f]{2})+/gi, encoded => {
+    const bytes = encoded.match(/[\da-f]{2}/gi)?.map(byte => Number.parseInt(byte, 16)) ?? [];
+    return new TextDecoder("utf-8", { fatal: false, ignoreBOM: true }).decode(new Uint8Array(bytes));
+  });
+  return decodePercentRuns(decodePercentRuns(value)).replace(/[\u2010-\u2015\u2212\ufe63\uff0d]/g, "-");
+};
+
+const maskCalendarDates = (value: string): string =>
+  value.replace(/(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g, candidate => {
+    const parts = candidate.includes("-") || candidate.includes("/")
+      ? candidate.split(/[-/]/).map(Number)
+      : [Number(candidate.slice(0, 4)), Number(candidate.slice(4, 6)), Number(candidate.slice(6, 8))];
+    return parts.length === 3 && isCalendarDate(parts[0], parts[1], parts[2]) ? " ".repeat(candidate.length) : candidate;
+  });
 
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
@@ -78,7 +89,7 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const safeSegments = decodedSegments.map((segment, index) =>
       /@/.test(segment) || containsPhoneNumber(segment) ? ":redacted" : pathSegments[index]
     );
-    const pathnameForPrivacyCheck = decodedSegments.join("/");
+    const pathnameForPrivacyCheck = maskCalendarDates(decodedSegments.join("/"));
     const phonePattern = /(?<!\d)\d(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,}(?!\d)/g;
     let match: RegExpExecArray | null;
     while ((match = phonePattern.exec(pathnameForPrivacyCheck)) !== null) {
