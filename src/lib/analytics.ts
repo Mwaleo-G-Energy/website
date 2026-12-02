@@ -53,7 +53,7 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const year = Number(dateSuffix[1]);
     const month = Number(dateSuffix[2]);
     const day = Number(dateSuffix[3]);
-    const precedingSegment = value.slice(0, dateSuffix.index).split("/").at(-1) ?? "";
+    const precedingSegment = value.slice(0, dateSuffix.index).replace(/\/$/, "").split("/").at(-1) ?? "";
     if (/^\d+$/.test(precedingSegment) || /^(?:call|phone|tel|telephone|whatsapp|contact)$/i.test(precedingSegment)) continue;
     if (isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
       && end <= dateSuffix.index + dateSuffix[0].length) return true;
@@ -120,7 +120,9 @@ const unprefixedInternationalCountryCodeMinimumLengths = new Map([
 
 const isModelDateAttribute = (prefix: string): boolean => {
   const match = /([A-Za-z0-9]+)\+(\d{1,3})$/.exec(prefix);
-  return Boolean(match && !/^(?:call|phone|tel|telephone|whatsapp|contact|wa)$/i.test(match[1]));
+  const beforePlus = prefix.slice(0, prefix.lastIndexOf("+"));
+  const phoneLabel = /(?:^|[^A-Za-z0-9])(?:call|tel|phone|whatsapp|contact|wa)/i.test(beforePlus);
+  return Boolean(match && !phoneLabel);
 };
 
 const isModelDateSegment = (value: string): boolean => {
@@ -134,7 +136,9 @@ const beginsWithInternationalCountryCode = (value: string): boolean => {
   const separators = String.raw`[^A-Za-z0-9]*`;
   const digits = value.replace(/\D/g, "").length;
   return digits <= 15 && Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
-    digits >= minimumLength && new RegExp(String.raw`^${code.split("").join(separators)}${separators}\d`).test(value));
+    digits >= minimumLength
+      && (code !== "1" || /^1[2-9]\d{2}[2-9]/.test(value.replace(/\D/g, "")))
+      && new RegExp(String.raw`^${code.split("").join(separators)}${separators}\d`).test(value));
 };
 
 const containsInternationalPhoneNumber = (value: string): boolean =>
@@ -307,7 +311,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
         || !/^\d{1,3}$/.test(suffix ?? "")
         || !isCalendarDate(Number(year), Number(month), Number(day))) return;
       const preceding = decodedPathParts[index - 1]?.part ?? "";
-      const hasPhoneContext = /(?:^|[-_])(?:call|phone|tel|telephone|whatsapp|contact)(?:$|[-_])/i.test(preceding);
+      const precedingContext = decodedPathParts.slice(Math.max(0, index - 3), index).map(({ part }) => part).join("/");
+      const hasPhoneContext = /(?:^|[^A-Za-z0-9])(?:call|phone|tel|telephone|whatsapp|contact|wa)(?=$|[^A-Za-z0-9])/i.test(precedingContext);
       const hasNumericPrefix = /^\d+$/.test(preceding);
       if (!hasPhoneContext && !hasNumericPrefix) return;
       const first = hasPhoneContext ? index : index - 1;
