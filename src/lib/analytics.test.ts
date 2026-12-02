@@ -34,7 +34,7 @@ describe("campaignParamsFromSearch", () => {
     expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({ campaign_name: campaign });
   });
 
-  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717~338~060", "0717–338–060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060"]) (
+  it.each(["call-0717338060", "wa-254717338060-promo", "0717/338/060", "0717_338_060", "0717,338,060", "0717:338:060", "0717~338~060", "0717–338–060", "0717-33-80-60", "07173380-60", "2547-17-33-8060", "winter-2026-12-01-0717-338-060", "07!00!000!001", "07📞00📞000📞001", "33\\1998/03/12\\3"]) (
     "drops a phone number embedded in campaign text: %s",
     (campaign) => {
       expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
@@ -189,11 +189,21 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
+  it("keeps a product slug with a plus sign and a calendar date", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/battery+2026-12-01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/battery+2026-12-01");
+  });
+
   it.each([
     "/49/2026/12/01/23",
     "/phone1+49/2031/01/23/4",
     "/2%2B49/2026/12/01/23",
   ])("redacts date-shaped German phone numbers split across path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each(["/3/3/1998/03/12/3", "/4/9/2026/12/01/23"])("redacts country codes split across path segments: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });

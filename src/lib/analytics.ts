@@ -83,7 +83,7 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
-  const internationalPhonePattern = /(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|(?<!\d)00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
+  const internationalPhonePattern = /(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|(?<!\d)00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){8,14}(?!\d)/g;
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
   while ((match = internationalPhonePattern.exec(value)) !== null) {
@@ -102,7 +102,7 @@ const beginsWithInternationalCountryCode = (value: string): boolean => {
   const separators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
   const digits = value.replace(/\D/g, "").length;
   return digits <= 15 && Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
-    digits >= minimumLength && new RegExp(String.raw`^${code}${separators}\d`).test(value));
+    digits >= minimumLength && new RegExp(String.raw`^${code.split("").join(separators)}${separators}\d`).test(value));
 };
 
 const containsInternationalPhoneNumber = (value: string): boolean =>
@@ -181,8 +181,9 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const decoded = decodePathSegment(value);
   if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  return cleaned && !containsPhoneNumber(decoded) && !containsKenyanPhoneNumber(decoded)
-    && !containsInternationalPhoneNumber(decoded) ? cleaned : undefined;
+  const containsPrivateNumber = (candidate: string): boolean =>
+    containsPhoneNumber(candidate) || containsKenyanPhoneNumber(candidate) || containsInternationalPhoneNumber(candidate);
+  return cleaned && !containsPrivateNumber(decoded) && !containsPrivateNumber(cleaned) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
