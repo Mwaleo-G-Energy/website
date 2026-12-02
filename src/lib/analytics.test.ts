@@ -80,6 +80,11 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter");
   });
 
+  it("drops phone numbers embedded across date-shaped campaign and click-ID values", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=07-20010123&gclid=07-20010123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
   it("drops phone-shaped values from price filter URLs", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?min=0717%20338%20060&max=254717338060"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
@@ -163,6 +168,11 @@ describe("sanitizePageUrl", () => {
   it("redacts every overlapping candidate around a date-shaped phone suffix", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/02/07/2001/01/23"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("redacts a phone beginning inside a date-shaped path segment", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/2026/07/20/000/001"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/2026/:redacted");
   });
 
   it("keeps a date-shaped suffix intact until the full adjacent phone is checked", () => {

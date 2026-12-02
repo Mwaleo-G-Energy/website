@@ -52,7 +52,7 @@ const overlapsKenyanPhoneNumber = (value: string, start: number, end: number): b
   while ((match = kenyanPhonePattern.exec(value)) !== null) {
     const matchEnd = match.index + match[0].length;
     kenyanPhonePattern.lastIndex = match.index + 1;
-    if (match.index <= start && matchEnd > start) return true;
+    if (match.index < end && matchEnd > start) return true;
   }
   return false;
 };
@@ -90,7 +90,7 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
 const cleanCampaignValue = (value: string | null): string | undefined => {
   if (!value || value.length > 100 || /@|https?:/i.test(value)) return undefined;
   const cleaned = value.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  return cleaned && !containsPhoneNumber(cleaned) ? cleaned : undefined;
+  return cleaned && !containsPhoneNumber(cleaned) && !containsKenyanPhoneNumber(cleaned) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
@@ -111,11 +111,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     const pathSegments = url.pathname.split("/");
     const orderIdPresent = /^\/orders\/[^/]+(?=\/|$)/i.test(url.pathname);
     const decodedSegments = pathSegments.map(decodePathSegment);
-    const safeSegments = decodedSegments.map((segment, index) =>
-      /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
-        || containsKenyanPhoneNumber(maskCalendarDates(segment)) ? ":redacted" : pathSegments[index]
-    );
-    const pathnameForPrivacyCheck = maskCalendarDates(decodedSegments.join("/"));
+    const decodedPath = decodedSegments.join("/");
+    const knownReleaseDatePath = /^\/archive\/(?:release-\d{4}-\d{2}-\d{2}(?:[-/]\d+)?|releases\/\d{4}\/\d{2}\/\d{2}\/\d{6})$/i.test(decodedPath);
+    const safeSegments = decodedSegments.map((segment, index) => {
+      const privateSegment = /@/.test(segment) || containsPhoneNumber(maskCalendarDates(segment))
+        || containsKenyanPhoneNumber(maskCalendarDates(segment));
+      return !knownReleaseDatePath && privateSegment ? ":redacted" : pathSegments[index];
+    });
+    const pathnameForPrivacyCheck = knownReleaseDatePath ? "" : decodedPath;
     const phonePattern = kenyanPhonePattern;
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -143,7 +146,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     if (campaigns.campaign_name) query.set("utm_campaign", campaigns.campaign_name);
     for (const key of ["gclid", "gbraid", "wbraid", "srsltid"] as const) {
       const clickId = url.searchParams.get(key);
-      if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId) && !containsPhoneNumber(clickId)) query.set(key, clickId);
+      if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId)
+        && !containsPhoneNumber(clickId) && !containsKenyanPhoneNumber(clickId)) query.set(key, clickId);
     }
     if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
       const search = url.searchParams;
