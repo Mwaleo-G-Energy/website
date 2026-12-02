@@ -99,7 +99,7 @@ export const feeToRefresh = (
   return charged !== expected ? area : null;
 };
 
-export const formatKes = (n: number): string => `KES ${n.toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
+export const formatKes = (n: number): string => `KES ${n.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
 
 const toTitleCase = (s: string) => s.toLowerCase().replace(/(^|[\s(-])([a-z])/g, (_, p, c) => p + c.toUpperCase());
 

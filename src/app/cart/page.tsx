@@ -72,7 +72,7 @@ const CartPage = () => {
   const retiredArea = Boolean(deliveryLine) && delivery.enabled
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
   const displayedTotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00"
+    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine) ? productsSubtotal : cart.subtotal?.formattedAmount) ?? (deliveryLine ? "Confirm with your quote" : "KES 0.00")
     : "Confirm with your quote";
   const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
   const holdCheckout = !delivery.loaded || areaRequired || (delivery.enabled && invalidDeliveryFee);

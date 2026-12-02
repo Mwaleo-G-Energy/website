@@ -259,12 +259,6 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
-              {checkoutEnabled && !delivery.enabled && invalidDeliveryFee && (
-                <p role="status" className="text-xs text-gray-600">
-                  Saved delivery lines will be removed before checkout.
-                </p>
-              )}
-
               <div className="flex gap-3">
                 <button
                   onClick={handleViewCart}

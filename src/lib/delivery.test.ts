@@ -119,8 +119,9 @@ describe("delivery cart line", () => {
 });
 
 describe("formatKes", () => {
-  it("writes whole shillings with thousands commas", () => {
+  it("writes shillings with thousands commas and keeps fractional amounts", () => {
     expect(formatKes(1250)).toBe("KES 1,250");
+    expect(formatKes(3500.49)).toBe("KES 3,500.49");
     expect(formatKes(0)).toBe("KES 0");
   });
 });

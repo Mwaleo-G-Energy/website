@@ -75,10 +75,20 @@ describe("Cart page when delivery fees are off", () => {
     };
     const html = renderEnabled();
     expect(html).toContain("Confirm with your quote");
+    expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
     expect(html).not.toContain("KES 300");
     expect(html).not.toContain("KES NaN");
     expect(html).not.toContain("KES -150");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
+  it("preserves fractional product totals when removing a stale delivery fee", () => {
+    store.cart = {
+      lineItems: [{ ...product, price: { amount: "3500.49", formattedAmount: "KES 3,500.49" } }, delivery],
+      subtotal: { amount: "3950.49", formattedAmount: "KES 3,950.49" },
+    };
+    const html = renderEnabled();
+    expect(html).toMatch(/Total<\/span><span>KES 3,500\.49/);
   });
 
 });
