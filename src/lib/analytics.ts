@@ -83,7 +83,7 @@ const findPhoneNumberRanges = (value: string): Array<[number, number]> => {
 const containsPhoneNumber = (value: string): boolean => findPhoneNumberRanges(value).length > 0;
 
 const findInternationalPhoneRanges = (value: string): Array<[number, number]> => {
-  const internationalPhonePattern = /(?<!\d)(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
+  const internationalPhonePattern = /(?:\+[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d|(?<!\d)00[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*[1-9])(?:[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*\d){7,14}(?!\d)/g;
   const ranges: Array<[number, number]> = [];
   let match: RegExpExecArray | null;
   while ((match = internationalPhonePattern.exec(value)) !== null) {
@@ -95,15 +95,19 @@ const findInternationalPhoneRanges = (value: string): Array<[number, number]> =>
 
 const unprefixedInternationalCountryCodeMinimumLengths = new Map([
   ["27", 11], ["30", 11], ["31", 11], ["32", 11], ["33", 11], ["34", 11], ["36", 11], ["39", 11], ["44", 12],
-  ["81", 11], ["82", 11], ["84", 11], ["86", 11], ["90", 11], ["91", 11], ["92", 11], ["93", 11], ["94", 11], ["95", 11], ["98", 11],
+  ["49", 11], ["81", 11], ["82", 11], ["84", 11], ["86", 11], ["90", 11], ["91", 11], ["92", 11], ["93", 11], ["94", 11], ["95", 11], ["98", 11],
 ]);
 
 const beginsWithInternationalCountryCode = (value: string): boolean => {
   const separators = String.raw`[\s()+./,_:;|*\u00a0\u2000-\u200a\u202f\u2010-\u2015-]*`;
   const digits = value.replace(/\D/g, "").length;
-  return Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
+  return digits <= 15 && Array.from(unprefixedInternationalCountryCodeMinimumLengths).some(([code, minimumLength]) =>
     digits >= minimumLength && new RegExp(String.raw`^${code}${separators}\d`).test(value));
 };
+
+const containsInternationalPhoneNumber = (value: string): boolean =>
+  findInternationalPhoneRanges(value).length > 0 || findRawPhoneNumberRanges(value).some(([start, end]) =>
+    beginsWithInternationalCountryCode(value.slice(start, end)));
 
 const beginsWithKenyanInternationalPrefix = (value: string): boolean => {
   const digits = value.replace(/\D/g, "");
@@ -177,7 +181,8 @@ const cleanCampaignValue = (value: string | null): string | undefined => {
   const decoded = decodePathSegment(value);
   if (hasRemainingPercentEncoding(decoded) || /@|https?:/i.test(decoded)) return undefined;
   const cleaned = decoded.trim().replace(/[^\w .-]/g, "").replace(/\s+/g, " ");
-  return cleaned && !containsPhoneNumber(cleaned) && !containsKenyanPhoneNumber(cleaned) ? cleaned : undefined;
+  return cleaned && !containsPhoneNumber(decoded) && !containsKenyanPhoneNumber(decoded)
+    && !containsInternationalPhoneNumber(decoded) ? cleaned : undefined;
 };
 
 export const campaignParamsFromSearch = (search: string): CampaignParams => {
@@ -269,7 +274,8 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
     for (const key of ["gclid", "gbraid", "wbraid", "srsltid"] as const) {
       const clickId = url.searchParams.get(key);
       if (clickId && clickId.length <= 200 && /^[\w-]+$/.test(clickId)
-        && !containsPhoneNumber(clickId) && !containsKenyanPhoneNumber(clickId)) query.set(key, clickId);
+        && !containsPhoneNumber(clickId) && !containsKenyanPhoneNumber(clickId)
+        && !containsInternationalPhoneNumber(clickId)) query.set(key, clickId);
     }
     if (url.pathname === "/" || url.pathname === "/shop" || url.pathname.startsWith("/shop/")) {
       const search = url.searchParams;

@@ -91,6 +91,11 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/product/inverter");
   });
 
+  it("drops international phone numbers hidden by date-shaped attribution values", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=%2B33-19980312-3&gclid=33-19980312-3"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
   it("drops phone numbers embedded across date-shaped campaign and click-ID values", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?utm_campaign=07-20010123&gclid=07-20010123"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
@@ -182,6 +187,20 @@ describe("sanitizePageUrl", () => {
   ])("redacts an explicit international phone even when its digits resemble a date: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
+    "/49/2026/12/01/23",
+    "/phone1+49/2031/01/23/4",
+    "/2%2B49/2026/12/01/23",
+  ])("redacts date-shaped German phone numbers split across path segments: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it("preserves a calendar date after a non-phone numeric route", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/44/999/9999/2026/12/01"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted/2026/12/01");
   });
 
   it("keeps a bare slash-separated calendar date in a path", () => {
