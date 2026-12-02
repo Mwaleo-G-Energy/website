@@ -361,6 +361,14 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
+    "/archive/2071/01/23/4",
+    "/shop/archive/2071/01/23/4",
+  ])("redacts future or nested archive-shaped phone paths: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
+      .toContain(":redacted");
+  });
+
+  it.each([
     ["/call/phone/2026/12/01/2", "/call/phone/:redacted"],
     ["/shop/1/2026/12/01/23", "/shop/:redacted"],
     ["/shop/phone%2F2026/12/01/2", "/shop/:redacted"],
@@ -414,6 +422,9 @@ describe("sanitizePageUrl", () => {
     ["/shop/phone=1998-03/12/2", "/shop/:redacted"],
     ["/shop/phone%281998/03/12/2", "/shop/:redacted"],
     ["/shop/phone_1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone%20number%3D1998/03/12/2", "/shop/:redacted"],
+    ["/shop/telephone%20number%3D1998/03/12/2", "/shop/:redacted"],
+    ["/shop/phone-number=1998-03-12/;/2", "/shop/:redacted"],
     ["/shop/mobile_number=1998/03/12/2", "/shop/:redacted"],
     ["/shop/mobile-number/1998/03/12/2", "/shop/mobile-number/:redacted"],
     ["/shop/mobile-number/2026/12/01/23", "/shop/mobile-number/:redacted"],

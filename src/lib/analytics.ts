@@ -112,7 +112,12 @@ const matchesOnlyCalendarDate = (value: string, start: number, end: number): boo
     const precedingSegment = value.slice(0, dateSuffix.index).replace(/\/$/, "").split("/").at(-1) ?? "";
     if (/^\d+$/.test(precedingSegment) || hasPhoneContextLabel(precedingSegment)) continue;
     const routeDigits = dateSuffix[0].replace(/\D/g, "").length;
-    const archiveDate = /(?:^|\/)archive(?:\/|$)/i.test(value);
+    const now = new Date();
+    const archiveDateIsPast = year < now.getUTCFullYear()
+      || year === now.getUTCFullYear() && (month < now.getUTCMonth() + 1
+        || month === now.getUTCMonth() + 1 && day <= now.getUTCDate());
+    const archiveDate = /^\/archive(?:\/|$)/i.test(value) && archiveDateIsPast
+      && !hasPhoneContextLabel(value.slice(0, dateSuffix.index));
     if ((routeDigits < 9 || archiveDate) && isCalendarDate(year, month, day) && start >= dateSuffix.index && start < dateSuffix.index + 4
       && end <= dateSuffix.index + dateSuffix[0].length) return true;
   }
@@ -189,9 +194,9 @@ const hasUnsafeModelDateContext = (value: string): boolean =>
   || /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
 
 const phoneContextLabels = new Set([
-  "call", "call-me", "call.me", "callback", "callus", "call_number", "phone", "phone-number", "phone_number",
-  "tel", "telephone", "telephone-number", "telephone_number", "mobile", "mobile-number", "mobile_number", "sms", "whatsapp", "whatsapp-number", "whatsapp_number",
-  "contact", "contact-number", "contact_number", "contact-us", "wa", "wa.me",
+  "call", "call-me", "call.me", "callback", "callus", "call_number", "call number", "phone", "phone-number", "phone_number", "phone number",
+  "tel", "telephone", "telephone-number", "telephone_number", "telephone number", "mobile", "mobile-number", "mobile_number", "mobile number", "sms", "whatsapp", "whatsapp-number", "whatsapp_number", "whatsapp number",
+  "contact", "contact-number", "contact_number", "contact number", "contact-us", "wa", "wa.me",
 ]);
 
 const hasPhoneContextLabel = (value: string): boolean => Array.from(phoneContextLabels).some((label) => {
@@ -346,7 +351,6 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       return privateSegment ? ":redacted" : pathSegments[index];
     });
     const pathnameForPrivacyCheck = decodedSegments.join("/");
-    const crossSegmentKenyanRanges: Array<[number, number]> = [];
     const phonePattern = kenyanPhonePattern;
     phonePattern.lastIndex = 0;
     let match: RegExpExecArray | null;
@@ -356,7 +360,6 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!match[0].includes("/")) continue;
       const matchStart = match.index;
       const matchEnd = matchStart + match[0].length;
-      crossSegmentKenyanRanges.push([matchStart, matchEnd]);
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;
@@ -416,10 +419,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       let prefix = "";
       let dateParts: [number, number, number] | undefined;
       let last = index + 1;
+      const separatedDate = /^(.*?)(\d{4})[-/](\d{2})[-/](\d{2})/.exec(part);
       const compact = /^(.*?)(\d{8})/.exec(part);
       const yearMonth = /^(.*?)(\d{4})[-/](\d{2})$/.exec(part);
       const year = /^(.*?)(\d{4})$/.exec(part);
-      if (compact) {
+      if (separatedDate) {
+        prefix = separatedDate[1];
+        dateParts = [Number(separatedDate[2]), Number(separatedDate[3]), Number(separatedDate[4])];
+      } else if (compact) {
         prefix = compact[1];
         const digits = compact[2];
         dateParts = [Number(digits.slice(0, 4)), Number(digits.slice(4, 6)), Number(digits.slice(6, 8))];
