@@ -25,6 +25,8 @@ describe("the hook that keeps the delivery fee in step with the basket", () => {
     expect(deliveryAreaToSync(true, false, true, lines, [area])).toBeNull();
     expect(deliveryAreaToSync(true, true, false, lines, [area])).toBeNull();
     expect(deliveryAreaToSync(true, true, true, lines, [area])).toEqual(area);
+    expect(deliveryAreaToSync(true, true, true, [...lines, { ...lines[0] }], [area])).toBeNull();
+    expect(deliveryAreaToSync(true, true, true, lines, [area], true)).toBeNull();
   });
 
   it("is used by both the cart page and the cart pop-up, since either can start a checkout", () => {

@@ -58,6 +58,28 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
+  it("keeps the saved total visible while delivery settings load", () => {
+    store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
+    const html = renderEnabled();
+    expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>KES 3,950/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,950/);
+    expect(html).toContain("Checking delivery options");
+    expect(html).not.toContain("Will be removed before checkout");
+  });
+
+  it("keeps a saved delivery fee in the total while Wix omits subtotal", () => {
+    store.delivery = { enabled: true, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery] };
+    expect(renderEnabled()).toMatch(/Total<\/span><span>KES 3,950/);
+  });
+
+  it("formats Wix numeric subtotal while delivery settings load", () => {
+    store.delivery = { enabled: true, areas: [], loaded: false, unavailable: false };
+    store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950" } };
+    expect(renderEnabled()).toMatch(/Total<\/span><span>KES 3,950/);
+  });
+
   it("does not let a stale malformed delivery fee block checkout when fees are off", () => {
     store.cart = {
       lineItems: [product, { ...delivery, price: { amount: "unknown", formattedAmount: "" } }],
@@ -74,10 +96,21 @@ describe("Cart page when delivery fees are off", () => {
       subtotal: { amount: "300", formattedAmount: "KES 300" },
     };
     const html = renderEnabled();
-    expect(html).toContain("KES 300");
+    expect(html).toMatch(/Products subtotal<\/span><span[^>]*>KES 3,500/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,500/);
+    expect(html).not.toContain("KES 300");
     expect(html).not.toContain("KES NaN");
     expect(html).not.toContain("KES -150");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
+  it("preserves fractional product totals when removing a stale delivery fee", () => {
+    store.cart = {
+      lineItems: [{ ...product, price: { amount: "3500.49", formattedAmount: "KES 3,500.49" } }, delivery],
+      subtotal: { amount: "3950.49", formattedAmount: "KES 3,950.49" },
+    };
+    const html = renderEnabled();
+    expect(html).toMatch(/Total<\/span><span>KES 3,500\.49/);
   });
 
 });
@@ -107,12 +140,28 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("Choose a delivery area to continue.");
   });
 
+  it("lets duplicate saved delivery fees reach fresh checkout validation", () => {
+    const secondFee = { ...delivery, _id: "d2", productName: { original: "Delivery: Runda" } };
+    store.cart = { lineItems: [product, delivery, secondFee], subtotal: { amount: "4400", formattedAmount: "KES 4,400" } };
+    const html = renderEnabled();
+    expect(html).not.toContain("Choose a current delivery area to continue.");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+  });
+
   it("keeps enabled checkout open when delivery could not be added", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = renderEnabled();
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
     expect(html).toContain("Request a quote on WhatsApp.");
     expect(html).toContain('href="https://wa.me/254717338060?text=');
+  });
+
+  it("includes a valid saved fee in the total when Wix omits subtotal and delivery is unavailable", () => {
+    store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
+    store.cart = { lineItems: [product, delivery] };
+    const html = renderEnabled();
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>KES 450/);
+    expect(html).toMatch(/Total<\/span><span>KES 3,950/);
   });
 
   it("keeps quote requests available while delivery settings are loading", () => {
@@ -139,6 +188,31 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).toContain("KES 3,500");
     expect(html).not.toContain("KES 3,950");
     expect(html).toContain("Request a quote on WhatsApp");
+  });
+
+  it("subtracts every saved delivery line from the quote merchandise subtotal", () => {
+    const secondDelivery = { ...delivery, _id: "d2", productName: { original: "Delivery: Runda" }, price: { amount: "300", formattedAmount: "KES 300" } };
+    store.cart = {
+      lineItems: [product, delivery, secondDelivery],
+      subtotal: { amount: "4250", formattedAmount: "KES 4,250" },
+    };
+    const html = render();
+    expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>KES 3,500/);
+    expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm with your quote/);
+    expect(html).not.toContain("KES 4,250");
+  });
+
+  it("shows the goods total and marks saved delivery fees for removal when checkout has no delivery rates", () => {
+    store.delivery = { enabled: false, areas: [], loaded: true, unavailable: false };
+    store.cart = {
+      lineItems: [product, delivery],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = renderEnabled();
+    expect(html).toMatch(/Products subtotal<\/span><span[^>]*>KES 3,500/);
+    expect(html).toContain("Will be removed before checkout");
+    expect(html).toMatch(/Total<\/span><span>KES 3,500/);
+    expect(html).not.toContain("KES 3,950");
   });
 
   it("does not include a malformed saved delivery fee in quote totals", () => {
@@ -208,13 +282,18 @@ describe("Cart page when delivery fees are on", () => {
     store.delivery.areas = areas;
     const html = renderEnabled();
     expect(html).toContain("Confirm delivery");
-    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toContain("Delivery fee will be checked before checkout.");
     expect(html).toContain("Request a quote on WhatsApp.");
     expect(html).toContain("wa.me/254717338060");
     expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>Confirm with your quote/);
     expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
+    expect(html).toMatch(/<button[^>]*>Proceed to Checkout/);
     expect(html).not.toContain("KES 3,950");
+  });
+
+  it("does not treat a hidden invalid delivery fee as approved for checkout", () => {
+    const source = readFileSync("src/app/cart/page.tsx", "utf8");
+    expect(source).toContain("displayedFee: delivery.enabled && !retiredArea && !invalidDeliveryFee ? deliveryFee : null");
   });
 
   it("does not display a delivery fee or selected area price when that fee exceeds the total", () => {
@@ -222,7 +301,7 @@ describe("Cart page when delivery fees are on", () => {
     store.delivery.areas = areas;
     const html = renderEnabled();
     expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm delivery/);
-    expect(html).toContain("Delivery needs confirmation.");
+    expect(html).toContain("Delivery fee will be checked before checkout.");
     expect(html).not.toContain("KES 450");
   });
 

@@ -12,7 +12,7 @@ import useDelivery from "@/hooks/useDelivery";
 import useDeliveryFeeSync from "@/hooks/useDeliveryFeeSync";
 import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLine, isFreeDelivery, needsDeliveryArea } from "@/lib/delivery";
 import { SITE_URL } from "@/lib/site";
-import { cartHasPrices, cartLinePrice, cartQuoteHref, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, shouldClearDeliveryFee } from "@/lib/purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt, shouldClearDeliveryFee } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 
 const CartPage = () => {
@@ -21,11 +21,25 @@ const CartPage = () => {
   const { cart, isLoading, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [isCheckingOut, setIsCheckingOut] = useState(false);
   const delivery = useDelivery(true, checkoutEnabled);
+  const { loaded: deliveryLoaded, enabled: deliveryEnabled, areas: deliveryAreas, updateAreas } = delivery;
 
   useEffect(() => {
     getCart(wixClient);
   }, [wixClient, getCart]);
+
+  useEffect(() => {
+    if (!deliveryLoaded) return;
+    try {
+      if (window.sessionStorage.getItem("mwaleo.delivery-area-choice-required") === "true") {
+        window.sessionStorage.removeItem("mwaleo.delivery-area-choice-required");
+        if (deliveryEnabled) updateAreas(deliveryAreas);
+      }
+    } catch {
+      // A blocked session store should not stop cart checkout.
+    }
+  }, [deliveryLoaded, deliveryEnabled, deliveryAreas, updateAreas]);
 
   // The delivery fee is a line in the cart. It is shown as its own row, never as a product.
   const allLines = cart.lineItems ?? [];
@@ -36,17 +50,22 @@ const CartPage = () => {
   const quoteTarget = quoteUsesWhatsApp ? "_blank" : undefined;
   const quoteRel = quoteUsesWhatsApp ? "noopener noreferrer" : undefined;
   const quoteLabel = quoteUsesWhatsApp ? "Request a quote on WhatsApp" : "Contact us for a quote";
-  const deliveryLine = allLines.find(isDeliveryLine);
-  const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
-  const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = Boolean(deliveryLine)
-    && (deliveryFee === null || !Number.isFinite(total) || total < deliveryFee);
+  const deliveryLines = allLines.filter(isDeliveryLine);
+  const deliveryLine = deliveryLines[0];
+  const deliveryFees = cartDeliveryFeeSummary(allLines);
+  const reportedTotal = cart.subtotal?.amount == null ? null : Number(cart.subtotal.amount);
+  const invalidReportedTotal = cart.subtotal?.amount != null
+    && (reportedTotal === null || !Number.isFinite(reportedTotal) || (deliveryFees.amount !== null && reportedTotal < deliveryFees.amount));
+  const reportedTotalLabel = reportedTotal === null || invalidReportedTotal ? null : formatKes(reportedTotal);
+  const deliveryFee = deliveryLines.length === 1 ? deliveryFeeAmount(deliveryLine?.price?.amount) : null;
   const freeDelivery = isFreeDelivery(goodsTotal(products));
-  const productsSubtotal =
-    !invalidDeliveryFee && deliveryFee !== null ? formatKes(total - deliveryFee) : null;
-  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? "KES 0.00";
+  const merchandiseSubtotal = cartMerchandiseSubtotal(allLines, cart.subtotal?.amount);
+  const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
+    && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
+  const productsSubtotal = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
+  const quoteSubtotal = !pricedCart ? "Awaiting quote" : deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote";
   const displayedSubtotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.enabled ? productsSubtotal ?? cart.subtotal?.formattedAmount ?? "KES 0.00" : cart.subtotal?.formattedAmount ?? "KES 0.00"
+    ? !pricedCart ? "Awaiting quote" : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : delivery.loaded && deliveryLine ? productsSubtotal ?? "Confirm with your quote" : cart.subtotal?.formattedAmount ?? productsSubtotal ?? "Confirm with your quote"
     : quoteSubtotal;
 
   // Free delivery starts from a set amount of goods, so the fee is priced again when the basket crosses that line.
@@ -67,13 +86,30 @@ const CartPage = () => {
   }, [strandedFee, clear, getCart, wixClient]);
 
   const deliveryName = deliveryLine?.productName?.original;
-  const retiredArea = Boolean(deliveryLine) && delivery.enabled
+  const retiredArea = delivery.enabled && deliveryLines.length === 1
     && !delivery.areas.some((area) => deliveryLineName(area) === deliveryName);
+  const savedFeeTotal = merchandiseSubtotal !== null && deliveryFees.count === 1
+    && deliveryFees.amount !== null && !invalidDeliveryFee
+    ? formatKes(merchandiseSubtotal + deliveryFees.amount)
+    : null;
+  const calculatedTotal = merchandiseSubtotal !== null
+    ? delivery.enabled && delivery.loaded && deliveryFees.count === 1 && !retiredArea && !invalidDeliveryFee
+      ? deliveryFees.count === 1 && deliveryFees.amount !== null && !invalidDeliveryFee
+        ? formatKes(merchandiseSubtotal + deliveryFees.amount)
+        : null
+      : !delivery.loaded ? savedFeeTotal ?? productsSubtotal
+        : delivery.enabled && !delivery.unavailable ? null : productsSubtotal
+    : null;
+  const knownCartTotal = cart.subtotal?.formattedAmount ?? reportedTotalLabel ?? calculatedTotal;
   const displayedTotal = checkoutEnabled
-    ? !pricedCart ? "Awaiting quote" : delivery.enabled && invalidDeliveryFee ? "Confirm with your quote" : (delivery.enabled && retiredArea ? productsSubtotal : cart.subtotal?.formattedAmount) ?? "KES 0.00"
+    ? !pricedCart ? "Awaiting quote"
+      : delivery.loaded && delivery.enabled && invalidDeliveryFee ? "Confirm with your quote"
+      : delivery.loaded && ((delivery.enabled && retiredArea) || (!delivery.enabled && deliveryLine)) ? productsSubtotal ?? "Confirm with your quote"
+          : delivery.loaded && delivery.enabled && !deliveryLine && !delivery.unavailable ? "Choose delivery area"
+            : knownCartTotal ?? (deliveryLine ? "Confirm with your quote" : "Choose delivery area")
     : "Confirm with your quote";
-  const areaRequired = checkoutEnabled && ((retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
-  const holdCheckout = !delivery.loaded || areaRequired || (delivery.enabled && invalidDeliveryFee);
+  const areaRequired = checkoutEnabled && ((delivery.requiresAreaChoice && !delivery.unavailable) || (retiredArea && !delivery.unavailable) || needsDeliveryArea(delivery.enabled, allLines, delivery.unavailable));
+  const holdCheckout = !delivery.loaded || delivery.refreshing || areaRequired;
 
   const handleRemove = async (itemId: string | undefined) => {
     if (!itemId || isLoading) return;
@@ -83,20 +119,21 @@ const CartPage = () => {
   };
 
   const handleCheckout = async () => {
-    if (!checkoutEnabled) return;
+    if (!checkoutEnabled || delivery.refreshing || isCheckingOut) return;
     setCheckoutError(null);
     if (!pricedCart) {
       setCheckoutError(QUOTE_CART_NOTICE);
-      return;
-    }
-    if (delivery.enabled && invalidDeliveryFee) {
-      setCheckoutError("Delivery needs confirmation before checkout.");
       return;
     }
     if (holdCheckout) {
       setCheckoutError(areaRequired ? "Choose a delivery area to continue." : "Delivery options are still loading.");
       return;
     }
+    if (!claimCheckoutAttempt()) {
+      setCheckoutError("Checkout is already being prepared. Please wait.");
+      return;
+    }
+    setIsCheckingOut(true);
     try {
       const checkout = await createPricedCheckout(
         (url, init) => wixClient.fetchWithAuth(url, init),
@@ -105,7 +142,7 @@ const CartPage = () => {
           loadOptions: () => loadDeliveryOptions(fetch, true),
           choose: delivery.choose,
           unavailable: delivery.unavailable,
-          displayedFee: delivery.enabled && !retiredArea ? deliveryFee : null,
+          displayedFee: delivery.enabled && !retiredArea && !invalidDeliveryFee ? deliveryFee : null,
           remove: (ids) => wixClient.currentCart.removeLineItemsFromCurrentCart(ids),
         }
       );
@@ -125,9 +162,13 @@ const CartPage = () => {
       }
     } catch (err) {
       if (err instanceof DeliveryAreaRequiredError) delivery.updateAreas(err.areas);
+      else if (err instanceof DeliverySelectionError) await delivery.refresh();
       if (!(err instanceof DeliverySelectionError)) console.error(err);
       await getCart(wixClient);
       setCheckoutError(err instanceof DeliverySelectionError ? err.message : "Checkout failed. Please try again.");
+    } finally {
+      setIsCheckingOut(false);
+      releaseCheckoutAttempt();
     }
   };
 
@@ -242,13 +283,18 @@ const CartPage = () => {
 
             <div className="flex flex-col gap-3 text-sm">
               <div className="flex justify-between text-gray-600">
-                <span>{checkoutEnabled && !delivery.enabled && deliveryLine ? "Cart subtotal" : `Subtotal (${products.length} ${products.length === 1 ? "item" : "items"})`}</span>
+                <span>{checkoutEnabled && delivery.loaded && !delivery.enabled && deliveryLine ? "Products subtotal" : `Subtotal (${products.length} ${products.length === 1 ? "item" : "items"})`}</span>
                 <span className="font-semibold text-gray-900">{displayedSubtotal}</span>
               </div>
-              {checkoutEnabled && !delivery.enabled && deliveryLine ? (
+              {checkoutEnabled && !delivery.loaded ? (
+                <div className="flex justify-between text-gray-400 text-xs">
+                  <span>Delivery</span>
+                  <span>Checking delivery options</span>
+                </div>
+              ) : checkoutEnabled && !delivery.enabled && deliveryLine ? (
                 <div className="flex justify-between text-gray-600">
-                  <span>Saved delivery line</span>
-                  <span className="font-semibold text-gray-900">{deliveryFee !== null && !invalidDeliveryFee ? deliveryLine.price?.formattedAmount ?? formatKes(deliveryFee) : "Confirm with your quote"}</span>
+                  <span>{deliveryLines.length === 1 ? "Saved delivery line" : "Saved delivery lines"}</span>
+                  <span className="font-semibold text-gray-900">Will be removed before checkout</span>
                 </div>
               ) : checkoutEnabled && delivery.enabled ? (
                 <div className="flex justify-between text-gray-600">
@@ -286,7 +332,7 @@ const CartPage = () => {
               <div className="mt-5">
                 <DeliveryPicker
                   areas={delivery.areas}
-                  selectedLabel={retiredArea ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
+                  selectedLabel={retiredArea || delivery.requiresAreaChoice ? null : deliveryName?.slice(DELIVERY_PREFIX.length) ?? null}
                   selectedPrice={!invalidDeliveryFee && deliveryFee !== null && Number.isFinite(deliveryFee) ? deliveryFee : null}
                   free={freeDelivery}
                   onChosen={async (area) => {
@@ -311,7 +357,7 @@ const CartPage = () => {
 
             {checkoutEnabled && delivery.enabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
               <p role="status" className="mt-3 text-xs text-gray-600">
-                Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
+                Delivery fee will be checked before checkout. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>
             )}
 
@@ -330,7 +376,7 @@ const CartPage = () => {
             {checkoutEnabled ? (
               <button
                 onClick={handleCheckout}
-                disabled={isLoading || holdCheckout || !pricedCart}
+                disabled={isLoading || isCheckingOut || holdCheckout || !pricedCart}
                 className="w-full mt-5 bg-brand-navy text-white py-3.5 rounded-xl font-semibold text-sm hover:bg-brand-gold hover:text-brand-navy transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
               >
                 Proceed to Checkout
