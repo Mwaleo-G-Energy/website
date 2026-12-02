@@ -53,16 +53,11 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   const invalidDeliveryFee = deliveryFees.count > 1 || (deliveryFees.count > 0
     && (!deliveryFees.quantityValid || deliveryFees.amount === null || merchandiseSubtotal === null || invalidReportedTotal));
   const merchandiseSubtotalLabel = merchandiseSubtotal === null ? null : formatKes(merchandiseSubtotal);
-  const savedFeeTotalLabel = merchandiseSubtotal !== null && deliveryFees.count === 1
-    && deliveryFees.amount !== null && !invalidDeliveryFee
-    ? formatKes(merchandiseSubtotal + deliveryFees.amount)
-    : null;
   const subtotalLabel = !pricedCart
     ? "Awaiting quote"
     : deliveryFees.count > 0
       ? merchandiseSubtotalLabel ?? "Confirm with your quote"
       : cart.subtotal?.formattedAmount ?? reportedTotalLabel
-        ?? (!delivery.loaded ? savedFeeTotalLabel : null)
         ?? merchandiseSubtotalLabel ?? "Confirm with your quote";
   const displayedFee = checkoutEnabled && delivery.enabled && feeAmount !== null
     && !retiredArea && !invalidDeliveryFee ? feeAmount : null;

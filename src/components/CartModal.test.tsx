@@ -152,7 +152,7 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
-  it("keeps a saved fee in the pending subtotal when Wix omits its subtotal", () => {
+  it("keeps the pending subtotal merchandise-only when Wix omits its subtotal", () => {
     state.delivery = { enabled: true, loaded: false, unavailable: false, areas: [] };
     state.cart = { lineItems: [product, fee] };
     expect(render(true)).toContain("Subtotal</span><span>KES 3,500");
