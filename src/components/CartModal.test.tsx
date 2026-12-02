@@ -90,6 +90,21 @@ describe("CartModal", () => {
     expect(html).not.toContain("KES 3,950");
   });
 
+  it("shows only one quote message for an unpriced item and an invalid delivery fee", () => {
+    state.cart = {
+      lineItems: [
+        product,
+        { ...product, _id: "p2", price: { amount: "0" } },
+        { ...fee, price: { amount: "unknown", formattedAmount: "" } },
+      ],
+      subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
+    };
+    const html = render(true);
+    expect(html.match(/WhatsApp quote\./g)).toHaveLength(1);
+    expect(html).toContain("before checking out");
+    expect(html).not.toContain("Delivery needs confirmation.");
+  });
+
   it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
     state.cart = { lineItems: [product, fee], subtotal: { amount: "300", formattedAmount: "KES 300" } };
     const html = render();

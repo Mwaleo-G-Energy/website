@@ -39,7 +39,7 @@ const CartPage = () => {
   const deliveryLine = allLines.find(isDeliveryLine);
   const deliveryFee = deliveryLine ? deliveryFeeAmount(deliveryLine.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = Boolean(deliveryLine)
+  const invalidDeliveryFee = delivery.enabled && Boolean(deliveryLine)
     && (deliveryFee === null || !Number.isFinite(total) || total < deliveryFee);
   const freeDelivery = isFreeDelivery(goodsTotal(products));
   const productsSubtotal =
@@ -267,8 +267,8 @@ const CartPage = () => {
                 </div>
               )}
               <div className="flex justify-between text-gray-400 text-xs">
-                <span>Taxes</span>
-                <span>{checkoutEnabled ? "Calculated at checkout" : "Confirm with your quote"}</span>
+                <span>VAT</span>
+                <span>{checkoutEnabled ? "Calculated at checkout" : "Included in listed prices"}</span>
               </div>
             </div>
 
@@ -304,7 +304,7 @@ const CartPage = () => {
               </p>
             )}
 
-            {checkoutEnabled && invalidDeliveryFee && (
+            {checkoutEnabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
               <p role="status" className="mt-3 text-xs text-gray-600">
                 Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
               </p>

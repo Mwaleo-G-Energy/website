@@ -25,6 +25,8 @@ describe("cartQuoteHref", () => {
     expect(url.searchParams.get("text")).toContain("Felicity IVEM6048-II (qty 2)");
     expect(url.searchParams.get("text")).toContain("48V battery (qty 1)");
     expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+    expect(href).toContain("%20");
+    expect(href).not.toContain("+");
   });
 
   it("includes selected product options and asks the shopper to confirm delivery", () => {

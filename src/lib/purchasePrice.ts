@@ -40,8 +40,9 @@ export const cartQuoteHref = (
   const quote = `Hello, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
   try {
     const url = new URL(whatsappUrl);
-    url.searchParams.set("text", quote);
-    return url.toString();
+    url.searchParams.delete("text");
+    const base = url.toString();
+    return `${base}${url.search ? "&" : "?"}text=${encodeURIComponent(quote)}`;
   } catch {
     return "/contact";
   }

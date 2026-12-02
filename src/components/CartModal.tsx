@@ -41,7 +41,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
   useDeliveryFeeSync(allLines, delivery, reloadCart, checkoutEnabled);
   const feeAmount = fee ? deliveryFeeAmount(fee.price?.amount) : null;
   const total = Number(cart.subtotal?.amount);
-  const invalidDeliveryFee = Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
+  const invalidDeliveryFee = delivery.enabled && Boolean(fee) && (feeAmount === null || !Number.isFinite(total) || total < feeAmount);
   const subtotalLabel = invalidDeliveryFee
     ? "Confirm with your quote"
     : feeAmount !== null ? formatKes(total - feeAmount) : cart.subtotal?.formattedAmount;
@@ -246,7 +246,7 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   {checkoutError || QUOTE_CART_NOTICE} <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>
               )}
-              {checkoutEnabled && invalidDeliveryFee && (
+              {checkoutEnabled && invalidDeliveryFee && !(checkoutError || !pricedCart) && (
                 <p role="status" className="text-xs text-gray-600">
                   Delivery needs confirmation. <a className="underline" href={quoteHref} target={quoteTarget} rel={quoteRel}>{quoteLabel}.</a>
                 </p>

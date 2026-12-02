@@ -58,6 +58,16 @@ describe("Cart page when delivery fees are off", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
+  it("does not let a stale malformed delivery fee block checkout when fees are off", () => {
+    store.cart = {
+      lineItems: [product, { ...delivery, price: { amount: "unknown", formattedAmount: "" } }],
+      subtotal: { amount: "3500", formattedAmount: "KES 3,500" },
+    };
+    const html = renderEnabled();
+    expect(html).toMatch(/<button[^>]*>Proceed to Checkout<\/button>/);
+    expect(html).not.toContain("Delivery needs confirmation.");
+  });
+
 });
 
 describe("Cart page when delivery fees are on", () => {
@@ -70,6 +80,12 @@ describe("Cart page when delivery fees are on", () => {
     expect(html).not.toContain('role="combobox"');
     expect(html).toContain("Request a quote on WhatsApp");
     expect(html).toContain("Confirm with your quote");
+  });
+
+  it("holds checkout until enabled delivery settings have loaded", () => {
+    store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
+    const html = renderEnabled();
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Proceed to Checkout/);
   });
 
   it("requires a current delivery area before enabled checkout", () => {
