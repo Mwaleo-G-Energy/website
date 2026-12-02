@@ -240,6 +240,12 @@ describe("sanitizePageUrl", () => {
       .not.toContain("/2026/12/07");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07/12/345/678"))
       .not.toContain("/2026/07/12/345");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07/12/345/%21678"))
+      .not.toContain("/2026/07/12/345");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712/3"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/20260712/345/678"))
+      .not.toContain("20260712/345");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026/07-12/345/678"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/22123/2026-07/12/345/678"))
@@ -276,7 +282,7 @@ describe("sanitizePageUrl", () => {
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
-  it.each(["/shop/promo%2B33-2026-12-01/2", "/shop/quote%2B164-1998-03-12", "/shop/promo-IVEM%2B12-2026-12-01/2", "/shop/quote-wall%2B12-2026-12-01/2", "/shop/call-IVEM%2B12-2026-12-01/2", "/shop/promo/IVEM%2B12-2026-12-01/2", "/shop/quote/wall%2B12-2026-12-01/2", "/shop/promo.-IVEM-ii%2B12-2026-12-01/2"])("redacts phone numbers disguised as campaign labels: %s", (path) => {
+  it.each(["/shop/promo%2B33-2026-12-01/2", "/shop/quote%2B164-1998-03-12", "/shop/promo-IVEM%2B12-2026-12-01/2", "/shop/quote-wall%2B12-2026-12-01/2", "/shop/call-IVEM%2B12-2026-12-01/2", "/shop/promo/IVEM%2B12-2026-12-01/2", "/shop/quote/wall%2B12-2026-12-01/2", "/shop/promo.-IVEM-ii%2B12-2026-12-01/2", "/shop/tel%3A/IVEM%2B12-2026-12-01/2", "/shop/whatsapp%21/IVEM%2B12-2026-12-01/2", "/shop/tel%3A/IVEM%2B12-2026-12-01/2"])("redacts phone numbers disguised as campaign labels: %s", (path) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`)).not.toMatch(/\d{8,}/);
   });
 
@@ -345,6 +351,12 @@ describe("sanitizePageUrl", () => {
     ["/shop/call-me/2026/12/01", "/shop/call-me/:redacted"],
     ["/shop/phone/2026/12-01", "/shop/phone/:redacted"],
     ["/shop/phone-number/2026/12/01", "/shop/phone-number/:redacted"],
+    ["/shop/phone_number/2026/12/01/2", "/shop/phone_number/:redacted"],
+    ["/shop/contact-number/2026/12/01/2", "/shop/contact-number/:redacted"],
+    ["/shop/wa.me/2026/12/01/2", "/shop/wa.me/:redacted"],
+    ["/shop/phone_number/2026/12/01/2", "/shop/phone_number/:redacted"],
+    ["/shop/contact-number/2026/12/01/2", "/shop/contact-number/:redacted"],
+    ["/shop/wa.me/2026/12/01/2", "/shop/wa.me/:redacted"],
     ["/shop/phone/v2026/12/01", "/shop/phone/:redacted"],
     ["/shop/phone/a/b/c/2026/12/01", "/shop/phone/a/b/c/:redacted"],
   ])("redacts phone-shaped date routes in contact or numeric contexts: %s", (path, expectedPath) => {

@@ -165,10 +165,10 @@ const isModelDateAttribute = (prefix: string): boolean => {
 };
 
 const hasUnsafeModelDateContext = (value: string): boolean =>
-  /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel|telephone|phone|whatsapp|contact|wa)(?:[\/._-]|$)/i.test(value);
+  /(?:^|[\/._-])(?:promo|quote|call|callback|callus|tel(?:ephone)?|phone|whatsapp|contact|wa)(?::|!|[\/._-]|$)/i.test(value);
 
 const hasPhoneContextLabel = (value: string): boolean =>
-  /(?:^|\/)(?:call|call-me|callback|callus|call\.me|phone(?:-number)?|tel|telephone|whatsapp|contact|contact-us|wa)(?:\/|$)/i.test(value);
+  /(?:^|\/)(?:call(?:-me|\.me)?|callback|callus|phone(?:[-_]number)?|tel(?:ephone)?(?::)?|whatsapp!?|contact(?:[-_]number|-us)?|wa(?:\.me)?)(?:\/|$)/i.test(value);
 
 const isModelDateSegment = (value: string): boolean => {
   const date = /[-/](\d{4})[-/](\d{2})[-/](\d{2})$/.exec(value);
@@ -423,9 +423,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
       const dateStart = prefix.length + 1;
       const dateEnd = dateStart + dateParts.map(({ part }) => part).join("/").length;
-      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, dateStart + 5, dateEnd)) return;
+      const firstDatePart = dateParts[0]?.part ?? "";
+      const phoneStart = /^\d{8}$/.test(firstDatePart) ? dateStart : dateStart + 5;
+      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, phoneStart, dateEnd)) return;
       const routeSuffix = decodedPathParts[date.endIndex];
       if (routeSuffix && !/^\d{1,3}$/.test(routeSuffix.part)) return;
+      const trailingNumericData = decodedPathParts.slice(date.endIndex + (routeSuffix ? 1 : 0))
+        .some(({ part }) => /\d/.test(part));
+      if (trailingNumericData) return;
       const tail = decodedPathParts.slice(date.endIndex + (routeSuffix ? 1 : 0)).map(({ part }) => part).join("/");
       if (containsPhoneNumber(tail) || containsKenyanPhoneNumber(tail) || containsInternationalPhoneNumber(tail)) return;
       const suffixIsSafeRoute = /^\d{1,3}$/.test(routeSuffix?.part ?? "")
@@ -448,10 +453,15 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       if (!findInternationalPhoneRanges(prefix).some(([, end]) => end === prefix.length)) return;
       const dateStart = prefix.length + 1;
       const dateEnd = dateStart + dateParts.map(({ part }) => part).join("/").length;
-      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, dateStart + 5, dateEnd)) return;
+      const firstDatePart = dateParts[0]?.part ?? "";
+      const phoneStart = /^\d{8}$/.test(firstDatePart) ? dateStart : dateStart + 5;
+      if (hasKenyanPhoneStartingInRange(pathnameForPrivacyCheck, phoneStart, dateEnd)) return;
       const following = decodedPathParts.slice(index).map(({ part: value }) => value).join("/");
       const routeSuffix = decodedPathParts[date.endIndex];
       if (routeSuffix && !/^\d{1,3}$/.test(routeSuffix.part)) return;
+      const trailingNumericData = decodedPathParts.slice(date.endIndex + (routeSuffix ? 1 : 0))
+        .some(({ part }) => /\d/.test(part));
+      if (trailingNumericData) return;
       const tail = decodedPathParts.slice(date.endIndex + (routeSuffix ? 1 : 0))
         .map(({ part: value }) => value).join("/");
       if (containsPhoneNumber(following) || containsKenyanPhoneNumber(following)
