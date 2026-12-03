@@ -684,6 +684,8 @@ describe("sanitizePageUrl", () => {
     "33199803.12",
     "247628.89",
     "290221.23",
+    "290512.34",
+    "290612.34",
   ])("drops international phone numbers split across price decimals: %s", (price) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?max=${price}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
