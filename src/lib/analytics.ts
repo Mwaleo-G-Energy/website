@@ -33,7 +33,7 @@ const decimalDigitBlockStarts = [
   0x0d66, 0x0de6, 0x0e50, 0x0ed0, 0x0f20, 0x1040, 0x1090, 0x17e0, 0x1810, 0x1946, 0x19d0, 0x1a80,
   0x1a90, 0x1b50, 0x1bb0, 0x1c40, 0x1c50, 0xa620, 0xa8d0, 0xa900, 0xa9d0, 0xa9f0, 0xaa50, 0xabf0,
   0xff10, 0x104a0, 0x10d30, 0x11066, 0x110f0, 0x11136, 0x111d0, 0x112f0, 0x11450, 0x114d0, 0x11650,
-  0x116c0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0,
+  0x10d40, 0x116c0, 0x116d0, 0x11730, 0x118e0, 0x11950, 0x11c50, 0x11d50, 0x11da0, 0x11f50, 0x16a60, 0x16ac0,
   0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1,
   0x1e950, 0x1fbf0,
 ];
@@ -201,17 +201,25 @@ const isModelDateAttribute = (prefix: string): boolean => {
 };
 
 const isFelicityModelPrefix = (prefix: string): boolean => {
-  const match = /^(?:felicity(?:-solar)?-)?(ivem|ivcm|ivgm|ivam)\d*(?:~\d+[a-z]*)?(?:p\d+g\d+)?(?:-[a-z0-9]+)?$/i.exec(prefix);
-  if (!match) return false;
-  const digitCount = prefix.match(/\d/g)?.length ?? 0;
-  const series = match[1].toLowerCase();
-  if (series === "ivcm") return digitCount >= 4 && digitCount <= 12;
-  return digitCount >= 4 && digitCount <= 8;
+  const model = prefix.replace(/^(?:felicity(?:-solar)?-)/i, "");
+  const validModels = [
+    /^ivem-?(?:(?:30|40|50|60|80|100|120)(?:24|48)|(?:3|5)kw|3~5kw|3~5048|8[-~]12048)(?:-(?:ii|saii|salv|lv))?(?:-felicity-solar)?$/i,
+    /^ivcm(?:1012|2012|2024|3024|3224)(?:[~-](?:1012|2012|2024|3024|3224))?(?:p1g2)?(?:-(?:pro|lv))?(?:-felicity-solar)?$/i,
+    /^ivgm(?:5|6|7|8|10|12|15|20|25)(?:k(?:\d+)?w?)?(?:(?:lp[123]g1|hp3g3))?$/i,
+    /^ivam(?:6048|8048|12048)p1g1$/i,
+    /^ivdm4224p1g3$/i,
+  ];
+  return validModels.some((pattern) => pattern.test(model));
 };
 
-const isFelicitySkuPrefix = (prefix: string): boolean =>
-  /^(?:felicity(?:-solar)?-)?(?:ivem|ivcm|ivgm|ivam|ivdm|ivbm|lpbf|lpba|fls|flh|flb|fla|pvcb|btcb)\d+[a-z0-9]*(?:[-~][a-z0-9]+)*$/i.test(prefix)
-  && (prefix.match(/\d/g)?.length ?? 0) >= 4 && (prefix.match(/\d/g)?.length ?? 0) <= 9;
+const isFelicitySkuPrefix = (prefix: string): boolean => {
+  const normalized = prefix.replace(/^(?:felicity(?:-solar)?-)/i, "");
+  if (/^(?:ivem|ivcm|ivgm|ivam|ivdm)/i.test(normalized)) return isFelicityModelPrefix(normalized);
+  if (/^lpbf/i.test(normalized)) return /^lpbf(?:12300|24100|24200|24300|48100|48150|48200|48250|48300|48350)(?:-(?:a|h|m|p|ii))?$/i.test(normalized);
+  if (/^lpba/i.test(normalized)) return /^lpba(?:12100|12200|24100|24200|24300|48100|48200|48206|48250|48300|48350)(?:tg1|wg1|ol)?$/i.test(normalized);
+  if (/^pvcb/i.test(normalized)) return /^pvcb(?:0601|0801)$/i.test(normalized);
+  return false;
+};
 
 const isVerifiedFelicityProductPrefix = (prefix: string): boolean =>
   (isFelicityModelPrefix(prefix) || isFelicitySkuPrefix(prefix))
@@ -219,9 +227,6 @@ const isVerifiedFelicityProductPrefix = (prefix: string): boolean =>
 
 const isDatedProductPrefix = (prefix: string): boolean => !hasUnsafeModelDateContext(prefix) && (
   isVerifiedFelicityProductPrefix(prefix) || isModelDateAttribute(prefix)
-  || (/(?:^|[._/-])(?:ivem|ivcm|ivgm|ivam)[-~]?\d+(?:kw|kva|kv|v|ah)?(?:[-~][a-z0-9]+)*$/i.test(prefix)
-    && ((prefix.match(/\d/g)?.length ?? 0) >= 4 || /(?:kw|kva|kv|v|ah)$/i.test(prefix))
-    && (prefix.match(/\d/g)?.length ?? 0) <= 11)
   || /(?:^|[._/-])battery-\d{1,3}(?:\.\d)?v-\d{1,3}ah$/i.test(prefix)
   || /(?:^|[._/-])solar-battery-kit-\d+(?:[.-]\d+)?kw$/i.test(prefix)
   || /(?:^|[._/-])(?:solar[-_]battery[-_]kit|solar[-_]kit|home[-_]backup[-_]kit|off[-_]grid[-_]inverter)-?\d+(?:[.-]\d+)?kw$/i.test(prefix)
@@ -374,6 +379,9 @@ const hasRemainingPercentEncoding = (value: string): boolean => /%[\da-f]{2}/i.t
 const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
+  const combined = `${integer}${decimal ?? ""}`;
+  if (decimal !== undefined && combined.length >= 10 && combined.length <= 15
+    && (containsPhoneNumber(combined) || containsKenyanPhoneNumber(combined))) return true;
   if (decimal !== undefined && /^0\d{9}$/.test(`${integer}${decimal}`)) return true;
   return decimal !== undefined
     && integer.length + decimal.length >= 7

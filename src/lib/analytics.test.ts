@@ -649,6 +649,44 @@ describe("sanitizePageUrl", () => {
   });
 
   it.each([
+    "/product/ivcm0700000001-2026-12-01",
+    "/product/ivcm0700-2026-12-01",
+    "/product/ivem6048-ii-0717338060-2026-12-01",
+    "/product/lpbf700000001-2026-12-01",
+    "/product/ivem41-222-3456-2026-12-01",
+  ])("redacts phone-like digits in unverified dated product prefixes: %s", (path) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke${path}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/product/:redacted");
+  });
+
+  it.each([
+    "ivcm0700000001-2026-12-01",
+    "ivcm0700-2026-12-01",
+    "ivem6048-ii-0717338060-2026-12-01",
+    "lpbf700000001-2026-12-01",
+    "ivem41-222-3456-2026-12-01",
+  ])("drops phone-like campaign values with unverified product prefixes: %s", (campaign) => {
+    expect(campaignParamsFromSearch(`?utm_campaign=${encodeURIComponent(campaign)}`)).toEqual({});
+  });
+
+  it.each([
+    "21255501.23",
+    "33199803.12",
+  ])("drops international phone numbers split across price decimals: %s", (price) => {
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?max=${price}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
+  it("normalizes decimal digits in newer Unicode blocks before phone checks", () => {
+    const garayPhone = String.fromCodePoint(...[0x10d40, 0x10d47, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d41]);
+    const newTaiLuePhone = String.fromCodePoint(...[0x116d0, 0x116d7, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d1]);
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${garayPhone}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${newTaiLuePhone}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+  });
+
+  it.each([
     "https://www.mwaleogreenenergy.co.ke/shop/07/2001/01/23",
     "https://www.mwaleogreenenergy.co.ke/shop/07/20010123",
     "https://www.mwaleogreenenergy.co.ke/shop/0700%E2%80%8B000%E2%80%8B001",
