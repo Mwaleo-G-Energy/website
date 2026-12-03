@@ -179,6 +179,10 @@ describe("sanitizePageUrl", () => {
   it("keeps realistic decimal price filters while rejecting phone-length integer filters", () => {
     expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50"))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=1234567.50");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?max=290000.00"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=290000.00");
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop?max=247000.00"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop?max=247000.00");
   });
 
   it("drops phone-shaped decimal price filters while keeping a safe decimal", () => {

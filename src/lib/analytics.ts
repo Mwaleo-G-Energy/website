@@ -385,7 +385,8 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
   const combined = `${integer}${decimal ?? ""}`;
-  if (decimal !== undefined && /^(?:247|290)\d{5}$/.test(combined)) return true;
+  const shortInternationalNumber = /^(?:247|290)(\d{5})$/.exec(combined);
+  if (decimal !== undefined && shortInternationalNumber && !/^0{5}$/.test(shortInternationalNumber[1])) return true;
   if (decimal !== undefined && combined.length >= 10 && combined.length <= 15
     && (containsPhoneNumber(combined) || containsKenyanPhoneNumber(combined))) return true;
   if (decimal !== undefined && /^0\d{9}$/.test(`${integer}${decimal}`)) return true;
