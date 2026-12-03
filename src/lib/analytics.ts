@@ -37,11 +37,16 @@ const decimalDigitBlockStarts = [
   0x16b50, 0x1d7ce, 0x1d7d8, 0x1d7e2, 0x1d7ec, 0x1d7f6, 0x1e140, 0x1e2f0, 0x1e4f0, 0x1e5f1,
   0x1e950, 0x1fbf0,
 ];
+const decimalDigitPattern = /\p{Nd}/u;
 
 const normalizeDecimalDigits = (value: string): string => value.replace(/\p{Nd}/gu, (digit) => {
   const codePoint = digit.codePointAt(0) ?? 0;
   const zero = decimalDigitBlockStarts.find((start) => codePoint >= start && codePoint < start + 10);
-  return zero === undefined ? digit : String(codePoint - zero);
+  if (zero !== undefined) return String(codePoint - zero);
+  let contiguousDigitRunStart = codePoint;
+  while (contiguousDigitRunStart > 0
+    && decimalDigitPattern.test(String.fromCodePoint(contiguousDigitRunStart - 1))) contiguousDigitRunStart -= 1;
+  return String((codePoint - contiguousDigitRunStart) % 10);
 });
 
 const parseCalendarDateSegment = (value: string): [number, number, number] | undefined => {
@@ -205,7 +210,7 @@ const isFelicityModelPrefix = (prefix: string): boolean => {
   const validModels = [
     /^ivem-?(?:(?:30|40|50|60|80|100|120)(?:24|48)|(?:3|5)kw|3~5kw|3~5048|8[-~]12048)(?:-(?:ii|saii|salv|lv))?(?:-felicity-solar)?$/i,
     /^ivcm(?:1012|2012|2024|3024|3224)(?:[~-](?:1012|2012|2024|3024|3224))?(?:p1g2)?(?:-(?:pro|lv))?(?:-felicity-solar)?$/i,
-    /^ivgm(?:5|6|7|8|10|12|15|20|25)(?:k(?:\d+)?w?)?(?:(?:lp[123]g1|hp3g3))?$/i,
+    /^ivgm(?:5|6|7|8|10|12|15|20|25)(?:k\d?w?)?(?:(?:lp[123]g1|hp3g3))?$/i,
     /^ivam(?:6048|8048|12048)p1g1$/i,
     /^ivdm4224p1g3$/i,
   ];
@@ -380,6 +385,7 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
   const combined = `${integer}${decimal ?? ""}`;
+  if (decimal !== undefined && /^(?:247|290)\d{5}$/.test(combined)) return true;
   if (decimal !== undefined && combined.length >= 10 && combined.length <= 15
     && (containsPhoneNumber(combined) || containsKenyanPhoneNumber(combined))) return true;
   if (decimal !== undefined && /^0\d{9}$/.test(`${integer}${decimal}`)) return true;

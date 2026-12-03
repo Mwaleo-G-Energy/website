@@ -652,6 +652,7 @@ describe("sanitizePageUrl", () => {
     "/product/ivcm0700000001-2026-12-01",
     "/product/ivcm0700-2026-12-01",
     "/product/ivem6048-ii-0717338060-2026-12-01",
+    "/product/ivgm5k0700000001-2026-12-01",
     "/product/lpbf700000001-2026-12-01",
     "/product/ivem41-222-3456-2026-12-01",
   ])("redacts phone-like digits in unverified dated product prefixes: %s", (path) => {
@@ -663,6 +664,7 @@ describe("sanitizePageUrl", () => {
     "ivcm0700000001-2026-12-01",
     "ivcm0700-2026-12-01",
     "ivem6048-ii-0717338060-2026-12-01",
+    "ivgm5k0700000001-2026-12-01",
     "lpbf700000001-2026-12-01",
     "ivem41-222-3456-2026-12-01",
   ])("drops phone-like campaign values with unverified product prefixes: %s", (campaign) => {
@@ -672,6 +674,8 @@ describe("sanitizePageUrl", () => {
   it.each([
     "21255501.23",
     "33199803.12",
+    "247628.89",
+    "290221.23",
   ])("drops international phone numbers split across price decimals: %s", (price) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?max=${price}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
@@ -680,9 +684,15 @@ describe("sanitizePageUrl", () => {
   it("normalizes decimal digits in newer Unicode blocks before phone checks", () => {
     const garayPhone = String.fromCodePoint(...[0x10d40, 0x10d47, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d40, 0x10d41]);
     const newTaiLuePhone = String.fromCodePoint(...[0x116d0, 0x116d7, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d0, 0x116d1]);
+    const adjacentNewTaiLuePhone = String.fromCodePoint(...[0x116da, 0x116e1, 0x116da, 0x116da, 0x116da, 0x116da, 0x116da, 0x116da, 0x116da, 0x116db]);
+    const newerUnicodePhone = String.fromCodePoint(...[0x11bf0, 0x11bf7, 0x11bf0, 0x11bf0, 0x11bf0, 0x11bf0, 0x11bf0, 0x11bf0, 0x11bf0, 0x11bf1]);
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${garayPhone}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${newTaiLuePhone}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${adjacentNewTaiLuePhone}`))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop/${newerUnicodePhone}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
   });
 
