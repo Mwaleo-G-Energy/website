@@ -281,9 +281,20 @@ const beginsWithInternationalCountryCode = (value: string): boolean => {
       && new RegExp(String.raw`^${code.split("").join(separators)}${separators}\d`).test(value));
 };
 
+const findShortSaintHelenaPhoneRanges = (value: string): Array<[number, number]> => {
+  const separators = String.raw`[^A-Za-z0-9]*`;
+  const pattern = new RegExp(String.raw`(?<!\d)(?:\+${separators}|00${separators})?2${separators}9${separators}0${separators}8(?:${separators}\d){3}(?!\d)`, "g");
+  const ranges: Array<[number, number]> = [];
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(value)) !== null) ranges.push([match.index, match.index + match[0].length]);
+  return ranges;
+};
+
+const containsShortSaintHelenaPhoneNumber = (value: string): boolean => findShortSaintHelenaPhoneRanges(value).length > 0;
+
 const containsInternationalPhoneNumber = (value: string): boolean =>
-  findInternationalPhoneRanges(value).length > 0 || findRawPhoneNumberRanges(value).some(([start, end]) =>
-    beginsWithInternationalCountryCode(value.slice(start, end)));
+  containsShortSaintHelenaPhoneNumber(value) || findInternationalPhoneRanges(value).length > 0
+  || findRawPhoneNumberRanges(value).some(([start, end]) => beginsWithInternationalCountryCode(value.slice(start, end)));
 
 const containsPhoneAcrossCalendarDate = (value: string): boolean => {
   const datePattern = /(?<![A-Za-z0-9])(?:\d{4}[-/]\d{2}[-/]\d{2}|\d{8})(?![A-Za-z0-9])/g;
@@ -385,7 +396,8 @@ const isPhoneLikePriceFilter = (value: string): boolean => {
   const [integer, decimal] = value.split(".");
   if (containsPhoneNumber(integer) || containsKenyanPhoneNumber(integer)) return true;
   const combined = `${integer}${decimal ?? ""}`;
-  const shortInternationalNumber = /^(?:247(?:[45]\d{4}|6[23467]\d{3})|290[256]\d{4})$/.test(combined);
+  const shortInternationalNumber = /^(?:247(?:[45]\d{4}|6[23467]\d{3})|290[256]\d{4})$/.test(combined)
+    || containsShortSaintHelenaPhoneNumber(combined);
   if (decimal !== undefined && shortInternationalNumber) return true;
   if (decimal !== undefined && combined.length >= 10 && combined.length <= 15
     && (containsPhoneNumber(combined) || containsKenyanPhoneNumber(combined))) return true;
@@ -473,6 +485,14 @@ export const sanitizePageUrl = (value: string | null | undefined): string | unde
       const candidate = pathnameForPrivacyCheck.slice(matchStart, matchEnd);
       if (beginsWithKenyanInternationalPrefix(candidate)
         && overlapsKenyanPhoneNumber(pathnameForPrivacyCheck, matchStart, matchEnd)) continue;
+      let segmentStart = 0;
+      decodedSegments.forEach((segment, index) => {
+        const segmentEnd = segmentStart + segment.length;
+        if (matchStart < segmentEnd && matchEnd > segmentStart) safeSegments[index] = ":redacted";
+        segmentStart = segmentEnd + 1;
+      });
+    }
+    for (const [matchStart, matchEnd] of findShortSaintHelenaPhoneRanges(pathnameForPrivacyCheck)) {
       let segmentStart = 0;
       decodedSegments.forEach((segment, index) => {
         const segmentEnd = segmentStart + segment.length;

@@ -686,9 +686,16 @@ describe("sanitizePageUrl", () => {
     "290221.23",
     "290512.34",
     "290612.34",
+    "29081.23",
   ])("drops international phone numbers split across price decimals: %s", (price) => {
     expect(sanitizePageUrl(`https://www.mwaleogreenenergy.co.ke/shop?max=${price}`))
       .toBe("https://www.mwaleogreenenergy.co.ke/shop");
+  });
+
+  it("redacts Tristan da Cunha phone numbers in paths and campaign values", () => {
+    expect(sanitizePageUrl("https://www.mwaleogreenenergy.co.ke/shop/%2B290/8123"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/shop/:redacted");
+    expect(campaignParamsFromSearch("?utm_campaign=%2B2908123")).toEqual({});
   });
 
   it("normalizes decimal digits in newer Unicode blocks before phone checks", () => {
