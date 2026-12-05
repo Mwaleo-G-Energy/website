@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/wixClientServer", () => ({ wixClientServer: vi.fn() }));
 import HomePage from "./page";
+import { SearchButton } from "@/components/SearchBar";
+import MobileCartLink from "@/components/MobileCartLink";
 
 const linksIn = (node: ReactNode): Array<{ href: string; label: ReactNode }> => {
   if (!isValidElement<{ href?: string; children?: ReactNode }>(node)) return [];
@@ -13,12 +15,25 @@ const linksIn = (node: ReactNode): Array<{ href: string; label: ReactNode }> => 
 };
 
 describe("homepage category navigation", () => {
-  it("keeps price and sort choices in both desktop and mobile header category links", () => {
-    const links = linksIn(HomePage({ searchParams: { min: "30000", sort: "asc price" } }));
+  it("points both desktop and mobile header category links at the category pages, so those pages keep their main links", () => {
+    const links = linksIn(HomePage({ searchParams: { min: "30000", sort: "asc price", cat: "solar-kits" } }));
     for (const [label, slug] of [["Inverters", "off-grid-inverters"], ["Batteries", "lithium-batteries"], ["Solar kits", "solar-kits"]]) {
       const matching = links.filter((link) => link.label === label);
       expect(matching).toHaveLength(2);
-      for (const link of matching) expect(link.href).toBe(`/?min=30000&sort=asc+price&cat=${slug}#home-products`);
+      for (const link of matching) expect(link.href).toBe(`/shop/${slug}`);
     }
+  });
+
+  it("carries a search button and, on phones, the cart, since the site header is hidden on the homepage", () => {
+    const all = (node: ReactNode): Array<{ type: unknown; props: Record<string, unknown> }> => {
+      if (!isValidElement<Record<string, unknown>>(node)) return [];
+      return [{ type: node.type, props: node.props }, ...Children.toArray(node.props.children as ReactNode).flatMap(all)];
+    };
+    const elements = all(HomePage({}));
+    expect(elements.some((e) => e.type === SearchButton)).toBe(true);
+    const cart = elements.find((e) => e.type === MobileCartLink);
+    expect(cart?.props.invertInDark).toBe(false);
+    const wrapper = elements.find((e) => e.type === "span" && all(e.props.children as ReactNode).some((c) => c.type === MobileCartLink));
+    expect(wrapper?.props.className).toBe("md:hidden");
   });
 });

@@ -62,10 +62,13 @@ describe("Navbar on a phone", () => {
     expect(phoneHeader()).toContain('aria-label="Cart"');
   });
 
-  it("shows a search field under the logo row", () => {
+  it("shows a search field under the logo row that opens the search box, and links to the results page without scripts", () => {
     const html = phoneHeader();
-    expect(html).toContain('aria-label="Search solar equipment"');
-    expect(html.indexOf('name="name"')).toBeGreaterThan(html.indexOf('alt="Mwaleo Green Energy"'));
+    const field = html.match(/<a [^>]*data-search-trigger[^>]*>/)?.[0] ?? "";
+    expect(field).toContain('href="/search"');
+    expect(field).toContain('aria-haspopup="dialog"');
+    expect(html).toContain("Search by model, kW or kWh");
+    expect(html.indexOf("data-search-trigger")).toBeGreaterThan(html.indexOf('alt="Mwaleo Green Energy"'));
   });
 
   it("slides the menu in from the left and casts no shadow while it is closed", () => {
@@ -105,9 +108,11 @@ describe("Navbar on a phone", () => {
     expect(desktop).toContain('aria-label="Dark mode"');
   });
 
-  it("turns the black cart and search icons light in the dark theme, so they can be seen", () => {
-    const icons = phoneHeader().match(/<img[^>]*dark:invert[^>]*>/g) ?? [];
-    expect(icons.length).toBeGreaterThanOrEqual(2);
+  it("turns the black cart icon light in the dark theme, and draws the search icon in the text colour, so both can be seen", () => {
+    const html = phoneHeader();
+    expect((html.match(/<img[^>]*dark:invert[^>]*>/g) ?? []).length).toBeGreaterThanOrEqual(1);
+    const field = html.slice(html.indexOf("data-search-trigger"));
+    expect(field).toMatch(/<svg[^>]*stroke="currentColor"/);
   });
 
   it("uses accessible profile and cart actions in the computer header without a notification icon", () => {

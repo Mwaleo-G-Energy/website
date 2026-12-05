@@ -3,25 +3,20 @@
 import Link from "next/link";
 import { MessageSquare, Store } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useCartStore } from "@/hooks/useCartStore";
+import { useSearchStore } from "@/hooks/useSearchStore";
 import { TABS, activeTab, type TabKey } from "@/lib/tabs";
-import { TabBagIcon, TabHomeIcon } from "@/components/icons";
+import { TabHomeIcon, TabSearchIcon } from "@/components/icons";
 
 const ICONS: Record<TabKey, (props: { className?: string }) => JSX.Element> = {
   home: TabHomeIcon,
+  search: TabSearchIcon,
   shop: (props) => <Store {...props} strokeWidth={1.5} strokeLinecap="square" />,
   contact: (props) => <MessageSquare {...props} strokeWidth={1.5} strokeLinecap="square" />,
-  cart: TabBagIcon,
 };
 
-// A compact Mwaleo navigation dock: leaf marks the current destination, with sun reserved for the cart count.
-export const TabBarView = ({
-  pathname,
-  counter,
-}: {
-  pathname: string;
-  counter: number;
-}) => {
+// A compact Mwaleo navigation dock: leaf marks the current destination. The Search tab opens the search box over the page; it is
+// still a link to the results page, so it works before the page's scripts load.
+export const TabBarView = ({ pathname, onSearch }: { pathname: string; onSearch?: () => void }) => {
   const current = activeTab(pathname);
 
   return (
@@ -39,21 +34,22 @@ export const TabBarView = ({
                 <Link
                   href={tab.href}
                   aria-current={active ? "page" : undefined}
-                  aria-label={tab.key === "cart" && counter > 0 ? `Cart, ${counter} items` : undefined}
+                  {...(tab.key === "search"
+                    ? {
+                        "aria-haspopup": "dialog" as const,
+                        onClick: (event: React.MouseEvent<HTMLAnchorElement>) => {
+                          if (!onSearch) return;
+                          event.preventDefault();
+                          onSearch();
+                        },
+                      }
+                    : {})}
                   className={`relative flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-lg py-2 transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold ${
                     active ? "font-semibold text-brand-leaf-ink dark:text-brand-gold" : "text-gray-600 active:text-brand-leaf-ink dark:active:text-white"
                   }`}
                 >
                   <span className={`relative flex h-8 w-12 items-center justify-center rounded-lg transition-colors ${active ? "bg-brand-leaf/10 dark:bg-brand-gold/10" : ""}`}>
                     <Icon className="h-6 w-6" />
-                    {tab.key === "cart" && counter > 0 && (
-                      <span
-                        data-cart-count={counter}
-                        className="absolute -top-1 right-0 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand-gold px-1 text-[10px] font-bold text-brand-black ring-2 ring-white dark:ring-[#1f2428]"
-                      >
-                        {counter}
-                      </span>
-                    )}
                   </span>
                   <span className="text-[10px] font-semibold">{tab.label}</span>
                 </Link>
@@ -66,11 +62,11 @@ export const TabBarView = ({
   );
 };
 
-// Reads the current page and the cart count. The cart is loaded into the store by NavIcons on every page.
+// Reads the current page, and opens the search box from the Search tab.
 const BottomTabBar = () => {
   const pathname = usePathname();
-  const { counter } = useCartStore();
-  return <TabBarView pathname={pathname} counter={counter} />;
+  const openSearch = useSearchStore((state) => state.openSearch);
+  return <TabBarView pathname={pathname} onSearch={openSearch} />;
 };
 
 export default BottomTabBar;

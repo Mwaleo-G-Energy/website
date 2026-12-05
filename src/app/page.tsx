@@ -1,15 +1,16 @@
 
 import ThemeToggle from "@/components/ThemeToggle";
+import MobileCartLink from "@/components/MobileCartLink";
+import { SearchButton } from "@/components/SearchBar";
 import ShopListing from "@/components/ShopListing";
 import { getCategoryPages } from "@/lib/categoryData";
-import { findCategory, homeCategoryHref, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
+import { findCategory, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
 import styles from "./home.module.css";
 import Image from "next/image";
 import Skeleton from "@/components/Skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
-import { listingHref } from "@/lib/shopPlace";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -29,7 +30,6 @@ async function HomeCatalogue({ searchParams }: { searchParams: SearchParams }) {
 }
 
 export default function HomePage({ searchParams = {} }: { searchParams?: SearchParams }) {
-  const homeQuery = listingHref("/", searchParams)?.split("?")[1] ?? "";
   return (
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
@@ -45,14 +45,21 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
             <div className={styles.desktopLinks}>
               <Link href="/" aria-current="page">Home</Link>
               <Link href="/shop">Shop</Link>
-              <Link href={`${homeCategoryHref("off-grid-inverters", homeQuery)}#home-products`}>Inverters</Link>
-              <Link href={`${homeCategoryHref("lithium-batteries", homeQuery)}#home-products`}>Batteries</Link>
-              <Link href={`${homeCategoryHref("solar-kits", homeQuery)}#home-products`}>Solar kits</Link>
+              {/* The header links open the category pages themselves: they are the pages that rank, and these are their main links. */}
+              <Link href="/shop/off-grid-inverters">Inverters</Link>
+              <Link href="/shop/lithium-batteries">Batteries</Link>
+              <Link href="/shop/solar-kits">Solar kits</Link>
             </div>
-            <div className={styles.navActions}><ThemeToggle /><Link href="/contact" className={styles.contact}>Contact us</Link></div>
+            <div className={styles.navActions}>
+              <SearchButton />
+              <ThemeToggle />
+              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the cart. */}
+              <span className="md:hidden"><MobileCartLink invertInDark={false} /></span>
+              <Link href="/contact" className={styles.contact}>Contact us</Link>
+            </div>
             <details className={styles.mobileMenu}>
               <summary>Menu</summary>
-              <div><Link href="/shop">View all products</Link><Link href={`${homeCategoryHref("off-grid-inverters", homeQuery)}#home-products`}>Inverters</Link><Link href={`${homeCategoryHref("lithium-batteries", homeQuery)}#home-products`}>Batteries</Link><Link href={`${homeCategoryHref("solar-kits", homeQuery)}#home-products`}>Solar kits</Link><Link href="/contact">Contact us</Link></div>
+              <div><Link href="/shop">View all products</Link><Link href="/shop/off-grid-inverters">Inverters</Link><Link href="/shop/lithium-batteries">Batteries</Link><Link href="/shop/solar-kits">Solar kits</Link><Link href="/contact">Contact us</Link></div>
             </details>
           </nav>
         </header>
