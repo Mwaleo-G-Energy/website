@@ -18,11 +18,26 @@ describe("Contact page", () => {
     expect(html).not.toMatch(/Stanbank House/i);
   });
 
-  it("shows the confirmed weekday and Saturday hours and asks visitors to confirm Sunday", () => {
+  it("lists the Kilifi office with its own heading, and says its hours are not confirmed", () => {
+    expect(html).toContain(">Nairobi CBD</h3>");
+    expect(html).toContain(">Kilifi Town</h3>");
+    expect(html).toContain("Olaitiptip Market, Kilifi Town");
+    expect(html).toContain("Opening hours are not confirmed yet. Call before visiting.");
+    expect(html.indexOf("Monday–Friday")).toBeLessThan(html.indexOf("Kilifi Town"));
+  });
+
+  it("offers a call button for each number, showing the number", () => {
+    expect(html).toContain('href="tel:+254755365561"');
+    expect(html).toContain(">Call 0717 338 060</a>");
+    expect(html).toContain(">Call 0755 365 561</a>");
+  });
+
+  it("shows the confirmed weekday and Saturday hours, and that the shop is closed on Sunday", () => {
     expect(html).toContain("Opening hours");
     expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");
     expect(html).toContain("Saturday: 10:00 AM–6:00 PM");
-    expect(html).toContain("Sunday: Hours are not confirmed. Contact us before visiting.");
+    expect(html).toContain("Sunday: Closed");
+    expect(html).not.toContain("Hours are not confirmed. Contact us");
   });
 
   it("checks whether the Wix form is available before claiming it can send messages", () => {
