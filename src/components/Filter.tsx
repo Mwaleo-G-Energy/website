@@ -43,7 +43,7 @@ const field =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
 const label = "mb-1 block text-xs font-medium text-gray-600";
 
-// `leading` puts other controls (the homepage category pills) in the same phone row as a compact filter button.
+// `leading` puts other controls (the homepage category pills) first: in one row with a compact filter button on a phone, above price and sort on larger screens.
 const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.ReactNode }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -109,11 +109,11 @@ const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.R
     <div className="space-y-3" aria-busy={pending}>
       <p role="status" className="sr-only">{pending ? "Updating products." : ""}</p>
       {leading ? (
-        <div className="flex items-center gap-2 md:hidden">
+        <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1">{leading}</div>
           <button
             type="button"
-            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold md:hidden"
             aria-label={`Filter and sort${activeCount > 0 ? `, ${activeCount} active` : ""}`}
             aria-expanded={mobileOpen}
             aria-controls="shop-filter-panel"

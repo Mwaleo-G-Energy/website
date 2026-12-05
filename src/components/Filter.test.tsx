@@ -73,13 +73,13 @@ describe("Filter", () => {
     expect(render("sort=asc+price&min=1000")).toContain("Filter &amp; sort · 2 active");
   });
 
-  it("puts other controls beside a round filter button in one phone row when given them", () => {
+  it("puts other controls first, beside a round filter button that only phones show", () => {
     nav.query = "sort=asc+price&min=1000";
     const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);
-    const row = html.match(/<div class="flex items-center gap-2 md:hidden">.*?<\/button><\/div>/s)?.[0] ?? "";
+    const row = html.match(/<div class="flex items-center gap-2">.*?<\/button><\/div>/s)?.[0] ?? "";
     expect(row).toContain("Category pills");
     expect(row).toMatch(/<button[^>]*aria-label="Filter and sort, 2 active"[^>]*aria-expanded="false"[^>]*aria-controls="shop-filter-panel"/);
-    expect(row).toContain("h-11 w-11");
+    expect(row).toMatch(/<button[^>]*class="[^"]*h-11 w-11[^"]*md:hidden"/);
     expect(row).toContain("<svg");
     expect(html).not.toContain("Filter &amp; sort");
     expect(html).toContain('class="hidden flex-col');

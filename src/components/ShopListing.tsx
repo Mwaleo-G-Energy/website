@@ -4,11 +4,10 @@ import CatalogueSections from "@/components/CatalogueSections";
 import ProductList from "@/components/ProductList";
 import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
-import CategoryCarousel from "@/components/CategoryCarousel";
 import ShopPlaceKeeper from "@/components/ShopPlaceKeeper";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { getPriceBounds } from "@/lib/storeProducts";
-import { categoryChips, categoryHref, hasFilters, LAUNCH_CATEGORIES, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
+import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
 import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 import { listingHref } from "@/lib/shopPlace";
@@ -35,14 +34,6 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
   const sections = chips.flatMap(({ slug }) => {
     const found = categories.find((item) => item.slug === slug);
     return found && (!category || found.id === category.id) ? [found] : [];
-  });
-  const cards = chips.flatMap(({ slug }) => {
-    const found = categories.find((item) => item.slug === slug);
-    if (!found) return [];
-    const description = found.description
-      || LAUNCH_CATEGORIES.find((item) => storeSlugFor([found], item.slug))?.description
-      || `Browse our ${found.name.toLowerCase()}.`;
-    return [{ name: found.name, slug: found.slug, description }];
   });
 
   return (
@@ -75,12 +66,10 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
         </p>
       </div>
 
-      {/* Homepage: category cards on larger screens; on a phone, a single row of pills beside the filter button. */}
-      {embedded
-        ? <div className="hidden md:block"><CategoryCarousel categories={cards} activeSlug={activeSlug} homeQuery={homeQuery} /></div>
-        : <CategoryChips chips={chips} activeSlug={activeSlug} />}
+      {/* The homepage puts its category pills in the filter bar: one row beside the filter button on a phone, wrapping above price and sort on larger screens. */}
+      {!embedded && <CategoryChips chips={chips} activeSlug={activeSlug} />}
 
-      <div className={embedded ? "mt-1 border-b border-gray-200 pb-3 md:mt-6 md:border-t md:py-5" : "mt-6 border-y border-gray-200 py-5"}>
+      <div className={embedded ? "mt-1 border-b border-gray-200 pb-3 md:mt-2 md:pb-5" : "mt-6 border-y border-gray-200 py-5"}>
         <Suspense fallback={<div className="h-16" />}>
           <Filter bounds={bounds} leading={embedded ? <CategoryChips chips={chips} activeSlug={activeSlug} homeQuery={homeQuery} /> : undefined} />
         </Suspense>
