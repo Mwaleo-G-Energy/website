@@ -4,6 +4,7 @@ import { wixClientServer } from "@/lib/wixClientServer";
 import { members } from "@wix/members";
 import Link from "next/link";
 import { format } from "timeago.js";
+import { priceLabel, positivePrice } from "@/lib/purchasePrice";
 
 const ProfilePage = async () => {
   const wixClient = await wixClientServer();
@@ -86,7 +87,7 @@ const ProfilePage = async () => {
             >
               <span className="w-1/4">{order._id?.substring(0, 10)}...</span>
               <span className="w-1/4">
-                KES{order.priceSummary?.subtotal?.amount}
+                {priceLabel(positivePrice(order.priceSummary?.subtotal?.amount))}
               </span>
               {order._createdDate && (
                 <span className="w-1/4">{format(order._createdDate)}</span>

@@ -5,7 +5,7 @@ import OrderOnWhatsApp from "@/components/OrderOnWhatsApp";
 import ProductDescription from "@/components/ProductDescription";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
-import { productPrice, QUOTE_PRICE_LABEL } from "@/lib/purchasePrice";
+import { priceLabel, productPrice } from "@/lib/purchasePrice";
 import DOMPurify from "isomorphic-dompurify";
 import { Metadata } from "next";
 import { breadcrumbJsonLd, jsonLdScript, productJsonLd, productMetadata } from "@/lib/seo";
@@ -29,6 +29,12 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
         product?.completeVariantPrices && variants.length > 0 &&
         variants.every(variant => variant._id && productPrice(variant.variant?.priceData) === price)
     );
+    // Every visible option's price, known only when all of them were read; a single missing price means no range is claimed.
+    const optionPrices = product?.completeVariantPrices ? variants.map(variant => productPrice(variant.variant?.priceData)) : [];
+    const knownPrices = optionPrices.every((value): value is number => value !== null) ? optionPrices : [];
+    const priceRange = !singlePrice && knownPrices.length > 1
+        ? { low: Math.min(...knownPrices), high: Math.max(...knownPrices), count: knownPrices.length }
+        : null;
     return {
         name: product?.name ?? "",
         slug,
@@ -39,6 +45,7 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
         sku: product?.sku,
         brand: product?.brand,
         price: singlePrice ? price : null,
+        priceRange,
         inStock: Boolean(product?.stock?.inStock),
     };
 };
@@ -148,10 +155,10 @@ const SinglePage = async ({ params }: Props) => {
                 {!hasOptions && (
                     <div className="flex items-baseline gap-4">
                         {price !== null && data?.price != null && data.price > price && (
-                            <s className="text-base text-gray-500">KES {data.price}</s>
+                            <s className="text-base text-gray-500">{priceLabel(data.price)}</s>
                         )}
                         <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
-                            {price === null ? QUOTE_PRICE_LABEL : `KES ${price}`}
+                            {priceLabel(price)}
                         </p>
                     </div>
                 )}

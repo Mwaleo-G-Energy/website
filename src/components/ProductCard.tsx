@@ -15,8 +15,9 @@ const STOCK_STATUS_LABELS: Record<ProductCard["stockStatus"], string> = {
 };
 
 // Product cards use an image stage rather than an enclosing tile; the product photo stays the focus.
-const ProductCardView = ({ product }: { product: ProductCard }) => {
+const ProductCardView = ({ product, headingLevel = "h3" }: { product: ProductCard; headingLevel?: "h3" | "h4" }) => {
     const onSale = product.compareAtLabel !== null && product.discountPercent !== null;
+    const Heading = headingLevel;
 
     return (
         <Link href={"/" + product.slug} data-product-link className="group flex h-full flex-col gap-2.5 rounded-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold focus-visible:ring-offset-4">
@@ -46,7 +47,7 @@ const ProductCardView = ({ product }: { product: ProductCard }) => {
                     <ChevronRightIcon className="h-4 w-4 -rotate-45" />
                 </span>
             </div>
-            <h3 className="min-h-[2.75em] font-display text-sm font-bold leading-snug text-gray-900 line-clamp-2 sm:text-base">{product.name}</h3>
+            <Heading className="min-h-[2.75em] font-display text-sm font-bold leading-snug text-gray-900 line-clamp-2 sm:text-base">{product.name}</Heading>
             <p data-price className="flex min-h-6 flex-wrap items-baseline gap-x-2 text-sm">
                 {onSale ? (
                     <>

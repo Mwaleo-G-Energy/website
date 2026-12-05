@@ -1,6 +1,39 @@
 import { readFileSync } from "node:fs";
+import { runInNewContext } from "node:vm";
 import { describe, expect, it } from "vitest";
 import config from "../../tailwind.config";
+
+describe("Google Tag Manager", () => {
+  const source = readFileSync("src/app/layout.tsx", "utf8");
+  const head = source.match(/<head>([\s\S]*?)<\/head>/)?.[1] ?? "";
+  const initialization = head.match(/__html: `([\s\S]*?)`/)?.[1] ?? "";
+  const containerUrl = "https://www.googletagmanager.com/gtm.js?id=GTM-NJGZ78GW";
+
+  it("loads the requested container once, asynchronously, in the shared head", () => {
+    expect(head).toContain(`<script async src="${containerUrl}" />`);
+    expect(source.split(containerUrl)).toHaveLength(2);
+    expect(head.indexOf(initialization)).toBeLessThan(head.indexOf(containerUrl));
+  });
+
+  it("queues Google's initialization command before the container loads", () => {
+    const context = { dataLayer: undefined as IArguments[] | undefined };
+    runInNewContext(`globalThis.window = globalThis;\n${initialization}`, context);
+    const commands = context.dataLayer ?? [];
+    expect(commands).toHaveLength(1);
+    expect(Array.from(commands[0])[0]).toBe("js");
+    expect(Object.prototype.toString.call(commands[0][1])).toBe("[object Date]");
+  });
+
+  it("preserves events that were queued before the tag initialized", () => {
+    const existingEvent = { event: "existing_event" };
+    const dataLayer: unknown[] = [existingEvent];
+    const context = { dataLayer };
+    runInNewContext(`globalThis.window = globalThis;\n${initialization}`, context);
+    expect(context.dataLayer).toBe(dataLayer);
+    expect(dataLayer[0]).toBe(existingEvent);
+    expect(dataLayer).toHaveLength(2);
+  });
+});
 
 // The page is drawn under the notch (viewport-fit=cover), so the page itself has to stay inside the safe area.
 describe("root layout", () => {

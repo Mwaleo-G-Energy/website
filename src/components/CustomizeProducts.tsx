@@ -3,7 +3,7 @@
 import { products } from "@wix/stores";
 import { useState } from "react";
 import Add from "./Add";
-import { QUOTE_PRICE_LABEL, variantPrice } from "@/lib/purchasePrice";
+import { priceLabel, QUOTE_PRICE_LABEL, variantPrice } from "@/lib/purchasePrice";
 
 const CustomizeProducts = ({ productId, variants, productOptions, managed, basePrice, stockNumber }: {
     productId: string;
@@ -111,7 +111,7 @@ const CustomizeProducts = ({ productId, variants, productOptions, managed, baseP
             {canShowSelection ? (
                 <>
                     <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
-                        {amount === null ? QUOTE_PRICE_LABEL : `KES ${amount}`}
+                        {priceLabel(amount)}
                     </p>
                     <Add
                         key={selectedVariant?._id ?? JSON.stringify(selectedOptions)}

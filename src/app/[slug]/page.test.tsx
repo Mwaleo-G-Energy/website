@@ -45,8 +45,8 @@ describe("product page prices", () => {
 
   it("keeps the payable price, compare-at price and add-to-cart action for a priced item", async () => {
     const html = await render({ priceData: { price: 48000, discountedPrice: 45000 } });
-    expect(html).toContain("KES 48000");
-    expect(html).toContain("KES 45000");
+    expect(html).toContain("KES 48,000");
+    expect(html).toContain("KES 45,000");
     expect(html).toContain("Add to Cart");
     expect(html).toContain('"price":45000');
   });
@@ -69,6 +69,17 @@ describe("product page prices", () => {
     expect(queryProductVariants).toHaveBeenCalledWith("p1", { paging: { limit: 100, offset: 0 } });
     expect(html).toContain("Choose options to see the price.");
     expect(html).toContain('"price":48000');
+  });
+
+  it("gives search engines a price range when the options are priced differently", async () => {
+    queryProductVariants.mockResolvedValue({ variants: [variant("v1", 48000), variant("v2", 62000), variant("v3", 55000)] });
+    const html = await render(optionData);
+    expect(html).toContain('"@type":"AggregateOffer"');
+    expect(html).toContain('"lowPrice":48000');
+    expect(html).toContain('"highPrice":62000');
+    expect(html).toContain('"offerCount":3');
+    expect(html).toContain('"priceCurrency":"KES"');
+    expect(html).not.toContain('"price":');
   });
 
   it("checks a later variant page before advertising a shared price", async () => {

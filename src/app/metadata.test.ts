@@ -113,6 +113,8 @@ describe("the home page's title and description", () => {
     expect(layout).toContain('default: `${SITE_NAME} | Felicity Solar in Nairobi`');
     expect(layout).toContain("description: SITE_DESCRIPTION");
     expect(SITE_DESCRIPTION).toContain("Authorised Felicity Solar dealer in Nairobi CBD");
+    expect(SITE_DESCRIPTION).toMatch(/hybrid/i);
+    expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(155);
     expect(SITE_DESCRIPTION).not.toMatch(/watch|engraving|free delivery/i);
   });
 });
@@ -128,9 +130,9 @@ describe("home storefront", () => {
     expect(home).toContain('href="/contact" className={styles.secondary}>Request solar installation</Link>');
     expect(home).not.toContain("<Slider");
     expect(home).toContain("/solar/solar-technician-hero.jpg");
-    expect(home).toContain("<CategoryCarousel categories={LAUNCH_CATEGORIES}");
+    expect(home).not.toContain("<CategoryCarousel");
     expect(home).not.toContain("styles.topline");
-    expect(home.indexOf("Shop by category")).toBeGreaterThan(home.indexOf("Shop solar, batteries, inverters"));
+    expect(home).not.toContain("Shop by category");
     expect(home).toContain("<HomeCatalogue searchParams={searchParams}");
     expect(home).not.toContain("SolarShowcase");
   });

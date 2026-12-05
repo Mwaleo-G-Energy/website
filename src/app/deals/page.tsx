@@ -1,16 +1,30 @@
+import type { Metadata } from "next";
 import { pageShare } from "@/lib/seo";
+import { hasDeals } from "@/lib/storeProducts";
+import { wixClientServer } from "@/lib/wixClientServer";
 import ProductList from "@/components/ProductList";
 import ShopPlaceKeeper from "@/components/ShopPlaceKeeper";
 import Link from "next/link";
 import { Suspense } from "react";
 import { listingHref } from "@/lib/shopPlace";
 
-export const metadata = {
-    title: "Deals",
-    description: "Browse current offers on solar equipment at Mwaleo Green Energy.",
-    alternates: { canonical: "/deals" },
-    openGraph: pageShare("/deals"),
-};
+// With nothing on sale the page is an empty list, so search engines are asked to skip it until there is an offer.
+export async function generateMetadata(): Promise<Metadata> {
+    let live = true;
+    try {
+        const wixClient = await wixClientServer();
+        live = await hasDeals((url, init) => wixClient.fetchWithAuth(url, init));
+    } catch (error) {
+        console.error("Deals: offer check failed", error);
+    }
+    return {
+        title: "Deals",
+        description: "Browse current offers on solar equipment at Mwaleo Green Energy.",
+        alternates: { canonical: "/deals" },
+        openGraph: pageShare("/deals"),
+        ...(live ? {} : { robots: { index: false, follow: true } }),
+    };
+}
 
 // Lists the products that are really on sale: those with an old price set above the current price in Wix.
 // Nothing here needs updating by hand. Changing a price in Wix changes this page.

@@ -57,7 +57,8 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
       type: "website",
       locale: "en_KE",
       siteName: SITE_NAME,
-      title: typeof title === "string" ? title : title.absolute,
+      // A written SEO title already carries the shop's name; a plain category name gets it added, as the page title does.
+      title: typeof title === "string" ? `${title} | ${SITE_NAME}` : title.absolute,
       description,
       url: href,
       images: [{ url: "/share-image.png", width: 1200, height: 630, alt: SITE_NAME }],

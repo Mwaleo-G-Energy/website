@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { ChevronLeftIcon } from "@/components/icons";
-import { backTarget, clearPlace, handleProductPageNavigation, isWebNavigationHref, markForRestore, readPlace } from "@/lib/shopPlace";
+import { backTarget, clearPlace, handleProductPageNavigation, isWebNavigationHref, markForRestore, normalizeListingHref, readPlace } from "@/lib/shopPlace";
 
 const session = (): Storage | null => {
   try {
@@ -49,9 +49,19 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
       const preservePlace = handleProductPageNavigation(store, currentProductPath, destination, link.hasAttribute("data-product-return"));
       preservePlaceFor = preservePlace ? destination : null;
     };
+    const onPopState = () => {
+      const saved = readPlace(store);
+      const address = `${window.location.pathname}${window.location.search}`;
+      if (saved?.product === currentProductPath && normalizeListingHref(address) === saved.href) {
+        markForRestore(store);
+        preservePlaceFor = `${address}${window.location.hash}`;
+      }
+    };
     document.addEventListener("click", onClick, true);
+    window.addEventListener("popstate", onPopState);
     return () => {
       document.removeEventListener("click", onClick, true);
+      window.removeEventListener("popstate", onPopState);
       effectMounted.current = false;
       queueMicrotask(() => {
         if (effectMounted.current && effectProductPath.current === currentProductPath) return;
@@ -64,6 +74,7 @@ const BackToShop = ({ productPath }: { productPath: string }) => {
   return (
     <Link
       href={target.href}
+      scroll={!target.fromList}
       data-product-return={target.fromList ? "" : undefined}
       onClick={(event) => {
         const store = session();

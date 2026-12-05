@@ -166,6 +166,16 @@ export const categoryHasProducts = async (fetchLike: FetchLike, categoryId: stri
 
 // How many products each category has, from one request. The map is keyed by category id and has no entry for an empty category.
 // Null when the store cannot answer, so a caller can show everything instead of hiding categories by mistake.
+// True when at least one product is really on sale, so the deals page has something to show. Like categoryHasProducts, it says yes
+// when the store cannot answer, so a hiccup never takes the page out of search.
+export const hasDeals = async (fetchLike: FetchLike): Promise<boolean> => {
+  try {
+    return (await listProducts(fetchLike, { onSale: true, limit: 1 })).items.length > 0;
+  } catch {
+    return true;
+  }
+};
+
 export const getCategoryCounts = async (fetchLike: FetchLike): Promise<Map<string, number> | null> => {
   try {
     const response = await fetchLike(PRODUCTS_SEARCH_URL, {

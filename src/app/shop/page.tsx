@@ -11,7 +11,7 @@ export async function generateMetadata({ searchParams }: { searchParams: Promise
     const params = await searchParams;
     return {
         title: "Shop solar equipment",
-        description: "Browse Felicity Solar inverters, lithium batteries and off-grid kits at Mwaleo Green Energy.",
+        description: "Browse Felicity Solar off-grid and hybrid inverters, batteries, solar panels and kits at Mwaleo Green Energy.",
         alternates: { canonical: "/shop" },
         openGraph: pageShare("/shop"),
         // A search or a filtered list is not a page to rank: the plain shop is.

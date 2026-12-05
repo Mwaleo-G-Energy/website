@@ -1,11 +1,14 @@
+// @vitest-environment jsdom
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const nav = vi.hoisted(() => ({ query: "" }));
+const nav = vi.hoisted(() => ({ query: "", pathname: "/shop", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/shop",
+  usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.query),
-  useRouter: () => ({ replace: () => {} }),
+  useRouter: () => ({ replace: nav.replace }),
 }));
 
 import Filter, { cleanPrice, nextUrl, orderedPrices } from "@/components/Filter";
@@ -16,6 +19,49 @@ const render = (query = "", bounds?: { min: number; max: number }) => {
 };
 
 describe("Filter", () => {
+  it("sorts inside the homepage without scrolling or dropping the selected category", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.pathname = "/";
+    nav.query = "cat=off-grid-inverters-1&min=30000";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<Filter />));
+      const sort = container.querySelector<HTMLSelectElement>('select[name="sort"]')!;
+      await act(async () => {
+        sort.value = "asc price";
+        sort.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(nav.replace).toHaveBeenLastCalledWith("/?cat=off-grid-inverters-1&min=30000&sort=asc+price", { scroll: false });
+    } finally {
+      await act(async () => root.unmount());
+      nav.pathname = "/shop";
+      nav.query = "";
+    }
+  });
+
+  it("applies typed homepage prices without scrolling away from the catalogue", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.pathname = "/";
+    nav.query = "cat=off-grid-inverters-1&sort=asc+price";
+    const container = document.createElement("div");
+    // Use a connected form so browser form data follows the same path as the real price controls.
+    document.body.append(container);
+    const formRoot = createRoot(container);
+    try {
+      await act(async () => formRoot.render(<Filter />));
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
+      container.querySelector<HTMLInputElement>('[name="min"]')!.value = "30,000";
+      container.querySelector<HTMLInputElement>('[name="max"]')!.value = "80,000";
+      await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+      expect(nav.replace).toHaveBeenLastCalledWith("/?cat=off-grid-inverters-1&sort=asc+price&min=30000&max=80000", { scroll: false });
+    } finally {
+      await act(async () => formRoot.unmount());
+      container.remove();
+      nav.pathname = "/shop";
+      nav.query = "";
+    }
+  });
   it("keeps mobile controls collapsed behind one accessible, compact disclosure", () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*Filter &amp; sort/s);
@@ -25,6 +71,35 @@ describe("Filter", () => {
 
   it("shows how many filter groups are active without opening the panel", () => {
     expect(render("sort=asc+price&min=1000")).toContain("Filter &amp; sort · 2 active");
+  });
+
+  it("puts other controls first, beside a round filter button that only phones show", () => {
+    nav.query = "sort=asc+price&min=1000";
+    const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);
+    const row = html.match(/<div class="flex items-center gap-2">.*?<\/button><\/div>/s)?.[0] ?? "";
+    expect(row).toContain("Category pills");
+    expect(row).toMatch(/<button[^>]*aria-label="Filter and sort, 2 active"[^>]*aria-expanded="false"[^>]*aria-controls="shop-filter-panel"/);
+    expect(row).toMatch(/<button[^>]*class="[^"]*h-11 w-11[^"]*md:hidden"/);
+    expect(row).toContain("<svg");
+    expect(html).not.toContain("Filter &amp; sort");
+    expect(html).toContain('class="hidden flex-col');
+  });
+
+  it("lines up Price and Sort on larger screens and keeps the panel clear in the dark theme", () => {
+    const html = render();
+    const panel = html.match(/<div id="shop-filter-panel"[^>]*>/)?.[0] ?? "";
+    expect(panel).toContain("md:items-center");
+    expect(panel).toContain("bg-[var(--surface)]");
+    expect(panel).not.toMatch(/ bg-white /);
+    expect(html).toMatch(/<div class="md:flex md:items-center md:gap-3"><label[^>]*md:mb-0[^>]*>Sort by<\/label>/);
+    expect(html).toMatch(/<select[^>]*class="[^"]*min-h-11/);
+  });
+
+  it("names the round filter button without a count when nothing is chosen", () => {
+    nav.query = "";
+    const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);
+    expect(html).toContain('aria-label="Filter and sort"');
+    expect(html).not.toContain("bg-brand-gold px-1");
   });
 
   it("offers sorting and a price range, each with a visible label", () => {
@@ -117,56 +192,57 @@ describe("Filter boxes", () => {
   });
 });
 
-describe("Filter price slider", () => {
+describe("compact price filter", () => {
   const bounds = { min: 0, max: 6500 };
 
-  it("replaces the typed boxes with two handles on one bar, each named for screen readers", () => {
+  it("starts as a quiet Price button with the numeric fields hidden", () => {
     const html = render("", bounds);
-    expect(html.match(/<input[^>]*type="range"/g)).toHaveLength(2);
-    expect(html).toContain('aria-label="Minimum price"');
-    expect(html).toContain('aria-label="Maximum price"');
-    expect(html).not.toContain('name="min"');
-    expect(html).not.toContain(">Apply<");
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toMatch(/<form[^>]*role="dialog"[^>]*hidden=""/);
+    expect(html).not.toContain('type="range"');
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).not.toContain("KES 6,500");
   });
 
-  it("covers the whole price range of the shop in steps of 100", () => {
-    const html = render("", bounds);
-    for (const input of html.match(/<input[^>]*type="range"[^>]*>/g) ?? []) {
-      expect(input).toContain('min="0"');
-      expect(input).toContain('max="6500"');
-      expect(input).toContain('step="100"');
-    }
-  });
-
-  it("starts at the full range and shows the prices in words", () => {
-    const t = render("", bounds).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(t).toContain("KES 0");
-    expect(t).toContain("KES 6,500");
-  });
-
-  it("starts at the shopper's chosen range", () => {
+  it("shows only the chosen range beside the price label", () => {
     const html = render("min=3000&max=4500", bounds);
+    expect(html).toContain("KES 3,000 – 4,500");
     expect(html).toContain('value="3000"');
     expect(html).toContain('value="4500"');
-    expect(html.replace(/<[^>]+>/g, " ")).toContain("KES 3,000");
     expect(html).toContain("Clear");
+    expect(render("min=3000", bounds)).toContain("From KES 3,000");
+    expect(render("max=4500", bounds)).toContain("Up to KES 4,500");
   });
 
-  it("shows no Clear link while the whole range is chosen", () => {
-    expect(render("", bounds)).not.toContain("Clear");
+  it("works without price bounds and offers Clear only for an active price filter", () => {
+    expect(render("", undefined)).toContain('name="min"');
+    expect(render("", bounds)).not.toContain(">Clear<");
+    expect(render("min=1000", bounds)).toContain(">Clear<");
   });
 
-  it("is drawn in the brand colours and fills the bar between the handles", () => {
-    const html = render("min=1000&max=3000", bounds);
-    expect(html).toContain("bg-brand-navy");
-    expect(html).toMatch(/style="[^"]*left:\s*15\.\d+%/);
-    expect(html).not.toMatch(/pink|rose/);
-  });
-
-  it("still offers the typed boxes when the shop's price range is unknown", () => {
-    const html = render("", undefined);
-    expect(html).toContain('name="min"');
-    expect(html).not.toContain('type="range"');
+  it("focuses the minimum field when opened, closes on Escape and outside clicks, and returns keyboard focus", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.query = "";
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<Filter bounds={bounds} />));
+      const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+      const form = container.querySelector("form")!;
+      await act(async () => trigger.click());
+      expect(form.hidden).toBe(false);
+      expect(document.activeElement).toBe(container.querySelector('[name="min"]'));
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      expect(form.hidden).toBe(true);
+      expect(document.activeElement).toBe(trigger);
+      await act(async () => trigger.click());
+      await act(async () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+      expect(form.hidden).toBe(true);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
   });
 });
 
