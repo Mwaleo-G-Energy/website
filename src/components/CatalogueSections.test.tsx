@@ -20,6 +20,11 @@ describe("homepage category sections", () => {
   it("keeps category order, shows small selections and sends View more to the full filtered category", async () => {
     const html = renderToStaticMarkup(await CatalogueSections({ categories, searchParams: { cat: categories[0].slug, sort: "asc price", min: "30000", page: "2" } }));
     expect(html.indexOf("Off-grid inverters")).toBeLessThan(html.indexOf("Lithium batteries"));
+    const headers = html.match(/<header[^>]*>[\s\S]*?<\/header>/g) ?? [];
+    expect(headers).toHaveLength(2);
+    expect(headers[0]).toContain('id="category-off-grid-inverters-1"');
+    expect(headers[0]).toContain('aria-label="View more off-grid inverters"');
+    expect(headers[0]).not.toContain("Products");
     expect(html).toContain('href="/shop/off-grid-inverters-1?min=30000&amp;sort=asc+price"');
     expect(html).not.toContain("page=2");
     expect(html).not.toContain("cat=");

@@ -11,6 +11,7 @@ import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/li
 import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 import { listingHref } from "@/lib/shopPlace";
+import { ChevronRightIcon } from "@/components/icons";
 
 type Params = { [key: string]: string | string[] | undefined };
 
@@ -61,7 +62,6 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
               ? category.description || `Browse our ${category.name} collection`
               : "Browse our complete collection"}
         </p>
-        {embedded && <Link href="/shop" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gray-800 underline underline-offset-4 hover:text-brand-leaf-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">View all products</Link>}
       </div>
 
       <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} homeQuery={embedded ? currentHref?.split("?")[1] ?? "" : undefined} />
@@ -80,6 +80,14 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
             emptyMessage={!hasFilters(searchParams) && !searchParams.page ? "Coming soon." : undefined}
           />}
         </Suspense>
+        {embedded && (
+          <div className="mt-10 border-t border-gray-200 pt-8 md:mt-14">
+            <Link href="/shop" className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-sm bg-brand-gold px-6 py-3 text-sm font-semibold text-brand-black transition-colors hover:bg-brand-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy sm:w-auto">
+              View all products
+              <ChevronRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

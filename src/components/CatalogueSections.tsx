@@ -35,10 +35,10 @@ export default async function CatalogueSections({ categories, searchParams }: { 
   delete filters.page;
   const sections = await Promise.all(visible.map(async ({ category, page }) => (
     <section key={category.id} aria-labelledby={`category-${category.slug}`}>
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h3 id={`category-${category.slug}`} className="min-w-0 font-display text-2xl font-bold text-gray-900 md:text-3xl">{category.name}</h3>
-        <Link href={listingHref(categoryHref(category.slug), filters) ?? categoryHref(category.slug)} aria-label={`View more ${category.name.toLowerCase()}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-gray-800 underline underline-offset-4 hover:text-brand-leaf-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">View more</Link>
-      </div>
+      <header className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-l-4 border-brand-gold bg-brand-cream px-4 py-3 md:px-5 md:py-4">
+        <h3 id={`category-${category.slug}`} className="min-w-0 max-w-full break-words font-display text-2xl font-bold text-gray-900 md:text-4xl">{category.name}</h3>
+        <Link href={listingHref(categoryHref(category.slug), filters) ?? categoryHref(category.slug)} aria-label={`View more ${category.name.toLowerCase()}`} className="ml-auto inline-flex min-h-11 items-center text-xs font-semibold text-gray-800 underline underline-offset-4 hover:text-brand-leaf-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold md:text-sm">View more</Link>
+      </header>
       {page
         ? await ProductList({ categoryId: category.id, productsPage: page, paginate: false, headingLevel: "h4" })
         : <p className="py-6 text-gray-600">We could not load these products. Please refresh in a moment.</p>}

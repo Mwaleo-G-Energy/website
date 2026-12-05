@@ -29,7 +29,7 @@ describe("embedded shop listing", () => {
     expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?min=100&page=2&sort=asc+price" });
   });
 
-  it("puts off-grid inverters first on the homepage and offers an explicit full-shop link", async () => {
+  it("puts off-grid inverters first and offers a full-shop action after all homepage product sections", async () => {
     const page = (id: string, name: string, slug: string) => ({ id, name, slug, description: "", seoTitle: null, seoDescription: null });
     const offGrid = page("o", "Off-grid inverters", "off-grid-inverters-1");
     const kits = page("k", "Solar kits", "solar-kits");
@@ -37,6 +37,8 @@ describe("embedded shop listing", () => {
     expect(sections).toHaveBeenLastCalledWith({ categories: [offGrid, kits], searchParams: { sort: "asc price" } });
     expect(html).toContain('href="/shop"');
     expect(html).toContain("View all products");
+    expect(html.indexOf("Category sections")).toBeLessThan(html.indexOf("View all products"));
+    expect(html.match(/>View all products/g)).toHaveLength(1);
     expect(categoryProps).toHaveBeenLastCalledWith(expect.objectContaining({ homeQuery: "sort=asc+price" }));
   });
 
@@ -60,6 +62,7 @@ describe("embedded shop listing", () => {
     const html = renderToStaticMarkup(await ShopListing({ category: null, categories: [], searchParams: {} }));
     expect(html).toMatch(/<h1[^>]*>Shop all products<\/h1>/);
     expect(html).toContain("BreadcrumbList");
+    expect(html).not.toContain("View all products");
   });
 
   it("leaves a category with no products out of the tabs, and keeps the one being viewed", async () => {
