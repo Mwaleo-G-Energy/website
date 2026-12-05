@@ -85,6 +85,16 @@ describe("Filter", () => {
     expect(html).toContain('class="hidden flex-col');
   });
 
+  it("lines up Price and Sort on larger screens and keeps the panel clear in the dark theme", () => {
+    const html = render();
+    const panel = html.match(/<div id="shop-filter-panel"[^>]*>/)?.[0] ?? "";
+    expect(panel).toContain("md:items-center");
+    expect(panel).toContain("bg-[var(--surface)]");
+    expect(panel).not.toMatch(/ bg-white /);
+    expect(html).toMatch(/<div class="md:flex md:items-center md:gap-3"><label[^>]*md:mb-0[^>]*>Sort by<\/label>/);
+    expect(html).toMatch(/<select[^>]*class="[^"]*min-h-11/);
+  });
+
   it("names the round filter button without a count when nothing is chosen", () => {
     nav.query = "";
     const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);

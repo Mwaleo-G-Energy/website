@@ -106,7 +106,7 @@ const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.R
   };
 
   return (
-    <div className="space-y-3" aria-busy={pending}>
+    <div className="space-y-3 md:space-y-5" aria-busy={pending}>
       <p role="status" className="sr-only">{pending ? "Updating products." : ""}</p>
       {leading ? (
         <div className="flex items-center gap-2">
@@ -137,7 +137,7 @@ const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.R
           <span aria-hidden="true">{mobileOpen ? "−" : "+"}</span>
         </button>
       )}
-      <div id="shop-filter-panel" className={`${mobileOpen ? "flex" : "hidden"} flex-col gap-4 border border-gray-200 bg-white p-3 md:flex md:flex-row md:items-end md:justify-between md:border-0 md:bg-transparent md:p-0`}>
+      <div id="shop-filter-panel" className={`${mobileOpen ? "flex" : "hidden"} flex-col gap-4 border border-gray-200 bg-[var(--surface)] p-3 md:flex md:flex-row md:items-center md:justify-between md:border-0 md:bg-transparent md:p-0`}>
         <div ref={priceControl} className="relative min-w-0">
           <button
             ref={priceButton}
@@ -178,14 +178,15 @@ const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.R
           </form>
         </div>
 
-      <div>
-        <label htmlFor="filter-sort" className={label}>Sort by</label>
+      {/* On larger screens the label sits beside the select, so Sort lines up with the Price button. */}
+      <div className="md:flex md:items-center md:gap-3">
+        <label htmlFor="filter-sort" className={`${label} md:mb-0 md:whitespace-nowrap md:text-sm`}>Sort by</label>
         <select
           key={sort}
           id="filter-sort"
           name="sort"
           defaultValue={sort}
-          className={`${field} w-full sm:w-52`}
+          className={`${field} min-h-11 w-full sm:w-52`}
           onChange={(e) => update(nextUrl(pathname, searchParams, { sort: e.target.value }))}
         >
           <option value="">Default</option>
