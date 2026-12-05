@@ -11,6 +11,7 @@ import Skeleton from "@/components/Skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
+import { WHATSAPP_URL } from "@/lib/contact";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -77,11 +78,37 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
           <HomeCatalogue searchParams={searchParams} />
         </Suspense>
       </section>
-      <section className={styles.help}>
-        <p className={styles.eyebrow}>A system that fits</p>
-        <h2>Choosing an inverter or battery?</h2>
-        <p>Tell us what you need to power. We can help you explore the equipment and check availability.</p>
-        <Link href="/contact">Talk to Mwaleo <span aria-hidden="true">→</span></Link>
+      <section className={styles.closingHero} aria-labelledby="green-energy-title">
+        <svg width="0" height="0" aria-hidden="true" focusable="false">
+          <defs>
+            <filter id="green-energy-outline" colorInterpolationFilters="sRGB">
+              <feMorphology in="SourceAlpha" operator="erode" radius="1.4" result="interior" />
+              <feComposite in="SourceGraphic" in2="interior" operator="out" />
+            </filter>
+            <filter id="green-energy-outline-mobile" colorInterpolationFilters="sRGB">
+              <feMorphology in="SourceAlpha" operator="erode" radius="0.7" result="interior" />
+              <feComposite in="SourceGraphic" in2="interior" operator="out" />
+            </filter>
+          </defs>
+        </svg>
+        <Image
+          src="/solar/solar-panels-footer.jpg"
+          alt=""
+          fill
+          sizes="100vw"
+          className={styles.closingImage}
+        />
+        <div className={styles.closingContent}>
+          <h2 id="green-energy-title" className={styles.closingTitle}>GREEN ENERGY</h2>
+          <div className={styles.closingActions}>
+            <p>Solar equipment for your home or business.</p>
+            {WHATSAPP_URL && (
+              <a href={WHATSAPP_URL} className={styles.closingQuote} target="_blank" rel="noopener noreferrer">
+                Get a quote on WhatsApp<span className="sr-only"> (opens in a new tab)</span>
+              </a>
+            )}
+          </div>
+        </div>
       </section>
     </main>
   );
