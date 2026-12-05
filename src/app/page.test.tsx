@@ -13,12 +13,12 @@ const linksIn = (node: ReactNode): Array<{ href: string; label: ReactNode }> => 
 };
 
 describe("homepage category navigation", () => {
-  it("keeps price and sort choices in both desktop and mobile header category links", () => {
-    const links = linksIn(HomePage({ searchParams: { min: "30000", sort: "asc price" } }));
+  it("points both desktop and mobile header category links at the category pages, so those pages keep their main links", () => {
+    const links = linksIn(HomePage({ searchParams: { min: "30000", sort: "asc price", cat: "solar-kits" } }));
     for (const [label, slug] of [["Inverters", "off-grid-inverters"], ["Batteries", "lithium-batteries"], ["Solar kits", "solar-kits"]]) {
       const matching = links.filter((link) => link.label === label);
       expect(matching).toHaveLength(2);
-      for (const link of matching) expect(link.href).toBe(`/?min=30000&sort=asc+price&cat=${slug}#home-products`);
+      for (const link of matching) expect(link.href).toBe(`/shop/${slug}`);
     }
   });
 });
