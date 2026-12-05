@@ -4,7 +4,7 @@ import type { ProductCard } from "@/lib/storeProducts";
 import { ChevronRightIcon } from "@/components/icons";
 
 const SIZES = "(max-width: 1023px) 50vw, 25vw";
-const STOCK_STATUS_LABELS: Record<ProductCard["stockStatus"], string> = {
+export const STOCK_STATUS_LABELS: Record<ProductCard["stockStatus"], string> = {
     in_stock: "In stock",
     out_of_stock: "Out of stock",
     partially_out_of_stock: "Some options out of stock",
@@ -15,7 +15,8 @@ const STOCK_STATUS_LABELS: Record<ProductCard["stockStatus"], string> = {
 };
 
 // Product cards use an image stage rather than an enclosing tile; the product photo stays the focus.
-const ProductCardView = ({ product, headingLevel = "h3" }: { product: ProductCard; headingLevel?: "h3" | "h4" }) => {
+// `specs` are short sizes ("6 kW", "48 V") shown under the name, where a page has them.
+const ProductCardView = ({ product, headingLevel = "h3", specs }: { product: ProductCard; headingLevel?: "h3" | "h4"; specs?: string[] }) => {
     const onSale = product.compareAtLabel !== null && product.discountPercent !== null;
     const Heading = headingLevel;
 
@@ -48,6 +49,13 @@ const ProductCardView = ({ product, headingLevel = "h3" }: { product: ProductCar
                 </span>
             </div>
             <Heading className="min-h-[2.75em] font-display text-sm font-bold leading-snug text-gray-900 line-clamp-2 sm:text-base">{product.name}</Heading>
+            {specs && specs.length > 0 && (
+                <p data-specs className="-mt-1 flex flex-wrap gap-1.5">
+                    {specs.map((spec) => (
+                        <span key={spec} className="rounded-full border border-gray-300 px-2 py-0.5 text-[11px] font-semibold text-gray-700">{spec}</span>
+                    ))}
+                </p>
+            )}
             <p data-price className="flex min-h-6 flex-wrap items-baseline gap-x-2 text-sm">
                 {onSale ? (
                     <>

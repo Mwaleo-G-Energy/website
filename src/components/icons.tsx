@@ -100,6 +100,13 @@ export const FilterIcon = ({ className }: IconProps) => (
   </Icon>
 );
 
+export const SearchIcon = ({ className }: IconProps) => (
+  <Icon className={className}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </Icon>
+);
+
 export const CloseIcon = ({ className }: IconProps) => (
   <Icon className={className}>
     <path d="M18 6 6 18M6 6l12 12" />
@@ -131,6 +138,13 @@ export const TabBagIcon = ({ className }: IconProps) => (
   <Icon className={className} strokeWidth={1.5}>
     <path d="M5.5 8h13l-1 12h-11z" />
     <path d="M9 8V6.5a3 3 0 0 1 6 0V8" />
+  </Icon>
+);
+
+export const TabSearchIcon = ({ className }: IconProps) => (
+  <Icon className={className} strokeWidth={1.5}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
   </Icon>
 );
 

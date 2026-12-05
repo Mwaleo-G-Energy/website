@@ -1,5 +1,7 @@
 
 import ThemeToggle from "@/components/ThemeToggle";
+import MobileCartLink from "@/components/MobileCartLink";
+import { SearchButton } from "@/components/SearchBar";
 import ShopListing from "@/components/ShopListing";
 import { getCategoryPages } from "@/lib/categoryData";
 import { findCategory, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
@@ -48,7 +50,13 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
               <Link href="/shop/lithium-batteries">Batteries</Link>
               <Link href="/shop/solar-kits">Solar kits</Link>
             </div>
-            <div className={styles.navActions}><ThemeToggle /><Link href="/contact" className={styles.contact}>Contact us</Link></div>
+            <div className={styles.navActions}>
+              <SearchButton />
+              <ThemeToggle />
+              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the cart. */}
+              <span className="md:hidden"><MobileCartLink invertInDark={false} /></span>
+              <Link href="/contact" className={styles.contact}>Contact us</Link>
+            </div>
             <details className={styles.mobileMenu}>
               <summary>Menu</summary>
               <div><Link href="/shop">View all products</Link><Link href="/shop/off-grid-inverters">Inverters</Link><Link href="/shop/lithium-batteries">Batteries</Link><Link href="/shop/solar-kits">Solar kits</Link><Link href="/contact">Contact us</Link></div>

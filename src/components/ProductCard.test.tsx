@@ -19,6 +19,15 @@ const card = (extra: Partial<ProductCard> = {}): ProductCard => ({
 const render = (c: ProductCard) => renderToStaticMarkup(<ProductCardView product={c} />);
 
 describe("ProductCardView", () => {
+  it("shows the sizes it is given between the name and the price, and none by default", () => {
+    const html = renderToStaticMarkup(<ProductCardView product={card()} specs={["6 kW", "48 V"]} />);
+    const specs = html.match(/<p data-specs[^>]*>[\s\S]*?<\/p>/)?.[0] ?? "";
+    expect(specs).toContain(">6 kW<");
+    expect(specs).toContain(">48 V<");
+    expect(html.indexOf("data-specs")).toBeGreaterThan(html.indexOf("</h3>"));
+    expect(html.indexOf("data-specs")).toBeLessThan(html.indexOf("data-price"));
+    expect(render(card())).not.toContain("data-specs");
+  });
   it("can nest the product name below a homepage category heading", () => {
     const html = renderToStaticMarkup(<ProductCardView product={card()} headingLevel="h4" />);
     expect(html).toContain("<h4");

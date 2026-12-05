@@ -201,7 +201,7 @@ export const getCategoryCounts = async (fetchLike: FetchLike): Promise<Map<strin
   }
 };
 
-type WixProduct = {
+export type WixProduct = {
   id: string;
   slug: string;
   name: string;
@@ -262,7 +262,7 @@ const saleInfo = (product: WixProduct): { compareAtLabel: string | null; discoun
   return { compareAtLabel: `KES ${formatKes(was)}`, discountPercent: percent };
 };
 
-const toCard = (product: WixProduct): ProductCard => ({
+export const toCard = (product: WixProduct): ProductCard => ({
   id: product.id,
   slug: product.slug,
   name: product.name,
