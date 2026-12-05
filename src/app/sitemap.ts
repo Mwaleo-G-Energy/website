@@ -2,34 +2,25 @@ import { MetadataRoute } from "next";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { SITE_URL } from "@/lib/site";
 import { ALL_PRODUCTS_SLUG, categoryHref, loadCategoryPages } from "@/lib/categoryPages";
-import { categoryHasProducts } from "@/lib/storeProducts";
+import { categoryHasProducts, hasDeals } from "@/lib/storeProducts";
 
 const BASE_URL = SITE_URL;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Static pages
+  // Fixed pages. They carry no lastModified: "now" on every request is not a real date, and search engines learn to ignore it.
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/shop`,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${BASE_URL}/deals`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    },
-    {
       url: `${BASE_URL}/contact`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,
     },
@@ -46,7 +37,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const category of categories.filter((_, index) => stocked[index])) {
       categoryPages.push({
         url: `${BASE_URL}${categoryHref(category.slug)}`,
-        lastModified: new Date(),
         changeFrequency: "weekly" as const,
         priority: 0.8,
       });
@@ -77,6 +67,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (error) {
     console.error("Error generating product sitemap:", error);
+  }
+
+  // The deals page is listed only while something is on sale; an empty offers list is not a page to rank.
+  try {
+    const wixClient = await wixClientServer();
+    if (await hasDeals((url, init) => wixClient.fetchWithAuth(url, init))) {
+      staticPages.splice(2, 0, { url: `${BASE_URL}/deals`, changeFrequency: "daily", priority: 0.8 });
+    }
+  } catch (error) {
+    console.error("Error checking deals for the sitemap:", error);
+    staticPages.splice(2, 0, { url: `${BASE_URL}/deals`, changeFrequency: "daily", priority: 0.8 });
   }
 
   return [...staticPages, ...categoryPages, ...productPages];

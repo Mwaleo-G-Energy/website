@@ -7,6 +7,7 @@ const state = vi.hoisted(() => ({
   categoriesFail: false,
   emptyCategoryIds: [] as string[],
   productCheckFails: false,
+  onSale: false,
 }));
 
 vi.mock("@/lib/wixClientServer", () => ({
@@ -21,6 +22,10 @@ vi.mock("@/lib/wixClientServer", () => ({
         if (url.includes("/stores/v3/products/search")) {
           if (state.productCheckFails) return new Response("{}", { status: 500 });
           const asked = String(init?.body ?? "");
+          if (asked.includes("compareAtPriceRange")) {
+            const sale = { id: "s", name: "Sale", slug: "sale", actualPriceRange: { minValue: { amount: "3500.00" } }, compareAtPriceRange: { minValue: { amount: "5000.00" } } };
+            return new Response(JSON.stringify({ products: state.onSale ? [sale] : [] }), { status: 200 });
+          }
           const empty = state.emptyCategoryIds.some((id) => asked.includes(id));
           return new Response(JSON.stringify({ products: empty ? [] : [{ id: "p" }] }), { status: 200 });
         }
@@ -53,12 +58,31 @@ describe("sitemap", () => {
     state.categoriesFail = false;
     state.emptyCategoryIds = [];
     state.productCheckFails = false;
+    state.onSale = false;
   });
 
   it("lists the main pages on the www address", async () => {
     const urls = (await sitemap()).map((entry) => entry.url);
-    expect(urls).toEqual(expect.arrayContaining([SITE_URL, `${SITE_URL}/shop`, `${SITE_URL}/deals`, `${SITE_URL}/contact`]));
+    expect(urls).toEqual(expect.arrayContaining([SITE_URL, `${SITE_URL}/shop`, `${SITE_URL}/contact`]));
     expect(urls.every((url) => url.startsWith(SITE_URL))).toBe(true);
+  });
+
+  it("lists the deals page only while something is on sale, or when the store cannot say", async () => {
+    expect((await sitemap()).map((entry) => entry.url)).not.toContain(`${SITE_URL}/deals`);
+    state.onSale = true;
+    expect((await sitemap()).map((entry) => entry.url)).toContain(`${SITE_URL}/deals`);
+    state.onSale = false;
+    state.productCheckFails = true;
+    expect((await sitemap()).map((entry) => entry.url)).toContain(`${SITE_URL}/deals`);
+  });
+
+  it("gives no made-up modified date to the fixed and category pages", async () => {
+    state.categories = [{ id: "c1", name: "Solar kits", slug: "solar-kits" }];
+    const entries = await sitemap();
+    for (const entry of entries.filter((item) => item.url === SITE_URL || item.url.startsWith(`${SITE_URL}/shop`) || item.url.endsWith("/contact"))) {
+      expect(entry.lastModified).toBeUndefined();
+    }
+    expect(entries.some((item) => item.url === `${SITE_URL}/shop/solar-kits`)).toBe(true);
   });
 
   it("lists every product, across all pages of results, and skips any without a slug", async () => {

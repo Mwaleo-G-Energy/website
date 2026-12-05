@@ -16,7 +16,16 @@ vi.mock("@/components/ShopPlaceKeeper", () => ({
   },
 }));
 
-import DealsPage from "@/app/deals/page";
+const deals = vi.hoisted(() => ({ live: true, fail: false }));
+vi.mock("@/lib/wixClientServer", () => ({
+  wixClientServer: async () => {
+    if (deals.fail) throw new Error("wix down");
+    return { fetchWithAuth: vi.fn() };
+  },
+}));
+vi.mock("@/lib/storeProducts", () => ({ hasDeals: async () => deals.live }));
+
+import DealsPage, { generateMetadata } from "@/app/deals/page";
 
 const render = async () =>
   renderToStaticMarkup(await DealsPage({ searchParams: Promise.resolve({}) }));
@@ -51,6 +60,26 @@ describe("Deals page", () => {
     expect(html.match(/<h1/g)).toHaveLength(1);
     expect(html).toMatch(/<h1[^>]*font-display/);
     expect(html).toContain('href="/shop"');
+  });
+
+  it("asks search engines to skip the page while nothing is on sale, and keeps it otherwise", async () => {
+    deals.live = false;
+    expect((await generateMetadata()).robots).toEqual({ index: false, follow: true });
+    deals.live = true;
+    const m = await generateMetadata();
+    expect(m.robots).toBeUndefined();
+    expect(m.alternates?.canonical).toBe("/deals");
+  });
+
+  it("keeps the page in search when the store cannot be reached", async () => {
+    const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
+    deals.fail = true;
+    try {
+      expect((await generateMetadata()).robots).toBeUndefined();
+    } finally {
+      deals.fail = false;
+      errorLog.mockRestore();
+    }
   });
 
   it("uses no pink or red", async () => {

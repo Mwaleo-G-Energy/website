@@ -145,6 +145,11 @@ describe("a category page's metadata", () => {
     expect(m.openGraph).toMatchObject({ url: "/shop/mounting-kits" });
   });
 
+  it("adds the site's name to a plain category name in its link preview title", async () => {
+    const m = await meta("mounting-kits");
+    expect(String((m.openGraph as { title?: unknown })?.title)).toMatch(/\| Mwaleo Green Energy$/);
+  });
+
   it("keeps the share picture and the site's name in its link preview, which a page's own tags would otherwise replace", async () => {
     const m = await meta("mounting-kits");
     expect(m.openGraph).toMatchObject({
