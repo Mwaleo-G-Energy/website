@@ -11,6 +11,7 @@ import Skeleton from "@/components/Skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
 import { jsonLdScript, organizationJsonLd, websiteJsonLd } from "@/lib/seo";
+import { listingHref } from "@/lib/shopPlace";
 
 export const metadata = { alternates: { canonical: "/" } };
 
@@ -30,6 +31,7 @@ async function HomeCatalogue({ searchParams }: { searchParams: SearchParams }) {
 }
 
 export default function HomePage({ searchParams = {} }: { searchParams?: SearchParams }) {
+  const homeQuery = listingHref("/", searchParams)?.split("?")[1] ?? "";
   return (
     <main>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
@@ -45,14 +47,14 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
             <div className={styles.desktopLinks}>
               <Link href="/" aria-current="page">Home</Link>
               <Link href="/shop">Shop</Link>
-              <Link href={`${homeCategoryHref("off-grid-inverters")}#home-products`}>Inverters</Link>
-              <Link href={`${homeCategoryHref("lithium-batteries")}#home-products`}>Batteries</Link>
-              <Link href={`${homeCategoryHref("solar-kits")}#home-products`}>Solar kits</Link>
+              <Link href={`${homeCategoryHref("off-grid-inverters", homeQuery)}#home-products`}>Inverters</Link>
+              <Link href={`${homeCategoryHref("lithium-batteries", homeQuery)}#home-products`}>Batteries</Link>
+              <Link href={`${homeCategoryHref("solar-kits", homeQuery)}#home-products`}>Solar kits</Link>
             </div>
             <div className={styles.navActions}><ThemeToggle /><Link href="/contact" className={styles.contact}>Contact us</Link></div>
             <details className={styles.mobileMenu}>
               <summary>Menu</summary>
-              <div><Link href="/shop">View all products</Link><Link href={`${homeCategoryHref("off-grid-inverters")}#home-products`}>Inverters</Link><Link href={`${homeCategoryHref("lithium-batteries")}#home-products`}>Batteries</Link><Link href={`${homeCategoryHref("solar-kits")}#home-products`}>Solar kits</Link><Link href="/contact">Contact us</Link></div>
+              <div><Link href="/shop">View all products</Link><Link href={`${homeCategoryHref("off-grid-inverters", homeQuery)}#home-products`}>Inverters</Link><Link href={`${homeCategoryHref("lithium-batteries", homeQuery)}#home-products`}>Batteries</Link><Link href={`${homeCategoryHref("solar-kits", homeQuery)}#home-products`}>Solar kits</Link><Link href="/contact">Contact us</Link></div>
             </details>
           </nav>
         </header>
@@ -67,7 +69,7 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
       </section>
       <section aria-labelledby="shop-categories" className={`${styles.categorySection} px-4 py-12 md:px-8 md:py-16 lg:px-16 xl:px-32 2xl:px-64`}>
         <h2 id="shop-categories" className="mb-6 font-display text-3xl font-bold">Shop by category</h2>
-        <CategoryCarousel categories={LAUNCH_CATEGORIES} homeQuery={new URLSearchParams(Object.entries(searchParams).flatMap(([key, value]) => typeof value === "string" ? [[key, value]] : [])).toString()} />
+        <CategoryCarousel categories={LAUNCH_CATEGORIES} homeQuery={homeQuery} />
       </section>
       <section id="home-products" aria-label="Product catalogue">
         <Suspense fallback={<Skeleton />}>
