@@ -75,6 +75,14 @@ describe("Footer", () => {
     expect(html).not.toMatch(/Stanbank House/i);
   });
 
+  it("shows the Kilifi office and both numbers, and says whose opening hours it lists", async () => {
+    const html = await render();
+    expect(html).toMatch(/<address[^>]*>[\s\S]*Olaitiptip Market, Kilifi Town[\s\S]*<\/address>/);
+    expect(html).toContain(">Call 0717 338 060</a>");
+    expect(html).toContain('href="tel:+254755365561"');
+    expect(html).toContain("Nairobi opening hours");
+  });
+
   it("shows confirmed opening hours and asks visitors to confirm Sunday", async () => {
     const html = await render();
     expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");

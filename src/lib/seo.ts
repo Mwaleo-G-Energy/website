@@ -154,6 +154,13 @@ export const organizationJsonLd = (): object => ({
   description: SITE_DESCRIPTION,
   currenciesAccepted: "KES",
   address: { "@type": "PostalAddress", streetAddress: "Gaberone Plaza, 3rd Floor, Rm T17", addressLocality: "Nairobi", addressCountry: "KE" },
+  department: [
+    {
+      "@type": "Store",
+      name: `${SITE_NAME}, Kilifi`,
+      address: { "@type": "PostalAddress", streetAddress: "Olaitiptip Market", addressLocality: "Kilifi", addressCountry: "KE" },
+    },
+  ],
   openingHoursSpecification: SHOP_OPENING_HOURS.map(({ dayOfWeek, opens, closes }) => ({
     "@type": "OpeningHoursSpecification",
     dayOfWeek: dayOfWeek.map((day) => `https://schema.org/${day}`),

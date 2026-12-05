@@ -53,4 +53,31 @@ describe("Mwaleo contact configuration", () => {
     expect(contact.WHATSAPP_URL).toBe("https://wa.me/254711111111");
     expect(contact.PHONE_URL).toBe("tel:+254722222222");
   });
+
+  it("writes Kenyan numbers the way people dial them, and others in full", async () => {
+    const { localPhone } = await import("./contact");
+    expect(localPhone("254717338060")).toBe("0717 338 060");
+    expect(localPhone("254755365561")).toBe("0755 365 561");
+    expect(localPhone("447700900123")).toBe("+447700900123");
+  });
+
+  it("offers a call link for each confirmed number, main number first", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", undefined);
+    const { CALL_LINKS } = await import("./contact");
+    expect(CALL_LINKS).toEqual([
+      { href: "tel:+254717338060", label: "Call 0717 338 060" },
+      { href: "tel:+254755365561", label: "Call 0755 365 561" },
+    ]);
+  });
+
+  it("does not repeat the second number when the main number is set to the same one", async () => {
+    vi.stubEnv("NEXT_PUBLIC_MWALEO_PHONE_NUMBER", "254755365561");
+    expect((await import("./contact")).CALL_LINKS).toEqual([{ href: "tel:+254755365561", label: "Call 0755 365 561" }]);
+  });
+
+  it("names the Kilifi office without claiming opening hours for it", async () => {
+    const { KILIFI_ADDRESS, KILIFI_HOURS_NOTE } = await import("./contact");
+    expect(KILIFI_ADDRESS).toBe("Olaitiptip Market, Kilifi Town");
+    expect(KILIFI_HOURS_NOTE).not.toMatch(/\d/);
+  });
 });
