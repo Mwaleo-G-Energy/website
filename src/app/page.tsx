@@ -51,10 +51,12 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
               <Link href="/shop/solar-kits">Solar kits</Link>
             </div>
             <div className={styles.navActions}>
-              <SearchButton />
+              {/* Phones reach search from the Search tab, so the icon only shows from tablet width up. */}
+              <SearchButton className="max-md:hidden" />
               <ThemeToggle />
-              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the cart. */}
-              <span className="md:hidden"><MobileCartLink invertInDark={false} /></span>
+              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the
+                  cart, but only once something is in it. */}
+              <span className="md:hidden"><MobileCartLink invertInDark={false} hideWhenEmpty /></span>
               <Link href="/contact" className={styles.contact}>Contact us</Link>
             </div>
             <details className={styles.mobileMenu}>
