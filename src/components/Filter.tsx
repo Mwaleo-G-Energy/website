@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { formatPrice, type Bounds } from "@/lib/priceRange";
-import { ChevronRightIcon } from "@/components/icons";
+import { ChevronRightIcon, FilterIcon } from "@/components/icons";
 
 // Builds the address for a changed choice. An empty value removes the choice, and the page number is
 // always dropped, so a filter that shortens the list can never leave the shopper on a page past its end.
@@ -43,7 +43,8 @@ const field =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
 const label = "mb-1 block text-xs font-medium text-gray-600";
 
-const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
+// `leading` puts other controls (the homepage category pills) in the same phone row as a compact filter button.
+const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.ReactNode }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { replace } = useRouter();
@@ -107,16 +108,35 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
   return (
     <div className="space-y-3" aria-busy={pending}>
       <p role="status" className="sr-only">{pending ? "Updating products." : ""}</p>
-      <button
-        type="button"
-        className="flex min-h-11 w-full items-center justify-between border border-gray-300 bg-white px-3 text-left text-sm font-semibold text-gray-900 md:hidden"
-        aria-expanded={mobileOpen}
-        aria-controls="shop-filter-panel"
-        onClick={() => setMobileOpen((open) => !open)}
-      >
-        <span>Filter &amp; sort{activeCount > 0 ? ` · ${activeCount} active` : ""}</span>
-        <span aria-hidden="true">{mobileOpen ? "−" : "+"}</span>
-      </button>
+      {leading ? (
+        <div className="flex items-center gap-2 md:hidden">
+          <div className="min-w-0 flex-1">{leading}</div>
+          <button
+            type="button"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
+            aria-label={`Filter and sort${activeCount > 0 ? `, ${activeCount} active` : ""}`}
+            aria-expanded={mobileOpen}
+            aria-controls="shop-filter-panel"
+            onClick={() => setMobileOpen((open) => !open)}
+          >
+            <FilterIcon className="h-5 w-5" />
+            {activeCount > 0 && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand-gold px-1 text-[11px] font-semibold text-brand-black">{activeCount}</span>
+            )}
+          </button>
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between border border-gray-300 bg-white px-3 text-left text-sm font-semibold text-gray-900 md:hidden"
+          aria-expanded={mobileOpen}
+          aria-controls="shop-filter-panel"
+          onClick={() => setMobileOpen((open) => !open)}
+        >
+          <span>Filter &amp; sort{activeCount > 0 ? ` · ${activeCount} active` : ""}</span>
+          <span aria-hidden="true">{mobileOpen ? "−" : "+"}</span>
+        </button>
+      )}
       <div id="shop-filter-panel" className={`${mobileOpen ? "flex" : "hidden"} flex-col gap-4 border border-gray-200 bg-white p-3 md:flex md:flex-row md:items-end md:justify-between md:border-0 md:bg-transparent md:p-0`}>
         <div ref={priceControl} className="relative min-w-0">
           <button

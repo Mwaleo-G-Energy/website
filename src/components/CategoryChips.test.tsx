@@ -18,6 +18,16 @@ describe("CategoryChips", () => {
     expect(out).not.toContain('href="/shop');
     expect(out).not.toContain("page=2");
   });
+
+  it("sizes homepage pills for touch and keeps them clear of the filter button beside them", () => {
+    const out = renderToStaticMarkup(<CategoryChips chips={chips} activeSlug="" homeQuery="" />);
+    const nav = out.match(/<nav [^>]*>/)?.[0] ?? "";
+    expect(nav).toContain("-ml-4");
+    expect(nav).not.toContain("-mx-4");
+    expect(nav).toContain("mask-image:linear-gradient(to_right");
+    expect(nav).toContain("overflow-x-auto");
+    expect(out.match(/min-h-10/g)).toHaveLength(3);
+  });
   it("starts with All products, then one pill for each category, as links to the shop", () => {
     const out = html("");
     expect(out.indexOf(">All products<")).toBeLessThan(out.indexOf(">Solar panels<"));

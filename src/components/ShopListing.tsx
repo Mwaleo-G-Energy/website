@@ -30,6 +30,8 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
   // The categories the store has, each once and in the shop's order. One with no products stays out of the tabs until it has some.
   const chips = categoryChips(categories, { counts, keep: category?.slug });
   const currentHref = listingHref(embedded ? "/" : category ? categoryHref(category.slug) : "/shop", searchParams);
+  const homeQuery = currentHref?.split("?")[1] ?? "";
+  const activeSlug = searched ? null : category?.slug ?? "";
   const sections = chips.flatMap(({ slug }) => {
     const found = categories.find((item) => item.slug === slug);
     return found && (!category || found.id === category.id) ? [found] : [];
@@ -73,13 +75,14 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
         </p>
       </div>
 
+      {/* Homepage: category cards on larger screens; on a phone, a single row of pills beside the filter button. */}
       {embedded
-        ? <CategoryCarousel categories={cards} activeSlug={searched ? null : category?.slug ?? ""} homeQuery={currentHref?.split("?")[1] ?? ""} />
-        : <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} />}
+        ? <div className="hidden md:block"><CategoryCarousel categories={cards} activeSlug={activeSlug} homeQuery={homeQuery} /></div>
+        : <CategoryChips chips={chips} activeSlug={activeSlug} />}
 
-      <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
+      <div className={embedded ? "mt-1 border-b border-gray-200 pb-3 md:mt-6 md:border-t md:py-5" : "mt-6 border-y border-gray-200 py-5"}>
         <Suspense fallback={<div className="h-16" />}>
-          <Filter bounds={bounds} />
+          <Filter bounds={bounds} leading={embedded ? <CategoryChips chips={chips} activeSlug={activeSlug} homeQuery={homeQuery} /> : undefined} />
         </Suspense>
       </div>
 

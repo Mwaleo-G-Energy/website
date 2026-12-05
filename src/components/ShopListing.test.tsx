@@ -9,7 +9,7 @@ const counts = vi.hoisted(() => vi.fn(async (): Promise<Map<string, number> | nu
 const sections = vi.hoisted(() => vi.fn());
 vi.mock("@/components/CatalogueSections", () => ({ default: (props: unknown) => { sections(props); return <div>Category sections</div>; } }));
 vi.mock("@/components/ProductList", () => ({ default: (props: unknown) => { products(props); return <div>Product grid</div>; } }));
-vi.mock("@/components/Filter", () => ({ default: () => <div>Price and sort controls</div> }));
+vi.mock("@/components/Filter", () => ({ default: ({ leading }: { leading?: React.ReactNode }) => <div>Price and sort controls{leading}</div> }));
 vi.mock("@/components/ShopPlaceKeeper", () => ({ default: (props: unknown) => { placeKeeper(props); return <i data-place-keeper />; } }));
 vi.mock("@/components/CategoryChips", () => ({ default: (props: unknown) => { categoryProps(props); return <nav>Category links</nav>; } }));
 vi.mock("@/components/CategoryCarousel", () => ({ default: (props: unknown) => { carouselProps(props); return <div>Category cards</div>; } }));
@@ -27,8 +27,10 @@ describe("embedded shop listing", () => {
     expect(html).toContain("Price and sort controls");
     expect(html).toContain("text-3xl md:text-5xl");
     expect(carouselProps).toHaveBeenLastCalledWith(expect.objectContaining({ activeSlug: "", homeQuery: "min=100&page=2&sort=asc+price" }));
-    expect(html).toContain("Category cards");
-    expect(html).not.toContain("Category links");
+    expect(html).toContain('<div class="hidden md:block"><div>Category cards</div></div>');
+    expect(html).toContain("Price and sort controls<nav>Category links</nav>");
+    expect(html.match(/Category links/g)).toHaveLength(1);
+    expect(categoryProps).toHaveBeenLastCalledWith(expect.objectContaining({ activeSlug: "", homeQuery: "min=100&page=2&sort=asc+price" }));
     expect(html.match(/<h2/g)).toHaveLength(1);
     expect(products).toHaveBeenLastCalledWith(expect.objectContaining({ searchParams }));
     expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?min=100&page=2&sort=asc+price" });
@@ -57,6 +59,7 @@ describe("embedded shop listing", () => {
     expect(sections).toHaveBeenLastCalledWith({ categories: [category], searchParams: query });
     expect(placeKeeper).toHaveBeenLastCalledWith({ href: "/?cat=off-grid-inverters-1&min=30000" });
     expect(carouselProps).toHaveBeenLastCalledWith(expect.objectContaining({ activeSlug: category.slug }));
+    expect(categoryProps).toHaveBeenLastCalledWith(expect.objectContaining({ activeSlug: category.slug, homeQuery: "cat=off-grid-inverters-1&min=30000" }));
   });
 
   it("remembers where the shopper was when they open a product, on the shop, a category and the home page", async () => {

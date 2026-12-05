@@ -73,6 +73,25 @@ describe("Filter", () => {
     expect(render("sort=asc+price&min=1000")).toContain("Filter &amp; sort · 2 active");
   });
 
+  it("puts other controls beside a round filter button in one phone row when given them", () => {
+    nav.query = "sort=asc+price&min=1000";
+    const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);
+    const row = html.match(/<div class="flex items-center gap-2 md:hidden">.*?<\/button><\/div>/s)?.[0] ?? "";
+    expect(row).toContain("Category pills");
+    expect(row).toMatch(/<button[^>]*aria-label="Filter and sort, 2 active"[^>]*aria-expanded="false"[^>]*aria-controls="shop-filter-panel"/);
+    expect(row).toContain("h-11 w-11");
+    expect(row).toContain("<svg");
+    expect(html).not.toContain("Filter &amp; sort");
+    expect(html).toContain('class="hidden flex-col');
+  });
+
+  it("names the round filter button without a count when nothing is chosen", () => {
+    nav.query = "";
+    const html = renderToStaticMarkup(<Filter leading={<nav>Category pills</nav>} />);
+    expect(html).toContain('aria-label="Filter and sort"');
+    expect(html).not.toContain("bg-brand-gold px-1");
+  });
+
   it("offers sorting and a price range, each with a visible label", () => {
     const html = render();
     expect(html).toMatch(/<label[^>]*>Sort by<\/label>/);
