@@ -18,6 +18,20 @@ describe("Contact page", () => {
     expect(html).not.toMatch(/Stanbank House/i);
   });
 
+  it("lists the Kilifi office with its own heading, and says its hours are not confirmed", () => {
+    expect(html).toContain(">Nairobi CBD</h3>");
+    expect(html).toContain(">Kilifi Town</h3>");
+    expect(html).toContain("Olaitiptip Market, Kilifi Town");
+    expect(html).toContain("Opening hours are not confirmed yet. Call before visiting.");
+    expect(html.indexOf("Monday–Friday")).toBeLessThan(html.indexOf("Kilifi Town"));
+  });
+
+  it("offers a call button for each number, showing the number", () => {
+    expect(html).toContain('href="tel:+254755365561"');
+    expect(html).toContain(">Call 0717 338 060</a>");
+    expect(html).toContain(">Call 0755 365 561</a>");
+  });
+
   it("shows the confirmed weekday and Saturday hours and asks visitors to confirm Sunday", () => {
     expect(html).toContain("Opening hours");
     expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");

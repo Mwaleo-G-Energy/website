@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { SITE_NAME } from "@/lib/site";
 import FooterShopLinks from "@/components/FooterShopLinks";
-import { PHONE_URL, SHOP_ADDRESS, SHOP_OPENING_HOURS, SUNDAY_HOURS_NOTE, WHATSAPP_URL } from "@/lib/contact";
+import { CALL_LINKS, KILIFI_ADDRESS, SHOP_ADDRESS, SHOP_OPENING_HOURS, SUNDAY_HOURS_NOTE, WHATSAPP_URL } from "@/lib/contact";
 
 const heading = "mb-4 text-sm font-semibold uppercase tracking-wider text-white";
 const link = "block py-1.5 text-sm text-gray-400 transition-colors hover:text-white";
@@ -43,13 +43,14 @@ const Footer = () => {
             <h2 className={heading}>Visit us</h2>
             <address className="text-sm not-italic">
               <p>{SHOP_ADDRESS}</p>
+              <p className="mt-1">{KILIFI_ADDRESS}</p>
               {WHATSAPP_URL && (
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" className={link}>WhatsApp</a>
               )}
-              {PHONE_URL && <a href={PHONE_URL} className={link}>Call Mwaleo</a>}
+              {CALL_LINKS.map(({ href, label }) => <a key={href} href={href} className={link}>{label}</a>)}
             </address>
             <section className="mt-3" aria-labelledby="footer-opening-hours">
-              <h3 id="footer-opening-hours" className="text-sm font-medium text-white">Opening hours</h3>
+              <h3 id="footer-opening-hours" className="text-sm font-medium text-white">Nairobi opening hours</h3>
               <ul className="text-sm">
                 {SHOP_OPENING_HOURS.map(({ display, label }) => <li key={label}>{display}</li>)}
                 <li>{SUNDAY_HOURS_NOTE}</li>
