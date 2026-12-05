@@ -113,6 +113,8 @@ describe("the home page's title and description", () => {
     expect(layout).toContain('default: `${SITE_NAME} | Felicity Solar in Nairobi`');
     expect(layout).toContain("description: SITE_DESCRIPTION");
     expect(SITE_DESCRIPTION).toContain("Authorised Felicity Solar dealer in Nairobi CBD");
+    expect(SITE_DESCRIPTION).toMatch(/hybrid/i);
+    expect(SITE_DESCRIPTION.length).toBeLessThanOrEqual(155);
     expect(SITE_DESCRIPTION).not.toMatch(/watch|engraving|free delivery/i);
   });
 });
