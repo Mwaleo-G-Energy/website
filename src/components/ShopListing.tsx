@@ -4,10 +4,11 @@ import CatalogueSections from "@/components/CatalogueSections";
 import ProductList from "@/components/ProductList";
 import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
+import CategoryCarousel from "@/components/CategoryCarousel";
 import ShopPlaceKeeper from "@/components/ShopPlaceKeeper";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { getPriceBounds } from "@/lib/storeProducts";
-import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/lib/categoryPages";
+import { categoryChips, categoryHref, hasFilters, LAUNCH_CATEGORIES, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
 import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 import { listingHref } from "@/lib/shopPlace";
@@ -32,6 +33,14 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
   const sections = chips.flatMap(({ slug }) => {
     const found = categories.find((item) => item.slug === slug);
     return found && (!category || found.id === category.id) ? [found] : [];
+  });
+  const cards = chips.flatMap(({ slug }) => {
+    const found = categories.find((item) => item.slug === slug);
+    if (!found) return [];
+    const description = found.description
+      || LAUNCH_CATEGORIES.find((item) => storeSlugFor([found], item.slug))?.description
+      || `Browse our ${found.name.toLowerCase()}.`;
+    return [{ name: found.name, slug: found.slug, description }];
   });
 
   return (
@@ -64,7 +73,9 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
         </p>
       </div>
 
-      <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} homeQuery={embedded ? currentHref?.split("?")[1] ?? "" : undefined} />
+      {embedded
+        ? <CategoryCarousel categories={cards} activeSlug={searched ? null : category?.slug ?? ""} homeQuery={currentHref?.split("?")[1] ?? ""} />
+        : <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} />}
 
       <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
         <Suspense fallback={<div className="h-16" />}>

@@ -5,8 +5,6 @@ import { getCategoryPages } from "@/lib/categoryData";
 import { findCategory, homeCategoryHref, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
 import styles from "./home.module.css";
 import Image from "next/image";
-import { LAUNCH_CATEGORIES } from "@/lib/categoryPages";
-import CategoryCarousel from "@/components/CategoryCarousel";
 import Skeleton from "@/components/Skeleton";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -66,10 +64,6 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
             <Link href="/contact" className={styles.secondary}>Request solar installation</Link>
           </div>
         </div>
-      </section>
-      <section aria-labelledby="shop-categories" className={`${styles.categorySection} px-4 py-12 md:px-8 md:py-16 lg:px-16 xl:px-32 2xl:px-64`}>
-        <h2 id="shop-categories" className="mb-6 font-display text-3xl font-bold">Shop by category</h2>
-        <CategoryCarousel categories={LAUNCH_CATEGORIES} homeQuery={homeQuery} />
       </section>
       <section id="home-products" aria-label="Product catalogue">
         <Suspense fallback={<Skeleton />}>

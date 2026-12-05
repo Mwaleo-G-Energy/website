@@ -34,7 +34,6 @@
 .help { max-width: 1248px; padding: 40px 24px; margin: auto; scroll-margin-top: 24px; border-top: 1px solid var(--muted); padding-block: 48px 64px; }
 .help p:not(.eyebrow) { margin-block: 20px; max-width: 48ch; }
 .hero a:focus-visible, .hero summary:focus-visible, .help a:focus-visible { outline: 2px solid currentColor; outline-offset: 5px; }
-.categorySection { display: block; }
 
 @media (max-width: 1000px) {
   .desktopLinks { gap: 16px; }
@@ -66,7 +65,6 @@
   .heroCopy > p:not(.eyebrow) { max-width: 40ch; margin-block: 12px 18px; font-size: 15px; line-height: 1.45; }
   .heroActions { gap: 8px; }
   .primary, .secondary { min-height: 44px; padding: 10px 12px; font-size: 12px; white-space: nowrap; }
-  .categorySection { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {

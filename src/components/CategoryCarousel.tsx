@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
 import { homeCategoryHref } from "@/lib/categoryPages";
@@ -9,8 +9,17 @@ import styles from "./CategoryCarousel.module.css";
 
 type CategoryLink = Pick<CategoryPage, "name" | "slug" | "description">;
 
-export default function CategoryCarousel({ categories, homeQuery = "" }: { categories: readonly CategoryLink[]; homeQuery?: string }) {
+export default function CategoryCarousel({ categories, homeQuery = "", activeSlug = "" }: { categories: readonly CategoryLink[]; homeQuery?: string; activeSlug?: string | null }) {
   const viewport = useRef<HTMLUListElement>(null);
+  const choices = [{ slug: "", name: "All categories", description: "Browse the full range of solar equipment." }, ...categories];
+
+  useEffect(() => {
+    const list = viewport.current;
+    const current = list?.querySelector<HTMLElement>('[aria-current="page"]');
+    if (!list || !current) return;
+    const target = current.offsetLeft - (list.clientWidth - current.offsetWidth) / 2;
+    list.scrollTo({ left: Math.max(0, target), behavior: "auto" });
+  }, [activeSlug]);
 
   const move = (direction: -1 | 1) => {
     const list = viewport.current;
@@ -26,9 +35,9 @@ export default function CategoryCarousel({ categories, homeQuery = "" }: { categ
         <ChevronLeftIcon />
       </button>
       <ul ref={viewport} className={styles.track}>
-        {categories.map((category, index) => (
-          <li key={category.slug} className={styles.slide} data-category-slide aria-label={`${index + 1} of ${categories.length}`}>
-            <Link href={`${homeCategoryHref(category.slug, homeQuery)}#home-products`} replace prefetch={false} className={styles.card}>
+        {choices.map((category, index) => (
+          <li key={category.slug} className={styles.slide} data-category-slide aria-label={`${index + 1} of ${choices.length}`}>
+            <Link href={homeCategoryHref(category.slug, homeQuery)} scroll={false} replace prefetch={false} aria-current={activeSlug === category.slug ? "page" : undefined} className={styles.card}>
               <h3>{category.name}</h3>
               <p>{category.description}</p>
             </Link>

@@ -128,9 +128,9 @@ describe("home storefront", () => {
     expect(home).toContain('href="/contact" className={styles.secondary}>Request solar installation</Link>');
     expect(home).not.toContain("<Slider");
     expect(home).toContain("/solar/solar-technician-hero.jpg");
-    expect(home).toContain("<CategoryCarousel categories={LAUNCH_CATEGORIES}");
+    expect(home).not.toContain("<CategoryCarousel");
     expect(home).not.toContain("styles.topline");
-    expect(home.indexOf("Shop by category")).toBeGreaterThan(home.indexOf("Shop solar, batteries, inverters"));
+    expect(home).not.toContain("Shop by category");
     expect(home).toContain("<HomeCatalogue searchParams={searchParams}");
     expect(home).not.toContain("SolarShowcase");
   });
