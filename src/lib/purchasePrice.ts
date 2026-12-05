@@ -3,6 +3,7 @@ import { DeliveryAreaRequiredError, DeliverySelectionError, DeliveryUnavailableE
 import { whenFeeSyncIdle } from "./feeSync";
 import { WHATSAPP_URL } from "./contact";
 import { wellFormed } from "./whatsappOrder";
+import { SITE_URL } from "./site";
 
 export const QUOTE_PRICE_LABEL = "Price on request";
 export const QUOTE_CART_NOTICE = "Remove items marked “Price on request” before checking out.";
@@ -18,6 +19,23 @@ export const shouldClearDeliveryFee = (
 export function deliveryFeeAmount(value: string | number | undefined | null): number | null {
   return moneyAmount(value);
 }
+
+// Wix gives each cart line the address of its own hosted product page
+// (store.mwaleogreenenergy.co.ke/product-page/<slug>). Point the shopper's message at
+// this site's page for the same product instead, and drop any other address.
+export const storefrontProductUrl = (raw: string | null | undefined): string | null => {
+  const value = raw?.trim();
+  if (!value) return null;
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  const wixSlug = url.pathname.match(/^(?:\/[^/]+)*\/product-page\/([^/]+)\/?$/)?.[1];
+  if (wixSlug) return `${SITE_URL}/${wixSlug}`;
+  return url.origin === new URL(SITE_URL).origin ? value : null;
+};
 
 export const cartQuoteHref = (
   lines: Array<{
@@ -44,7 +62,7 @@ export const cartQuoteHref = (
     const details = options.length ? ` (${options.join(", ")})` : "";
     const amount = line.priceUndetermined ? null : positivePrice(line.price?.amount);
     const price = amount === null ? "Price on request" : line.price?.formattedAmount || formatKes(amount);
-    const page = (typeof line.url === "string" ? line.url : line.url?.url)?.trim();
+    const page = storefrontProductUrl(typeof line.url === "string" ? line.url : line.url?.url);
     return "- " + (line.productName?.original || "Solar product") + details + " (qty " + (line.quantity ?? 1) + "; " + price + ")" + (page ? "\n" + page : "");
   }).join("\n");
   const quote = `Hello Mwaleo Green Energy, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;

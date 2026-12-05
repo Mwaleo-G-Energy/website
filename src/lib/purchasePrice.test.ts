@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, priceLabel, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { storefrontProductUrl, cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, priceLabel, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -36,7 +36,31 @@ describe("saved delivery fee cleanup", () => {
   });
 });
 
+describe("storefrontProductUrl", () => {
+  it("sends the shopper to this site's product page instead of the Wix-hosted one", () => {
+    expect(storefrontProductUrl("https://store.mwaleogreenenergy.co.ke/product-page/4-kw-off-grid-inverter-for-24-v-backup-ivem4024-ii"))
+      .toBe("https://www.mwaleogreenenergy.co.ke/4-kw-off-grid-inverter-for-24-v-backup-ivem4024-ii");
+    expect(storefrontProductUrl("https://mwaleo.wixsite.com/store/product-page/ivem6048-ii/")).toBe("https://www.mwaleogreenenergy.co.ke/ivem6048-ii");
+  });
+
+  it("keeps a link that is already on this site, and drops anything else", () => {
+    expect(storefrontProductUrl("https://www.mwaleogreenenergy.co.ke/ivem6048-ii")).toBe("https://www.mwaleogreenenergy.co.ke/ivem6048-ii");
+    expect(storefrontProductUrl("https://store.mwaleogreenenergy.co.ke/shop")).toBeNull();
+    expect(storefrontProductUrl("not a link")).toBeNull();
+    expect(storefrontProductUrl(undefined)).toBeNull();
+  });
+});
+
 describe("cartQuoteHref", () => {
+  it("links each item to this site's product page, not the Wix-hosted store", () => {
+    const text = new URL(cartQuoteHref([
+      { productName: { original: "12 kW Hybrid Solar Kit" }, quantity: 1, url: { url: "https://store.mwaleogreenenergy.co.ke/product-page/12-kw-hybrid-solar-kit" } },
+    ], "https://wa.me/254717338060")).searchParams.get("text") ?? "";
+    expect(text).toContain("https://www.mwaleogreenenergy.co.ke/12-kw-hybrid-solar-kit");
+    expect(text).not.toContain("store.mwaleogreenenergy.co.ke");
+    expect(text).not.toContain("product-page");
+  });
+
   it("starts a WhatsApp quote with cart product names and quantities", () => {
     const href = cartQuoteHref([
       { productName: { original: "Felicity IVEM6048-II" }, quantity: 2, price: { amount: "3500", formattedAmount: "KES 3,500" }, url: { url: "https://www.mwaleogreenenergy.co.ke/ivem6048-ii" } },
