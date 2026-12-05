@@ -6,9 +6,11 @@ import { useCartStore } from "@/hooks/useCartStore";
 
 // Cart shortcut for the phone header. NavIcons is mounted on every screen size (hidden by CSS on phones)
 // and loads the cart into the store, so this only reads the item count. The homepage's header stays white in the dark theme, so
-// there the icon keeps its dark colour (`invertInDark` false).
-const MobileCartLink = ({ invertInDark = true }: { invertInDark?: boolean }) => {
+// there the icon keeps its dark colour (`invertInDark` false). `hideWhenEmpty` keeps a busy header clear until
+// something is in the cart.
+const MobileCartLink = ({ invertInDark = true, hideWhenEmpty = false }: { invertInDark?: boolean; hideWhenEmpty?: boolean }) => {
   const { counter } = useCartStore();
+  if (hideWhenEmpty && counter < 1) return null;
 
   return (
     <Link
