@@ -76,6 +76,15 @@ describe("sitemap", () => {
     expect((await sitemap()).map((entry) => entry.url)).toContain(`${SITE_URL}/deals`);
   });
 
+  it("gives no made-up modified date to the fixed and category pages", async () => {
+    state.categories = [{ id: "c1", name: "Solar kits", slug: "solar-kits" }];
+    const entries = await sitemap();
+    for (const entry of entries.filter((item) => item.url === SITE_URL || item.url.startsWith(`${SITE_URL}/shop`) || item.url.endsWith("/contact"))) {
+      expect(entry.lastModified).toBeUndefined();
+    }
+    expect(entries.some((item) => item.url === `${SITE_URL}/shop/solar-kits`)).toBe(true);
+  });
+
   it("lists every product, across all pages of results, and skips any without a slug", async () => {
     state.pages = [
       { items: [{ slug: "a", lastUpdated: "2026-10-01T00:00:00Z" }, { slug: "" }] },

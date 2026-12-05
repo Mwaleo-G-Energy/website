@@ -7,23 +7,20 @@ import { categoryHasProducts, hasDeals } from "@/lib/storeProducts";
 const BASE_URL = SITE_URL;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  // Static pages
+  // Fixed pages. They carry no lastModified: "now" on every request is not a real date, and search engines learn to ignore it.
   const staticPages: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${BASE_URL}/shop`,
-      lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
       url: `${BASE_URL}/contact`,
-      lastModified: new Date(),
       changeFrequency: "monthly",
       priority: 0.5,
     },
@@ -40,7 +37,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     for (const category of categories.filter((_, index) => stocked[index])) {
       categoryPages.push({
         url: `${BASE_URL}${categoryHref(category.slug)}`,
-        lastModified: new Date(),
         changeFrequency: "weekly" as const,
         priority: 0.8,
       });
