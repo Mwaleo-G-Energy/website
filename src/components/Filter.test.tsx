@@ -1,3 +1,6 @@
+// @vitest-environment jsdom
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
@@ -47,6 +50,7 @@ describe("Filter", () => {
     const formRoot = createRoot(container);
     try {
       await act(async () => formRoot.render(<Filter />));
+      await act(async () => container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!.click());
       container.querySelector<HTMLInputElement>('[name="min"]')!.value = "30,000";
       container.querySelector<HTMLInputElement>('[name="max"]')!.value = "80,000";
       await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
@@ -159,56 +163,57 @@ describe("Filter boxes", () => {
   });
 });
 
-describe("Filter price slider", () => {
+describe("compact price filter", () => {
   const bounds = { min: 0, max: 6500 };
 
-  it("replaces the typed boxes with two handles on one bar, each named for screen readers", () => {
+  it("starts as a quiet Price button with the numeric fields hidden", () => {
     const html = render("", bounds);
-    expect(html.match(/<input[^>]*type="range"/g)).toHaveLength(2);
-    expect(html).toContain('aria-label="Minimum price"');
-    expect(html).toContain('aria-label="Maximum price"');
-    expect(html).not.toContain('name="min"');
-    expect(html).not.toContain(">Apply<");
+    expect(html).toContain('aria-haspopup="dialog"');
+    expect(html).toMatch(/<form[^>]*role="dialog"[^>]*hidden=""/);
+    expect(html).not.toContain('type="range"');
+    const text = html.replace(/<[^>]+>/g, " ");
+    expect(text).not.toContain("KES 6,500");
   });
 
-  it("covers the whole price range of the shop in steps of 100", () => {
-    const html = render("", bounds);
-    for (const input of html.match(/<input[^>]*type="range"[^>]*>/g) ?? []) {
-      expect(input).toContain('min="0"');
-      expect(input).toContain('max="6500"');
-      expect(input).toContain('step="100"');
-    }
-  });
-
-  it("starts at the full range and shows the prices in words", () => {
-    const t = render("", bounds).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    expect(t).toContain("KES 0");
-    expect(t).toContain("KES 6,500");
-  });
-
-  it("starts at the shopper's chosen range", () => {
+  it("shows only the chosen range beside the price label", () => {
     const html = render("min=3000&max=4500", bounds);
+    expect(html).toContain("KES 3,000 – 4,500");
     expect(html).toContain('value="3000"');
     expect(html).toContain('value="4500"');
-    expect(html.replace(/<[^>]+>/g, " ")).toContain("KES 3,000");
     expect(html).toContain("Clear");
+    expect(render("min=3000", bounds)).toContain("From KES 3,000");
+    expect(render("max=4500", bounds)).toContain("Up to KES 4,500");
   });
 
-  it("shows no Clear link while the whole range is chosen", () => {
-    expect(render("", bounds)).not.toContain("Clear");
+  it("works without price bounds and offers Clear only for an active price filter", () => {
+    expect(render("", undefined)).toContain('name="min"');
+    expect(render("", bounds)).not.toContain(">Clear<");
+    expect(render("min=1000", bounds)).toContain(">Clear<");
   });
 
-  it("is drawn in the brand colours and fills the bar between the handles", () => {
-    const html = render("min=1000&max=3000", bounds);
-    expect(html).toContain("bg-brand-navy");
-    expect(html).toMatch(/style="[^"]*left:\s*15\.\d+%/);
-    expect(html).not.toMatch(/pink|rose/);
-  });
-
-  it("still offers the typed boxes when the shop's price range is unknown", () => {
-    const html = render("", undefined);
-    expect(html).toContain('name="min"');
-    expect(html).not.toContain('type="range"');
+  it("focuses the minimum field when opened, closes on Escape and outside clicks, and returns keyboard focus", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.query = "";
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<Filter bounds={bounds} />));
+      const trigger = container.querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')!;
+      const form = container.querySelector("form")!;
+      await act(async () => trigger.click());
+      expect(form.hidden).toBe(false);
+      expect(document.activeElement).toBe(container.querySelector('[name="min"]'));
+      await act(async () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })));
+      expect(form.hidden).toBe(true);
+      expect(document.activeElement).toBe(trigger);
+      await act(async () => trigger.click());
+      await act(async () => document.body.dispatchEvent(new Event("pointerdown", { bubbles: true })));
+      expect(form.hidden).toBe(true);
+    } finally {
+      await act(async () => root.unmount());
+      container.remove();
+    }
   });
 });
 
@@ -222,6 +227,3 @@ describe("slider handle colours", () => {
     expect(slider).not.toMatch(/f9c92b|var\(--gold/i);
   });
 });
-// @vitest-environment jsdom
-import { createRoot } from "react-dom/client";
-import { act } from "react-dom/test-utils";
