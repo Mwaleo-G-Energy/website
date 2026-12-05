@@ -56,6 +56,8 @@ export type ProductSeo = {
   sku?: string | null;
   brand?: string | null;
   price?: number | null;
+  // The lowest and highest option price, and how many options, when the options are priced differently.
+  priceRange?: { low: number; high: number; count: number } | null;
   inStock?: boolean;
 };
 
@@ -96,10 +98,23 @@ export const productJsonLd = (p: ProductSeo): object => {
     description: productDescription(p),
     sku: p.sku || undefined,
     brand: brand ? { "@type": "Brand", name: brand } : undefined,
-    // An offer with no price is rejected by search engines, so a product with no price has none.
+    // An offer with no price is rejected by search engines, so a product with no price has none. Options priced differently are
+    // given as a range.
     offers:
       p.price == null
-        ? undefined
+        ? p.priceRange
+          ? {
+              "@type": "AggregateOffer",
+              url: productUrl(p.slug),
+              lowPrice: p.priceRange.low,
+              highPrice: p.priceRange.high,
+              offerCount: p.priceRange.count,
+              priceCurrency: "KES",
+              availability: p.inStock === false ? "https://schema.org/OutOfStock" : "https://schema.org/InStock",
+              itemCondition: "https://schema.org/NewCondition",
+              seller: { "@type": "Organization", name: SITE_NAME, url: SITE_URL },
+            }
+          : undefined
         : {
             "@type": "Offer",
             url: productUrl(p.slug),

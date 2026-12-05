@@ -29,6 +29,12 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
         product?.completeVariantPrices && variants.length > 0 &&
         variants.every(variant => variant._id && productPrice(variant.variant?.priceData) === price)
     );
+    // Every visible option's price, known only when all of them were read; a single missing price means no range is claimed.
+    const optionPrices = product?.completeVariantPrices ? variants.map(variant => productPrice(variant.variant?.priceData)) : [];
+    const knownPrices = optionPrices.every((value): value is number => value !== null) ? optionPrices : [];
+    const priceRange = !singlePrice && knownPrices.length > 1
+        ? { low: Math.min(...knownPrices), high: Math.max(...knownPrices), count: knownPrices.length }
+        : null;
     return {
         name: product?.name ?? "",
         slug,
@@ -39,6 +45,7 @@ const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) =
         sku: product?.sku,
         brand: product?.brand,
         price: singlePrice ? price : null,
+        priceRange,
         inStock: Boolean(product?.stock?.inStock),
     };
 };

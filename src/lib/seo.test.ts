@@ -270,3 +270,14 @@ describe("jsonLdScript", () => {
     expect(JSON.parse(out).name).toBe("</script><script>alert(1)</script>");
   });
 });
+
+describe("productJsonLd price range", () => {
+  it("uses an AggregateOffer when only a price range is known, and no offer when neither is", async () => {
+    const { productJsonLd } = await import("@/lib/seo");
+    const ranged = productJsonLd({ name: "IVGM range", slug: "ivgm", price: null, priceRange: { low: 860000, high: 1200000, count: 4 }, inStock: true }) as { offers?: Record<string, unknown> };
+    expect(ranged.offers).toMatchObject({ "@type": "AggregateOffer", lowPrice: 860000, highPrice: 1200000, offerCount: 4, priceCurrency: "KES", availability: "https://schema.org/InStock" });
+    const priced = productJsonLd({ name: "IVEM", slug: "ivem", price: 55000, priceRange: { low: 1, high: 2, count: 2 } }) as { offers?: Record<string, unknown> };
+    expect(priced.offers).toMatchObject({ "@type": "Offer", price: 55000 });
+    expect((productJsonLd({ name: "Bare", slug: "bare", price: null }) as { offers?: unknown }).offers).toBeUndefined();
+  });
+});

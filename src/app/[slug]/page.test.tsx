@@ -71,6 +71,17 @@ describe("product page prices", () => {
     expect(html).toContain('"price":48000');
   });
 
+  it("gives search engines a price range when the options are priced differently", async () => {
+    queryProductVariants.mockResolvedValue({ variants: [variant("v1", 48000), variant("v2", 62000), variant("v3", 55000)] });
+    const html = await render(optionData);
+    expect(html).toContain('"@type":"AggregateOffer"');
+    expect(html).toContain('"lowPrice":48000');
+    expect(html).toContain('"highPrice":62000');
+    expect(html).toContain('"offerCount":3');
+    expect(html).toContain('"priceCurrency":"KES"');
+    expect(html).not.toContain('"price":');
+  });
+
   it("checks a later variant page before advertising a shared price", async () => {
     queryProductVariants
       .mockResolvedValueOnce({ variants: Array.from({ length: 100 }, (_, i) => variant(`v${i}`, 48000)), totalResults: 101 })
