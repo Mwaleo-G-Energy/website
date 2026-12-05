@@ -8,10 +8,10 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
 
 - **Name:** Mwaleo Green Energy (confirmed). Use this name everywhere. The old public site uses "Mwaleo Solar Solution"; replace that name wherever it appears.
 - **Domain:** mwaleogreenenergy.co.ke. It is registered with a non-Wix provider, so DNS will point to Vercel.
-- **What it does:** sells, and possibly installs (TBC), solar inverters, lithium batteries and system kits.
+- **What it does:** sells and installs solar inverters, batteries, panels and system kits. Installation confirmed 2026-12-05.
 - **Launch focus: one brand, Felicity Solar.** The owner is tired of listing many products that don't sell, so the launch catalogue is a small, curated Felicity range with a premium presentation. Other brands (e.g. MUST) are out of scope.
 - **Authorised Felicity dealer (confirmed).** He can order any Felicity product on request. The site may use official Felicity product photos, datasheets and manuals, and an "Authorised Felicity Solar Dealer" mark. The site stays Mwaleo-branded: Felicity's logo appears only as a dealer badge, never as the site identity.
-- **Launch range: Felicity off-grid systems only** (in stock now), plus off-grid kits. Hybrid inverters, C&I storage and other lines come later, so the data model and navigation must allow new categories without code changes.
+- **Launch range: Felicity off-grid and hybrid inverters**, plus batteries, panels, combiner boxes and kits. Hybrid inverters were confirmed from official Felicity documents on 2026-12-05. C&I storage and other lines come later, so the data model and navigation must allow new categories without code changes.
 - **Kits: yes.** The owner will send his kit list with prices (TBC). Each kit is one Wix product linking to its component products.
 - **Brand design (logo, colours, type) comes later, as a separate step.** Build with neutral placeholder design tokens that are easy to swap.
 - **Location:** Gaberone Plaza, 3rd Floor, Rm T17, Nairobi CBD (confirmed 2026-11-30).
@@ -59,12 +59,13 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
 
 ## Catalogue shape for launch
 
-Off-grid only. Exact models and prices come from the owner (TBC).
+Off-grid and hybrid. Exact models and prices come from the owner (TBC).
 - **Off-grid inverters:** Felicity's current off-grid range, i.e. IVEM-II series (IVEM4024-II, IVEM6048-II, IVEM8~12048-II), IVEM3/5kW-LV, IVCM series (IVCM2012~3024P1G2, IVCM1012~3024-PRO) and IVAM12048P1G1. Publish only the models he stocks.
-- **Supporting off-grid components** he stocks (batteries, panels, combiner boxes): TBC.
+- **Hybrid inverters:** Felicity's hybrid range (e.g. the IVGM series), confirmed 2026-12-05. Publish only the models he stocks.
+- **Supporting components** (lithium and gel batteries, panels, combiner boxes): the exact models he stocks are TBC.
 - **Kits:** off-grid bundles (inverter + battery + panels) priced as one product, from his list.
 
-Navigation for launch: Off-grid inverters, Kits, and component categories once confirmed. Hybrid and other categories are hidden until stocked.
+Navigation for launch: the seven categories in `LAUNCH_CATEGORIES` (`src/lib/categoryPages.ts`). A category appears only once Wix has it, and on the shop pages only once it has products.
 
 All of this comes from Wix Stores. Wix product fields and CMS collections must hold:
 - specs, as structured fields usable for filters
@@ -114,7 +115,7 @@ The owner then adds new models without code changes.
 - Server-only code stays server-only.
 - Every lib and component has a co-located `*.test.ts(x)`, updated with each behaviour change.
 - Remote images only from hosts listed in `next.config.mjs`.
-- Prices and delivery in KES. Delivery rates and fees live in `src/lib/delivery*.ts` and `feeSync.ts`. **Mwaleo's delivery and installation rules are TBC, so do not reuse Watch Fusion's rates.**
+- Prices and delivery in KES. Delivery rates and fees live in `src/lib/delivery*.ts` and `feeSync.ts`. **Mwaleo's delivery rates and installation pricing are TBC, so do not reuse Watch Fusion's rates.**
 
 ## Separation from Watch Fusion
 
