@@ -124,15 +124,31 @@ describe("restoreScroll in a page", () => {
     const scrollTo = vi.fn();
     let productsReady = false;
     vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout, innerHeight: 800 });
-    vi.stubGlobal("document", { querySelector: () => productsReady ? { getAttribute: () => "ready" } : null });
+    vi.stubGlobal("document", { querySelector: (selector: string) => selector === "[data-product-list-ready]" && productsReady ? { getAttribute: () => "ready" } : null });
     restoreScroll(500);
     expect(scrollTo).not.toHaveBeenCalled();
     vi.advanceTimersByTime(200);
     expect(scrollTo).not.toHaveBeenCalled();
     productsReady = true;
-    vi.stubGlobal("document", { querySelector: () => productsReady ? { getAttribute: () => "ready" } : null });
     vi.advanceTimersByTime(100);
     expect(scrollTo).toHaveBeenCalledWith(0, 500);
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it("waits for all category sections before restoring a position near the bottom", () => {
+    vi.useFakeTimers();
+    const scrollTo = vi.fn();
+    let pending = true;
+    vi.stubGlobal("window", { scrollTo, setTimeout, clearTimeout });
+    vi.stubGlobal("document", { querySelector: (selector: string) => selector === "[data-product-list-pending]"
+      ? pending ? {} : null : { getAttribute: () => "ready" } });
+    restoreScroll(3500);
+    vi.advanceTimersByTime(300);
+    expect(scrollTo).not.toHaveBeenCalled();
+    pending = false;
+    vi.advanceTimersByTime(100);
+    expect(scrollTo).toHaveBeenCalledWith(0, 3500);
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

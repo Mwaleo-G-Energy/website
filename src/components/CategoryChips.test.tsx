@@ -10,6 +10,14 @@ const html = (activeSlug: string | null) => renderToStaticMarkup(<CategoryChips 
 const compactHtml = renderToStaticMarkup(<CategoryChips chips={chips} activeSlug="" compact />);
 
 describe("CategoryChips", () => {
+  it("keeps homepage categories on the homepage and preserves price and sort choices", () => {
+    const out = renderToStaticMarkup(<CategoryChips chips={chips} activeSlug="solar-panels" homeQuery="cat=solar-panels&min=30000&sort=asc+price&page=2" />);
+    expect(out).toContain("All categories");
+    expect(out).toContain('href="/?min=30000&amp;sort=asc+price"');
+    expect(out).toContain('href="/?cat=gel-batteries&amp;min=30000&amp;sort=asc+price"');
+    expect(out).not.toContain('href="/shop');
+    expect(out).not.toContain("page=2");
+  });
   it("starts with All products, then one pill for each category, as links to the shop", () => {
     const out = html("");
     expect(out.indexOf(">All products<")).toBeLessThan(out.indexOf(">Solar panels<"));

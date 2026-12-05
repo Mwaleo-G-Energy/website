@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { PRICE_STEP, clampRange, formatPrice, fillPercent, rangeToParams, type Bounds, type Range } from "@/lib/priceRange";
 
@@ -52,7 +52,7 @@ const PriceSlider = ({ bounds, initial, onCommit }: { bounds: Bounds; initial: R
   const common = { type: "range" as const, min: bounds.min, max: bounds.max, step: PRICE_STEP, className: "price-range", ...handlers };
 
   return (
-    <div className="w-full sm:max-w-sm">
+    <div className="w-full sm:w-96">
       <p className="mb-2 flex justify-between text-xs font-medium text-gray-600">
         <span>Price</span>
         <span className="text-sm font-semibold text-gray-900">
@@ -86,6 +86,8 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { replace } = useRouter();
+  const [pending, startTransition] = useTransition();
+  const update = (url: string) => startTransition(() => replace(url, { scroll: false }));
 
   const sort = searchParams.get("sort") ?? "";
   const min = searchParams.get("min") ?? "";
@@ -97,7 +99,7 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
   const applyPrice = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    replace(
+    update(
       nextUrl(
         pathname,
         searchParams,
@@ -107,7 +109,8 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
   };
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-3" aria-busy={pending}>
+      <p role="status" className="sr-only">{pending ? "Updating products." : ""}</p>
       <button
         type="button"
         className="flex min-h-11 w-full items-center justify-between border border-gray-300 bg-white px-3 text-left text-sm font-semibold text-gray-900 md:hidden"
@@ -124,11 +127,13 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
           <PriceSlider
             bounds={bounds}
             initial={clampRange(min ? Number(min) : bounds.min, max ? Number(max) : bounds.max, bounds)}
-            onCommit={(range) => replace(nextUrl(pathname, searchParams, rangeToParams(range, bounds)))}
+            onCommit={(range) => update(nextUrl(pathname, searchParams, rangeToParams(range, bounds)))}
           />
           {hasPrice && (
             <Link
               href={nextUrl(pathname, searchParams, { min: "", max: "" })}
+              scroll={false}
+              replace
               className="py-2 text-sm font-medium text-gray-600 underline underline-offset-4 hover:text-gray-900"
             >
               Clear
@@ -170,6 +175,8 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
         {hasPrice && (
           <Link
             href={nextUrl(pathname, searchParams, { min: "", max: "" })}
+            scroll={false}
+            replace
             className="py-2 text-sm font-medium text-gray-600 underline underline-offset-4 hover:text-gray-900"
           >
             Clear
@@ -186,7 +193,7 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
           name="sort"
           defaultValue={sort}
           className={`${field} w-full sm:w-52`}
-          onChange={(e) => replace(nextUrl(pathname, searchParams, { sort: e.target.value }))}
+          onChange={(e) => update(nextUrl(pathname, searchParams, { sort: e.target.value }))}
         >
           <option value="">Default</option>
           {SORTS.map((s) => (

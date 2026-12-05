@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef } from "react";
-import { categoryHref } from "@/lib/categoryPages";
+import { categoryHref, homeCategoryHref } from "@/lib/categoryPages";
 
 export type Chip = { name: string; slug: string };
 
@@ -13,7 +13,7 @@ const chip = (active: boolean, compact: boolean) =>
 
 // The category pills of the shop. They stay in place while the shopper switches category, with the current one marked,
 // and on a phone the strip slides so the current pill is in view.
-const CategoryChips = ({ chips, activeSlug, compact = false }: { chips: Chip[]; activeSlug: string | null; compact?: boolean }) => {
+const CategoryChips = ({ chips, activeSlug, compact = false, homeQuery }: { chips: Chip[]; activeSlug: string | null; compact?: boolean; homeQuery?: string }) => {
   const nav = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -32,13 +32,16 @@ const CategoryChips = ({ chips, activeSlug, compact = false }: { chips: Chip[]; 
       aria-label="Categories"
       className="relative -mx-4 flex gap-2 overflow-x-auto px-4 pb-1 scrollbar-hide md:mx-0 md:flex-wrap md:px-0 md:pb-2"
     >
-      <Link href="/shop" aria-current={activeSlug === "" ? "page" : undefined} className={chip(activeSlug === "", compact)}>
-        All products
+      <Link href={homeQuery === undefined ? "/shop" : homeCategoryHref("", homeQuery)} scroll={homeQuery === undefined} replace={homeQuery !== undefined} prefetch={homeQuery === undefined} aria-current={activeSlug === "" ? "page" : undefined} className={chip(activeSlug === "", compact)}>
+        {homeQuery === undefined ? "All products" : "All categories"}
       </Link>
       {chips.map((c) => (
         <Link
           key={c.slug}
-          href={categoryHref(c.slug)}
+          href={homeQuery === undefined ? categoryHref(c.slug) : homeCategoryHref(c.slug, homeQuery)}
+          scroll={homeQuery === undefined}
+          replace={homeQuery !== undefined}
+          prefetch={homeQuery === undefined}
           aria-current={activeSlug === c.slug ? "page" : undefined}
           className={chip(activeSlug === c.slug, compact)}
         >

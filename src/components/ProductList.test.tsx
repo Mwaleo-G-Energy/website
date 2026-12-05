@@ -37,6 +37,13 @@ const render = async (props: Record<string, unknown>) =>
 beforeEach(() => listProducts.mockReset());
 
 describe("ProductList", () => {
+  it("reuses a homepage selection without another store request or pagination links", async () => {
+    const html = await render({ productsPage: { items: [card], page: 0, hasPrev: false, hasNext: true }, paginate: false });
+    expect(html).toContain("WhatsApp quote");
+    expect(html).toContain('href="/a"');
+    expect(html).not.toContain(">Next<");
+    expect(listProducts).not.toHaveBeenCalled();
+  });
   it("asks for sale products only when told to", async () => {
     listProducts.mockResolvedValue({ items: [card], page: 0, hasPrev: false, hasNext: false });
     await render({ onSale: true });

@@ -3,13 +3,13 @@
 import { useRef } from "react";
 import Link from "next/link";
 import { ChevronLeftIcon, ChevronRightIcon } from "@/components/icons";
-import { categoryHref } from "@/lib/categoryPages";
+import { homeCategoryHref } from "@/lib/categoryPages";
 import type { CategoryPage } from "@/lib/categoryPages";
 import styles from "./CategoryCarousel.module.css";
 
 type CategoryLink = Pick<CategoryPage, "name" | "slug" | "description">;
 
-export default function CategoryCarousel({ categories }: { categories: readonly CategoryLink[] }) {
+export default function CategoryCarousel({ categories, homeQuery = "" }: { categories: readonly CategoryLink[]; homeQuery?: string }) {
   const viewport = useRef<HTMLUListElement>(null);
 
   const move = (direction: -1 | 1) => {
@@ -28,7 +28,7 @@ export default function CategoryCarousel({ categories }: { categories: readonly 
       <ul ref={viewport} className={styles.track}>
         {categories.map((category, index) => (
           <li key={category.slug} className={styles.slide} data-category-slide aria-label={`${index + 1} of ${categories.length}`}>
-            <Link href={categoryHref(category.slug)} className={styles.card}>
+            <Link href={`${homeCategoryHref(category.slug, homeQuery)}#home-products`} replace prefetch={false} className={styles.card}>
               <h3>{category.name}</h3>
               <p>{category.description}</p>
             </Link>

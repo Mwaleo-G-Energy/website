@@ -1,11 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 
-const nav = vi.hoisted(() => ({ query: "" }));
+const nav = vi.hoisted(() => ({ query: "", pathname: "/shop", replace: vi.fn() }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/shop",
+  usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.query),
-  useRouter: () => ({ replace: () => {} }),
+  useRouter: () => ({ replace: nav.replace }),
 }));
 
 import Filter, { cleanPrice, nextUrl, orderedPrices } from "@/components/Filter";
@@ -16,6 +16,48 @@ const render = (query = "", bounds?: { min: number; max: number }) => {
 };
 
 describe("Filter", () => {
+  it("sorts inside the homepage without scrolling or dropping the selected category", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.pathname = "/";
+    nav.query = "cat=off-grid-inverters-1&min=30000";
+    const container = document.createElement("div");
+    const root = createRoot(container);
+    try {
+      await act(async () => root.render(<Filter />));
+      const sort = container.querySelector<HTMLSelectElement>('select[name="sort"]')!;
+      await act(async () => {
+        sort.value = "asc price";
+        sort.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      expect(nav.replace).toHaveBeenLastCalledWith("/?cat=off-grid-inverters-1&min=30000&sort=asc+price", { scroll: false });
+    } finally {
+      await act(async () => root.unmount());
+      nav.pathname = "/shop";
+      nav.query = "";
+    }
+  });
+
+  it("applies typed homepage prices without scrolling away from the catalogue", async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    nav.pathname = "/";
+    nav.query = "cat=off-grid-inverters-1&sort=asc+price";
+    const container = document.createElement("div");
+    // Use a connected form so browser form data follows the same path as the real price controls.
+    document.body.append(container);
+    const formRoot = createRoot(container);
+    try {
+      await act(async () => formRoot.render(<Filter />));
+      container.querySelector<HTMLInputElement>('[name="min"]')!.value = "30,000";
+      container.querySelector<HTMLInputElement>('[name="max"]')!.value = "80,000";
+      await act(async () => container.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true })));
+      expect(nav.replace).toHaveBeenLastCalledWith("/?cat=off-grid-inverters-1&sort=asc+price&min=30000&max=80000", { scroll: false });
+    } finally {
+      await act(async () => formRoot.unmount());
+      container.remove();
+      nav.pathname = "/shop";
+      nav.query = "";
+    }
+  });
   it("keeps mobile controls collapsed behind one accessible, compact disclosure", () => {
     const html = render();
     expect(html).toMatch(/<button[^>]*aria-expanded="false"[^>]*>.*Filter &amp; sort/s);
@@ -180,3 +222,6 @@ describe("slider handle colours", () => {
     expect(slider).not.toMatch(/f9c92b|var\(--gold/i);
   });
 });
+// @vitest-environment jsdom
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";

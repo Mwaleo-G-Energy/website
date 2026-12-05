@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import CatalogueSections from "@/components/CatalogueSections";
 import ProductList from "@/components/ProductList";
 import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
@@ -18,11 +20,18 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
   const Heading = embedded ? "h2" : "h1";
   const searched = typeof searchParams.name === "string" ? searchParams.name.trim() : "";
   const wixClient = await wixClientServer();
-  const bounds = await getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init));
+  const [bounds, counts] = await Promise.all([
+    getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init)),
+    getCategoryCountsForRequest(),
+  ]);
 
   // The categories the store has, each once and in the shop's order. One with no products stays out of the tabs until it has some.
-  const chips = categoryChips(categories, { counts: await getCategoryCountsForRequest(), keep: category?.slug });
+  const chips = categoryChips(categories, { counts, keep: category?.slug });
   const currentHref = listingHref(embedded ? "/" : category ? categoryHref(category.slug) : "/shop", searchParams);
+  const sections = chips.flatMap(({ slug }) => {
+    const found = categories.find((item) => item.slug === slug);
+    return found && (!category || found.id === category.id) ? [found] : [];
+  });
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">
@@ -41,18 +50,21 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
       />}
       <div className={embedded ? "pt-5 pb-3 md:pt-8 md:pb-6" : "pt-8 pb-6"}>
         <Heading className={`font-display ${embedded ? "text-3xl md:text-5xl" : "text-4xl md:text-5xl"} font-bold mb-2`}>
-          {searched ? `Results for “${searched}”` : category?.name || "Shop all products"}
+          {searched ? `Results for “${searched}”` : embedded ? "Solar equipment" : category?.name || "Shop all products"}
         </Heading>
         <p className="text-gray-600">
           {searched
             ? "Matching products from the whole shop"
+            : embedded
+              ? "Browse by category, compare prices and ask us for a quote."
             : category
               ? category.description || `Browse our ${category.name} collection`
               : "Browse our complete collection"}
         </p>
+        {embedded && <Link href="/shop" className="mt-3 inline-flex min-h-11 items-center text-sm font-semibold text-gray-800 underline underline-offset-4 hover:text-brand-leaf-ink focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">View all products</Link>}
       </div>
 
-      <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} />
+      <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} homeQuery={embedded ? currentHref?.split("?")[1] ?? "" : undefined} />
 
       <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
         <Suspense fallback={<div className="h-16" />}>
@@ -61,12 +73,12 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
       </div>
 
       <div className="pb-8">
-        <Suspense fallback={<ProductListSkeleton />}>
-          <ProductList
+        <Suspense fallback={<div data-product-list-pending><ProductListSkeleton /></div>}>
+          {embedded && sections.length > 0 ? <CatalogueSections categories={sections} searchParams={searchParams} /> : <ProductList
             categoryId={category?.id ?? ""}
             searchParams={searchParams}
             emptyMessage={!hasFilters(searchParams) && !searchParams.page ? "Coming soon." : undefined}
-          />
+          />}
         </Suspense>
       </div>
     </div>

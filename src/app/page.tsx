@@ -2,7 +2,7 @@
 import ThemeToggle from "@/components/ThemeToggle";
 import ShopListing from "@/components/ShopListing";
 import { getCategoryPages } from "@/lib/categoryData";
-import type { CategoryPage } from "@/lib/categoryPages";
+import { findCategory, homeCategoryHref, storeSlugFor, type CategoryPage } from "@/lib/categoryPages";
 import styles from "./home.module.css";
 import Image from "next/image";
 import { LAUNCH_CATEGORIES } from "@/lib/categoryPages";
@@ -23,7 +23,10 @@ async function HomeCatalogue({ searchParams }: { searchParams: SearchParams }) {
   } catch (error) {
     console.error("HomePage: category list failed", error);
   }
-  return <ShopListing category={null} categories={categories} searchParams={searchParams} embedded />;
+  const selection = Array.isArray(searchParams.cat) ? searchParams.cat[0] : searchParams.cat;
+  const slug = selection ? storeSlugFor(categories, selection) : null;
+  const category = slug ? findCategory(categories, slug) ?? null : null;
+  return <ShopListing category={category} categories={categories} searchParams={searchParams} embedded />;
 }
 
 export default function HomePage({ searchParams = {} }: { searchParams?: SearchParams }) {
@@ -42,14 +45,14 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
             <div className={styles.desktopLinks}>
               <Link href="/" aria-current="page">Home</Link>
               <Link href="/shop">Shop</Link>
-              <Link href="/shop/off-grid-inverters">Inverters</Link>
-              <Link href="/shop/lithium-batteries">Batteries</Link>
-              <Link href="/shop/solar-kits">Solar kits</Link>
+              <Link href={`${homeCategoryHref("off-grid-inverters")}#home-products`}>Inverters</Link>
+              <Link href={`${homeCategoryHref("lithium-batteries")}#home-products`}>Batteries</Link>
+              <Link href={`${homeCategoryHref("solar-kits")}#home-products`}>Solar kits</Link>
             </div>
             <div className={styles.navActions}><ThemeToggle /><Link href="/contact" className={styles.contact}>Contact us</Link></div>
             <details className={styles.mobileMenu}>
               <summary>Menu</summary>
-              <div><Link href="/shop">Shop all</Link><Link href="/shop/off-grid-inverters">Inverters</Link><Link href="/shop/lithium-batteries">Batteries</Link><Link href="/shop/solar-kits">Solar kits</Link><Link href="/contact">Contact us</Link></div>
+              <div><Link href="/shop">View all products</Link><Link href={`${homeCategoryHref("off-grid-inverters")}#home-products`}>Inverters</Link><Link href={`${homeCategoryHref("lithium-batteries")}#home-products`}>Batteries</Link><Link href={`${homeCategoryHref("solar-kits")}#home-products`}>Solar kits</Link><Link href="/contact">Contact us</Link></div>
             </details>
           </nav>
         </header>
@@ -64,7 +67,7 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
       </section>
       <section aria-labelledby="shop-categories" className={`${styles.categorySection} px-4 py-12 md:px-8 md:py-16 lg:px-16 xl:px-32 2xl:px-64`}>
         <h2 id="shop-categories" className="mb-6 font-display text-3xl font-bold">Shop by category</h2>
-        <CategoryCarousel categories={LAUNCH_CATEGORIES} />
+        <CategoryCarousel categories={LAUNCH_CATEGORIES} homeQuery={new URLSearchParams(Object.entries(searchParams).flatMap(([key, value]) => typeof value === "string" ? [[key, value]] : [])).toString()} />
       </section>
       <section id="home-products" aria-label="Product catalogue">
         <Suspense fallback={<Skeleton />}>

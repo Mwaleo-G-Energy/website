@@ -11,13 +11,20 @@ const categories = [
 ] as const;
 
 describe("homepage category carousel", () => {
-  it("shows the confirmed categories as shop links with side navigation and swipeable slides", () => {
+  it("selects categories inside the homepage with side navigation and swipeable slides", () => {
     const html = renderToStaticMarkup(<CategoryCarousel categories={categories} />);
     expect(html).toContain('role="region" aria-roledescription="carousel" aria-label="Shop by category"');
     expect(html).toContain('aria-label="Previous categories"');
     expect(html).toContain('aria-label="Next categories"');
     expect(html.match(/data-category-slide/g)).toHaveLength(5);
-    expect(html).toContain('href="/shop/lead-acid-batteries"');
-    expect(html).toContain('href="/shop/solar-panels"');
+    expect(html).toContain('href="/?cat=lead-acid-batteries#home-products"');
+    expect(html).toContain('href="/?cat=solar-panels#home-products"');
+    expect(html).not.toContain('href="/shop/');
+  });
+
+  it("retains price and sort choices when selecting a category", () => {
+    const html = renderToStaticMarkup(<CategoryCarousel categories={categories} homeQuery="min=30000&sort=asc+price&page=2" />);
+    expect(html).toContain('href="/?min=30000&amp;sort=asc+price&amp;cat=solar-kits#home-products"');
+    expect(html).not.toContain("page=2");
   });
 });

@@ -13,6 +13,7 @@ const MAX_WAITS = 57;
 
 const inBrowser = (): ScrollApi => ({
   ready: () => {
+    if (document.querySelector("[data-product-list-pending]")) return null;
     const state = document.querySelector("[data-product-list-ready]")?.getAttribute("data-product-list-ready");
     return state === "ready" || state === "empty" || state === "error" ? state : null;
   },
