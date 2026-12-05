@@ -91,7 +91,7 @@ export const markForRestore = (store: Store): void => {
 
 export const backTarget = (place: ShopPlace | null, productPath: string): { href: string; label: string } => {
   if (!place || place.product !== productPath) return { href: "/shop", label: "Back to shop" };
-  const label = place.href === "/" ? "Back to home" : place.href === "/shop" ? "Back to shop" : "Back to results";
+  const label = place.href.split("?")[0] === "/" ? "Back to home" : place.href === "/shop" ? "Back to shop" : "Back to results";
   return { href: place.href, label };
 };
 

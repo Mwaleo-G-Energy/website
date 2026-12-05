@@ -19,6 +19,11 @@ const card = (extra: Partial<ProductCard> = {}): ProductCard => ({
 const render = (c: ProductCard) => renderToStaticMarkup(<ProductCardView product={c} />);
 
 describe("ProductCardView", () => {
+  it("can nest the product name below a homepage category heading", () => {
+    const html = renderToStaticMarkup(<ProductCardView product={card()} headingLevel="h4" />);
+    expect(html).toContain("<h4");
+    expect(html).not.toContain("<h3");
+  });
   it("marks its link, so the shop can remember where the shopper was when they opened the product", () => {
     expect(render(card()).match(/<a [^>]*href="\/felicity-ivem6048-ii"[^>]*>/)?.[0]).toContain("data-product-link");
   });

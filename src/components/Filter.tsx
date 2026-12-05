@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PRICE_STEP, clampRange, formatPrice, fillPercent, rangeToParams, type Bounds, type Range } from "@/lib/priceRange";
+import { formatPrice, type Bounds } from "@/lib/priceRange";
+import { ChevronRightIcon, FilterIcon } from "@/components/icons";
 
 // Builds the address for a changed choice. An empty value removes the choice, and the page number is
 // always dropped, so a filter that shortens the list can never leave the shopper on a page past its end.
@@ -42,62 +43,60 @@ const field =
   "rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 focus:border-brand-navy focus:outline-none focus:ring-2 focus:ring-brand-gold";
 const label = "mb-1 block text-xs font-medium text-gray-600";
 
-// Two handles on one bar for the lowest and highest price. The list changes when a handle is let go.
-const PriceSlider = ({ bounds, initial, onCommit }: { bounds: Bounds; initial: Range; onCommit: (range: Range) => void }) => {
-  const [range, setRange] = useState<Range>(initial);
-  const commit = () => {
-    if (range.lo !== initial.lo || range.hi !== initial.hi) onCommit(range);
-  };
-  const handlers = { onPointerUp: commit, onKeyUp: commit, onBlur: commit };
-  const common = { type: "range" as const, min: bounds.min, max: bounds.max, step: PRICE_STEP, className: "price-range", ...handlers };
-
-  return (
-    <div className="w-full sm:max-w-sm">
-      <p className="mb-2 flex justify-between text-xs font-medium text-gray-600">
-        <span>Price</span>
-        <span className="text-sm font-semibold text-gray-900">
-          {formatPrice(range.lo)} to {formatPrice(range.hi)}
-        </span>
-      </p>
-      <div className="relative h-8">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gray-200" />
-        <div
-          className="absolute top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-brand-navy"
-          style={{ left: `${fillPercent(range.lo, bounds)}%`, width: `${fillPercent(range.hi, bounds) - fillPercent(range.lo, bounds)}%` }}
-        />
-        <input
-          {...common}
-          aria-label="Minimum price"
-          value={range.lo}
-          onChange={(e) => setRange(clampRange(Number(e.target.value), range.hi, bounds))}
-        />
-        <input
-          {...common}
-          aria-label="Maximum price"
-          value={range.hi}
-          onChange={(e) => setRange(clampRange(range.lo, Number(e.target.value), bounds))}
-        />
-      </div>
-    </div>
-  );
-};
-
-const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
+// `leading` puts other controls (the homepage category pills) first: in one row with a compact filter button on a phone, above price and sort on larger screens.
+const Filter = ({ bounds, leading }: { bounds?: Bounds | null; leading?: React.ReactNode }) => {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const { replace } = useRouter();
+  const [pending, startTransition] = useTransition();
+  const update = (url: string) => startTransition(() => replace(url, { scroll: false }));
 
   const sort = searchParams.get("sort") ?? "";
   const min = searchParams.get("min") ?? "";
   const max = searchParams.get("max") ?? "";
   const hasPrice = min !== "" || max !== "";
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [priceOpen, setPriceOpen] = useState(false);
+  const priceControl = useRef<HTMLDivElement>(null);
+  const priceButton = useRef<HTMLButtonElement>(null);
+  const closePrice = () => {
+    setPriceOpen(false);
+    priceButton.current?.focus({ preventScroll: true });
+  };
+  const chosenMin = cleanPrice(min);
+  const chosenMax = cleanPrice(max);
+  const priceSummary = chosenMin && chosenMax
+    ? `${formatPrice(Number(chosenMin))} – ${formatPrice(Number(chosenMax)).replace("KES ", "")}`
+    : chosenMin ? `From ${formatPrice(Number(chosenMin))}`
+    : chosenMax ? `Up to ${formatPrice(Number(chosenMax))}` : "";
+
+  useEffect(() => {
+    if (!priceOpen) return;
+    priceControl.current?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+    const outside = (event: PointerEvent) => {
+      if (!priceControl.current?.contains(event.target as Node)) setPriceOpen(false);
+    };
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setPriceOpen(false);
+        priceButton.current?.focus({ preventScroll: true });
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", escape);
+    };
+  }, [priceOpen]);
   const activeCount = Number(hasPrice) + Number(Boolean(sort));
 
   const applyPrice = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const data = new FormData(event.currentTarget);
-    replace(
+    closePrice();
+    update(
       nextUrl(
         pathname,
         searchParams,
@@ -107,86 +106,88 @@ const Filter = ({ bounds }: { bounds?: Bounds | null }) => {
   };
 
   return (
-    <div className="space-y-3">
-      <button
-        type="button"
-        className="flex min-h-11 w-full items-center justify-between border border-gray-300 bg-white px-3 text-left text-sm font-semibold text-gray-900 md:hidden"
-        aria-expanded={mobileOpen}
-        aria-controls="shop-filter-panel"
-        onClick={() => setMobileOpen((open) => !open)}
-      >
-        <span>Filter &amp; sort{activeCount > 0 ? ` · ${activeCount} active` : ""}</span>
-        <span aria-hidden="true">{mobileOpen ? "−" : "+"}</span>
-      </button>
-      <div id="shop-filter-panel" className={`${mobileOpen ? "flex" : "hidden"} flex-col gap-4 border border-gray-200 bg-white p-3 md:flex md:flex-row md:items-end md:justify-between md:border-0 md:bg-transparent md:p-0`}>
-        {bounds ? (
-        <div key={`${min}|${max}`} className="flex flex-wrap items-end gap-3 md:gap-4">
-          <PriceSlider
-            bounds={bounds}
-            initial={clampRange(min ? Number(min) : bounds.min, max ? Number(max) : bounds.max, bounds)}
-            onCommit={(range) => replace(nextUrl(pathname, searchParams, rangeToParams(range, bounds)))}
-          />
-          {hasPrice && (
-            <Link
-              href={nextUrl(pathname, searchParams, { min: "", max: "" })}
-              className="py-2 text-sm font-medium text-gray-600 underline underline-offset-4 hover:text-gray-900"
-            >
-              Clear
-            </Link>
-          )}
+    <div className="space-y-3 md:space-y-5" aria-busy={pending}>
+      <p role="status" className="sr-only">{pending ? "Updating products." : ""}</p>
+      {leading ? (
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">{leading}</div>
+          <button
+            type="button"
+            className="relative inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-gray-300 bg-white text-gray-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold md:hidden"
+            aria-label={`Filter and sort${activeCount > 0 ? `, ${activeCount} active` : ""}`}
+            aria-expanded={mobileOpen}
+            aria-controls="shop-filter-panel"
+            onClick={() => setMobileOpen((open) => !open)}
+          >
+            <FilterIcon className="h-5 w-5" />
+            {activeCount > 0 && (
+              <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full bg-brand-gold px-1 text-[11px] font-semibold text-brand-black">{activeCount}</span>
+            )}
+          </button>
         </div>
       ) : (
-        <form key={`${min}|${max}`} onSubmit={applyPrice} className="flex flex-wrap items-end gap-2 md:gap-3">
-        <div>
-          <label htmlFor="filter-min" className={label}>Min price</label>
-          <input
-            id="filter-min"
-            name="min"
-            type="text"
-            inputMode="numeric"
-            defaultValue={min}
-            placeholder="KES"
-            className={`${field} w-28`}
-          />
-        </div>
-        <div>
-          <label htmlFor="filter-max" className={label}>Max price</label>
-          <input
-            id="filter-max"
-            name="max"
-            type="text"
-            inputMode="numeric"
-            defaultValue={max}
-            placeholder="KES"
-            className={`${field} w-28`}
-          />
-        </div>
         <button
-          type="submit"
-          className="rounded bg-brand-navy px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
+          type="button"
+          className="flex min-h-11 w-full items-center justify-between border border-gray-300 bg-white px-3 text-left text-sm font-semibold text-gray-900 md:hidden"
+          aria-expanded={mobileOpen}
+          aria-controls="shop-filter-panel"
+          onClick={() => setMobileOpen((open) => !open)}
         >
-          Apply
+          <span>Filter &amp; sort{activeCount > 0 ? ` · ${activeCount} active` : ""}</span>
+          <span aria-hidden="true">{mobileOpen ? "−" : "+"}</span>
         </button>
-        {hasPrice && (
-          <Link
-            href={nextUrl(pathname, searchParams, { min: "", max: "" })}
-            className="py-2 text-sm font-medium text-gray-600 underline underline-offset-4 hover:text-gray-900"
+      )}
+      <div id="shop-filter-panel" className={`${mobileOpen ? "flex" : "hidden"} flex-col gap-4 border border-gray-200 bg-[var(--surface)] p-3 md:flex md:flex-row md:items-center md:justify-between md:border-0 md:bg-transparent md:p-0`}>
+        <div ref={priceControl} className="relative min-w-0">
+          <button
+            ref={priceButton}
+            type="button"
+            aria-expanded={priceOpen}
+            aria-controls="price-filter-popover"
+            aria-haspopup="dialog"
+            onClick={() => setPriceOpen((open) => !open)}
+            className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-lg border border-gray-300 bg-white px-3 text-sm font-medium text-gray-800 hover:border-gray-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold"
           >
-            Clear
-          </Link>
-        )}
-        </form>
-        )}
+            Price
+            {priceSummary && <span className="max-w-52 truncate text-xs font-normal text-gray-600">{priceSummary}</span>}
+            <ChevronRightIcon className={`h-3.5 w-3.5 shrink-0 text-gray-500 ${priceOpen ? "-rotate-90" : "rotate-90"}`} />
+          </button>
+          <form
+            key={`${min}|${max}`}
+            id="price-filter-popover"
+            role="dialog"
+            aria-label="Price range"
+            hidden={!priceOpen}
+            onSubmit={applyPrice}
+            className="absolute left-0 top-full z-30 mt-2 w-72 max-w-[calc(100vw-3.5rem)] rounded-lg border border-gray-200 bg-white p-4 shadow-sm"
+          >
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label htmlFor="filter-min" className={label}>Min price</label>
+                <input id="filter-min" name="min" type="text" inputMode="numeric" defaultValue={min} placeholder={bounds ? formatPrice(bounds.min).replace("KES ", "") : "Any"} className={`${field} min-h-11 w-full min-w-0`} />
+              </div>
+              <div>
+                <label htmlFor="filter-max" className={label}>Max price</label>
+                <input id="filter-max" name="max" type="text" inputMode="numeric" defaultValue={max} placeholder={bounds ? formatPrice(bounds.max).replace("KES ", "") : "Any"} className={`${field} min-h-11 w-full min-w-0`} />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              {hasPrice ? <Link href={nextUrl(pathname, searchParams, { min: "", max: "" })} scroll={false} replace onClick={closePrice} className="inline-flex min-h-11 items-center text-sm text-gray-600 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">Clear</Link> : <span className="text-xs text-gray-500">Prices in KES</span>}
+              <button type="submit" className="min-h-11 rounded-md bg-brand-navy px-4 text-sm font-medium text-white hover:bg-brand-gold hover:text-brand-navy focus-visible:outline focus-visible:outline-2 focus-visible:outline-brand-gold">Apply</button>
+            </div>
+          </form>
+        </div>
 
-      <div>
-        <label htmlFor="filter-sort" className={label}>Sort by</label>
+      {/* On larger screens the label sits beside the select, so Sort lines up with the Price button. */}
+      <div className="md:flex md:items-center md:gap-3">
+        <label htmlFor="filter-sort" className={`${label} md:mb-0 md:whitespace-nowrap md:text-sm`}>Sort by</label>
         <select
           key={sort}
           id="filter-sort"
           name="sort"
           defaultValue={sort}
-          className={`${field} w-full sm:w-52`}
-          onChange={(e) => replace(nextUrl(pathname, searchParams, { sort: e.target.value }))}
+          className={`${field} min-h-11 w-full sm:w-52`}
+          onChange={(e) => update(nextUrl(pathname, searchParams, { sort: e.target.value }))}
         >
           <option value="">Default</option>
           {SORTS.map((s) => (

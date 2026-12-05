@@ -95,6 +95,17 @@ export const findCategory = (categories: CategoryPage[], slug: string): Category
 
 export const categoryHref = (slug: string): string => (slug === ALL_PRODUCTS_SLUG ? "/shop" : `/shop/${slug}`);
 
+// Homepage category choices retain the shopper's filters without opening the shop or keeping a stale result page.
+export const homeCategoryHref = (slug: string, query = ""): string => {
+  const params = new URLSearchParams(query);
+  params.delete("page");
+  params.delete("name");
+  if (slug) params.set("cat", slug);
+  else params.delete("cat");
+  const search = params.toString();
+  return search ? `/?${search}` : "/";
+};
+
 // The title the shop wrote for search engines is used as written (it already carries the shop's name); otherwise the category's name
 // goes through the site's title template.
 export const categoryTitle = (category: CategoryPage): string | { absolute: string } =>

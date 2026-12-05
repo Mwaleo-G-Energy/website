@@ -6,6 +6,7 @@ import {
   inLaunchOrder,
   LAUNCH_CATEGORIES,
   categoryHref,
+  homeCategoryHref,
   categoryTitle,
   findCategory,
   hasFilters,
@@ -14,6 +15,17 @@ import {
   loadCategoryPages,
   type CategoryPage,
 } from "@/lib/categoryPages";
+
+describe("homepage category addresses", () => {
+  it("retains filters but drops a stale search and page when choosing a category", () => {
+    expect(homeCategoryHref("off-grid-inverters-1", "name=kit&page=2&min=30000&sort=asc+price")).toBe("/?min=30000&sort=asc+price&cat=off-grid-inverters-1");
+  });
+
+  it("clears only the category when returning to all homepage sections", () => {
+    expect(homeCategoryHref("", "cat=solar-panels&max=50000")).toBe("/?max=50000");
+    expect(homeCategoryHref("")).toBe("/");
+  });
+});
 
 const wix = (over: Record<string, unknown> = {}) => ({ id: "c1", name: "Solar panels", slug: "solar-panels", description: "", ...over });
 const seo = (title?: string, description?: string, extra: object[] = []) => ({

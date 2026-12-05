@@ -1,4 +1,6 @@
 import { Suspense } from "react";
+import Link from "next/link";
+import CatalogueSections from "@/components/CatalogueSections";
 import ProductList from "@/components/ProductList";
 import Filter from "@/components/Filter";
 import CategoryChips from "@/components/CategoryChips";
@@ -9,6 +11,7 @@ import { categoryChips, categoryHref, hasFilters, type CategoryPage } from "@/li
 import { getCategoryCountsForRequest } from "@/lib/categoryData";
 import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 import { listingHref } from "@/lib/shopPlace";
+import { ChevronRightIcon } from "@/components/icons";
 
 type Params = { [key: string]: string | string[] | undefined };
 
@@ -18,11 +21,20 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
   const Heading = embedded ? "h2" : "h1";
   const searched = typeof searchParams.name === "string" ? searchParams.name.trim() : "";
   const wixClient = await wixClientServer();
-  const bounds = await getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init));
+  const [bounds, counts] = await Promise.all([
+    getPriceBounds((url, init) => wixClient.fetchWithAuth(url, init)),
+    getCategoryCountsForRequest(),
+  ]);
 
   // The categories the store has, each once and in the shop's order. One with no products stays out of the tabs until it has some.
-  const chips = categoryChips(categories, { counts: await getCategoryCountsForRequest(), keep: category?.slug });
+  const chips = categoryChips(categories, { counts, keep: category?.slug });
   const currentHref = listingHref(embedded ? "/" : category ? categoryHref(category.slug) : "/shop", searchParams);
+  const homeQuery = currentHref?.split("?")[1] ?? "";
+  const activeSlug = searched ? null : category?.slug ?? "";
+  const sections = chips.flatMap(({ slug }) => {
+    const found = categories.find((item) => item.slug === slug);
+    return found && (!category || found.id === category.id) ? [found] : [];
+  });
 
   return (
     <div className="px-4 md:px-8 lg:px-16 xl:px-32 2xl:px-64 relative">
@@ -41,33 +53,44 @@ const ShopListing = async ({ category, categories, searchParams, embedded = fals
       />}
       <div className={embedded ? "pt-5 pb-3 md:pt-8 md:pb-6" : "pt-8 pb-6"}>
         <Heading className={`font-display ${embedded ? "text-3xl md:text-5xl" : "text-4xl md:text-5xl"} font-bold mb-2`}>
-          {searched ? `Results for “${searched}”` : category?.name || "Shop all products"}
+          {searched ? `Results for “${searched}”` : embedded ? "Solar equipment" : category?.name || "Shop all products"}
         </Heading>
         <p className="text-gray-600">
           {searched
             ? "Matching products from the whole shop"
+            : embedded
+              ? "Browse by category, compare prices and ask us for a quote."
             : category
               ? category.description || `Browse our ${category.name} collection`
               : "Browse our complete collection"}
         </p>
       </div>
 
-      <CategoryChips chips={chips} activeSlug={searched ? null : category ? category.slug : ""} compact={embedded} />
+      {/* The homepage puts its category pills in the filter bar: one row beside the filter button on a phone, wrapping above price and sort on larger screens. */}
+      {!embedded && <CategoryChips chips={chips} activeSlug={activeSlug} />}
 
-      <div className={`${embedded ? "mt-3 py-2 md:mt-6 md:py-5" : "mt-6 py-5"} border-y border-gray-200`}>
+      <div className={embedded ? "mt-1 border-b border-gray-200 pb-3 md:mt-2 md:pb-5" : "mt-6 border-y border-gray-200 py-5"}>
         <Suspense fallback={<div className="h-16" />}>
-          <Filter bounds={bounds} />
+          <Filter bounds={bounds} leading={embedded ? <CategoryChips chips={chips} activeSlug={activeSlug} homeQuery={homeQuery} /> : undefined} />
         </Suspense>
       </div>
 
       <div className="pb-8">
-        <Suspense fallback={<ProductListSkeleton />}>
-          <ProductList
+        <Suspense fallback={<div data-product-list-pending><ProductListSkeleton /></div>}>
+          {embedded && sections.length > 0 ? <CatalogueSections categories={sections} searchParams={searchParams} /> : <ProductList
             categoryId={category?.id ?? ""}
             searchParams={searchParams}
             emptyMessage={!hasFilters(searchParams) && !searchParams.page ? "Coming soon." : undefined}
-          />
+          />}
         </Suspense>
+        {embedded && (
+          <div className="mt-10 border-t border-gray-200 pt-8 md:mt-14">
+            <Link href="/shop" className="inline-flex min-h-12 w-full items-center justify-center gap-3 rounded-sm bg-brand-gold px-6 py-3 text-sm font-semibold text-brand-black transition-colors hover:bg-brand-gold-dark focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-brand-navy sm:w-auto">
+              View all products
+              <ChevronRightIcon className="h-4 w-4" />
+            </Link>
+          </div>
+        )}
       </div>
     </div>
   );

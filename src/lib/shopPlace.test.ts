@@ -46,6 +46,11 @@ describe("parsePlace", () => {
 });
 
 describe("listingHref", () => {
+  it("keeps homepage category and filter choices in the return address and names it Back to home", () => {
+    const href = listingHref("/", { cat: "off-grid-inverters-1", min: "30000", sort: "asc price" });
+    expect(href).toBe("/?cat=off-grid-inverters-1&min=30000&sort=asc+price");
+    expect(backTarget(place({ href: href! }), "/felicity-ivem6048-ii")).toEqual({ href, label: "Back to home" });
+  });
   it("encodes category paths and preserves filters", () => {
     expect(listingHref("/shop/新しいパネル", { type: ["panel", "battery"], q: "solar & storage" })).toBe(
       "/shop/%E6%96%B0%E3%81%97%E3%81%84%E3%83%91%E3%83%8D%E3%83%AB?q=solar+%26+storage&type=panel&type=battery"
