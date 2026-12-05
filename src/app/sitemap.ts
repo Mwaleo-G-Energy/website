@@ -2,7 +2,7 @@ import { MetadataRoute } from "next";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { SITE_URL } from "@/lib/site";
 import { ALL_PRODUCTS_SLUG, categoryHref, loadCategoryPages } from "@/lib/categoryPages";
-import { categoryHasProducts } from "@/lib/storeProducts";
+import { categoryHasProducts, hasDeals } from "@/lib/storeProducts";
 
 const BASE_URL = SITE_URL;
 
@@ -20,12 +20,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified: new Date(),
       changeFrequency: "daily",
       priority: 0.9,
-    },
-    {
-      url: `${BASE_URL}/deals`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
     },
     {
       url: `${BASE_URL}/contact`,
@@ -77,6 +71,17 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     }
   } catch (error) {
     console.error("Error generating product sitemap:", error);
+  }
+
+  // The deals page is listed only while something is on sale; an empty offers list is not a page to rank.
+  try {
+    const wixClient = await wixClientServer();
+    if (await hasDeals((url, init) => wixClient.fetchWithAuth(url, init))) {
+      staticPages.splice(2, 0, { url: `${BASE_URL}/deals`, changeFrequency: "daily", priority: 0.8 });
+    }
+  } catch (error) {
+    console.error("Error checking deals for the sitemap:", error);
+    staticPages.splice(2, 0, { url: `${BASE_URL}/deals`, changeFrequency: "daily", priority: 0.8 });
   }
 
   return [...staticPages, ...categoryPages, ...productPages];

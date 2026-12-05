@@ -5,6 +5,7 @@ import {
   buildSearchBody,
   categoryHasProducts,
   getCategoryCounts,
+  hasDeals,
   listProducts,
   type FetchLike,
 } from "@/lib/storeProducts";
@@ -405,6 +406,24 @@ describe("categoryHasProducts", () => {
       throw new Error("network");
     };
     expect(await categoryHasProducts(down, CATEGORY)).toBe(true);
+  });
+});
+
+describe("hasDeals", () => {
+  const sale = wixProduct(2, { compareAtPriceRange: { minValue: { amount: "5000.00" }, maxValue: { amount: "5000.00" } } });
+
+  it("is true only when a product is really on sale", async () => {
+    expect(await hasDeals(fakeFetch([wixProduct(1), sale]).fetchLike)).toBe(true);
+    expect(await hasDeals(fakeFetch([wixProduct(1)]).fetchLike)).toBe(false);
+    expect(await hasDeals(fakeFetch([]).fetchLike)).toBe(false);
+  });
+
+  it("says yes when the store cannot answer, so a hiccup never takes the deals page out of search", async () => {
+    expect(await hasDeals(fakeFetch([], 500).fetchLike)).toBe(true);
+    const down: FetchLike = async () => {
+      throw new Error("network");
+    };
+    expect(await hasDeals(down)).toBe(true);
   });
 });
 
