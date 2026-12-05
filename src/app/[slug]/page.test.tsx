@@ -45,8 +45,8 @@ describe("product page prices", () => {
 
   it("keeps the payable price, compare-at price and add-to-cart action for a priced item", async () => {
     const html = await render({ priceData: { price: 48000, discountedPrice: 45000 } });
-    expect(html).toContain("KES 48000");
-    expect(html).toContain("KES 45000");
+    expect(html).toContain("KES 48,000");
+    expect(html).toContain("KES 45,000");
     expect(html).toContain("Add to Cart");
     expect(html).toContain('"price":45000');
   });

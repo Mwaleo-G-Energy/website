@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, priceLabel, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -589,5 +589,17 @@ describe("checkout from an existing cart", () => {
       await expect(createPricedCheckout(async () => response, create)).rejects.toThrow();
     }
     expect(create).not.toHaveBeenCalled();
+  });
+});
+
+describe("price label", () => {
+  it("shows prices with thousands separators", () => {
+    expect(priceLabel(124000)).toBe("KES 124,000");
+    expect(priceLabel(1594960)).toBe("KES 1,594,960");
+    expect(priceLabel(13020)).toBe("KES 13,020");
+  });
+
+  it("asks for a quote when there is no price", () => {
+    expect(priceLabel(null)).toBe("Price on request");
   });
 });

@@ -95,8 +95,11 @@ const cartAmount = (line: CartLine): number | null =>
 
 export function cartLinePrice(line: CartLine): string {
   const amount = cartAmount(line);
-  return amount === null ? QUOTE_PRICE_LABEL : line.price?.formattedAmount || `KES ${amount}`;
+  return amount === null ? QUOTE_PRICE_LABEL : line.price?.formattedAmount || formatKes(amount);
 }
+
+/** A shopper-facing price with thousands separators, such as "KES 124,000", or the quote label when there is no price. */
+export const priceLabel = (amount: number | null): string => (amount === null ? QUOTE_PRICE_LABEL : formatKes(amount));
 
 export function cartHasPrices(lines: CartLine[]): boolean {
   const products = lines.filter(line => !isDeliveryLine(line));

@@ -5,7 +5,7 @@ import OrderOnWhatsApp from "@/components/OrderOnWhatsApp";
 import ProductDescription from "@/components/ProductDescription";
 import { wixClientServer } from "@/lib/wixClientServer";
 import { notFound } from "next/navigation";
-import { productPrice, QUOTE_PRICE_LABEL } from "@/lib/purchasePrice";
+import { priceLabel, productPrice } from "@/lib/purchasePrice";
 import DOMPurify from "isomorphic-dompurify";
 import { Metadata } from "next";
 import { breadcrumbJsonLd, jsonLdScript, productJsonLd, productMetadata } from "@/lib/seo";
@@ -148,10 +148,10 @@ const SinglePage = async ({ params }: Props) => {
                 {!hasOptions && (
                     <div className="flex items-baseline gap-4">
                         {price !== null && data?.price != null && data.price > price && (
-                            <s className="text-base text-gray-500">KES {data.price}</s>
+                            <s className="text-base text-gray-500">{priceLabel(data.price)}</s>
                         )}
                         <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
-                            {price === null ? QUOTE_PRICE_LABEL : `KES ${price}`}
+                            {priceLabel(price)}
                         </p>
                     </div>
                 )}
