@@ -18,7 +18,7 @@ Items marked **TBC** are unconfirmed. Ask Harmon before relying on them, and nev
   - Phone and WhatsApp: 0717 338 060 (confirmed 2026-11-30).
   - Second office: Olaitiptip Market, Kilifi Town (confirmed 2026-12-05). Opening hours: TBC.
   - Second phone number: 0755 365 561 (confirmed 2026-12-05). Whether it takes WhatsApp, and which office it belongs to: TBC.
-  - Shop hours: Monday–Friday 8:00 AM–6:30 PM; Saturday 10:00 AM–6:00 PM (owner-confirmed 2026-11-30). Sunday hours: TBC.
+  - Shop hours: Monday–Friday 8:00 AM–6:30 PM; Saturday 10:00 AM–6:00 PM (owner-confirmed 2026-11-30). Sunday: closed (confirmed 2026-12-05).
   - EPRA licence class and number: TBC.
 - **Previous site:** hosted on Odoo, and possibly a WordPress site at mwaleosolarsolution.co.ke. It had corrupted prices and leftover template demo pages. Do not copy its content without checking it first.
 

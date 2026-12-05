@@ -20,7 +20,7 @@ describe("Mwaleo contact configuration", () => {
       ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
       ["Saturday"],
     ]);
-    expect(SUNDAY_HOURS_NOTE).toBe("Sunday: Hours are not confirmed. Contact us before visiting.");
+    expect(SUNDAY_HOURS_NOTE).toBe("Sunday: Closed");
   });
 
   it("uses the confirmed shop number for WhatsApp and calls by default", async () => {
