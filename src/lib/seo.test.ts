@@ -259,7 +259,7 @@ describe("websiteJsonLd", () => {
     expect(ld.name).toBe("Mwaleo Green Energy");
     expect(ld.url).toBe(SITE_URL);
     expect(ld).not.toHaveProperty("alternateName");
-    expect(ld.potentialAction).toMatchObject({ "@type": "SearchAction", target: { urlTemplate: `${SITE_URL}/shop?name={search_term_string}` }, "query-input": "required name=search_term_string" });
+    expect(ld.potentialAction).toMatchObject({ "@type": "SearchAction", target: { urlTemplate: `${SITE_URL}/search?q={search_term_string}` }, "query-input": "required name=search_term_string" });
   });
 });
 

@@ -1,40 +1,51 @@
-
 "use client";
 
-import Image from "next/image";
-import { useRouter } from "next/navigation";
+import Link from "next/link";
+import { useSearchStore } from "@/hooks/useSearchStore";
+import { SearchIcon } from "@/components/icons";
 
+// The search field in the header. Tapping it opens the search box. It is a link to the results page, so it still works before the
+// page's scripts have loaded or if they fail.
 const SearchBar = () => {
-
-  const router = useRouter();
-
-  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const formData = new FormData(e.currentTarget);
-    const name = formData.get("name") as string;
-
-    if (name) {
-      router.push(`/shop?name=${encodeURIComponent(name)}`)
-    }
-  };
+  const openSearch = useSearchStore((state) => state.openSearch);
 
   return (
-    <form
-      className="flex items-center justify-between gap-3 bg-gray-100 px-4 py-2.5 rounded-lg flex-1"
-      onSubmit={handleSearch}
+    <Link
+      href="/search"
+      data-search-trigger
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        event.preventDefault();
+        openSearch();
+      }}
+      className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg bg-gray-100 px-4 py-2.5 text-gray-600 transition-colors hover:bg-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold motion-reduce:transition-none"
     >
-      <input
-        type="text"
-        name="name"
-        placeholder="Search solar equipment"
-        aria-label="Search solar equipment"
-        className="min-w-0 flex-1 bg-transparent outline-none"
-      />
-      <button className="cursor-pointer" aria-label="Search">
-        <Image src="/search.png" alt="" width={16} height={16} className="dark:invert" />
-      </button>
-    </form>
+      <SearchIcon className="h-4 w-4 flex-shrink-0" />
+      <span className="min-w-0 flex-1 truncate">Search by model, kW or kWh</span>
+      <kbd aria-hidden="true" className="hidden rounded border border-gray-300 px-1.5 font-sans text-xs font-semibold text-gray-500 md:inline">/</kbd>
+    </Link>
   );
 };
 
 export default SearchBar;
+
+// A round search button for headers with no room for the field, such as the homepage's.
+export const SearchButton = ({ className = "" }: { className?: string }) => {
+  const openSearch = useSearchStore((state) => state.openSearch);
+
+  return (
+    <Link
+      href="/search"
+      data-search-trigger
+      aria-haspopup="dialog"
+      aria-label="Search products"
+      onClick={(event) => {
+        event.preventDefault();
+        openSearch();
+      }}
+      className={`grid h-11 w-11 place-items-center rounded-full text-current transition-colors hover:bg-black/5 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-gold motion-reduce:transition-none ${className}`}
+    >
+      <SearchIcon className="h-5 w-5" />
+    </Link>
+  );
+};

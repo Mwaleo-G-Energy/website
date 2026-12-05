@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import WhatsAppButton from "@/components/WhatsAppButton";
 import BottomTabBar from "@/components/BottomTabBar";
+import SiteSearch from "@/components/SiteSearch";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
 import { WixClientContextProvider } from "@/context/wixContext";
 import { THEME_SCRIPT } from "@/lib/theme";
@@ -99,6 +100,9 @@ gtag('js', new Date());`,
           </Suspense>
           <Suspense fallback={null}>
             <BottomTabBar />
+          </Suspense>
+          <Suspense fallback={null}>
+            <SiteSearch />
           </Suspense>
         </WixClientContextProvider>
         

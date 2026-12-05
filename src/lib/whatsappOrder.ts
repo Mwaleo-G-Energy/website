@@ -19,3 +19,10 @@ export const wellFormed = (text: string): string => text.replace(/[\uD800-\uDBFF
 
 export const orderUrl = (product: OrderProduct): string | undefined =>
   WHATSAPP_URL ? `${WHATSAPP_URL}?text=${encodeURIComponent(wellFormed(orderMessage(product)))}` : undefined;
+
+// The chat a shopper starts when the search does not find what they want, so the shop sees what they asked for.
+export const searchEnquiryMessage = (query: string): string =>
+  `Hello Mwaleo Green Energy, I searched your website for "${query.trim()}". Do you have something that fits?`;
+
+export const searchEnquiryUrl = (query: string): string | undefined =>
+  WHATSAPP_URL ? `${WHATSAPP_URL}?text=${encodeURIComponent(wellFormed(searchEnquiryMessage(query)))}` : undefined;

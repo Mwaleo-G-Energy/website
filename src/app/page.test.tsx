@@ -3,6 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/wixClientServer", () => ({ wixClientServer: vi.fn() }));
 import HomePage from "./page";
+import { SearchButton } from "@/components/SearchBar";
+import MobileCartLink from "@/components/MobileCartLink";
 
 const linksIn = (node: ReactNode): Array<{ href: string; label: ReactNode }> => {
   if (!isValidElement<{ href?: string; children?: ReactNode }>(node)) return [];
@@ -20,5 +22,18 @@ describe("homepage category navigation", () => {
       expect(matching).toHaveLength(2);
       for (const link of matching) expect(link.href).toBe(`/shop/${slug}`);
     }
+  });
+
+  it("carries a search button and, on phones, the cart, since the site header is hidden on the homepage", () => {
+    const all = (node: ReactNode): Array<{ type: unknown; props: Record<string, unknown> }> => {
+      if (!isValidElement<Record<string, unknown>>(node)) return [];
+      return [{ type: node.type, props: node.props }, ...Children.toArray(node.props.children as ReactNode).flatMap(all)];
+    };
+    const elements = all(HomePage({}));
+    expect(elements.some((e) => e.type === SearchButton)).toBe(true);
+    const cart = elements.find((e) => e.type === MobileCartLink);
+    expect(cart?.props.invertInDark).toBe(false);
+    const wrapper = elements.find((e) => e.type === "span" && all(e.props.children as ReactNode).some((c) => c.type === MobileCartLink));
+    expect(wrapper?.props.className).toBe("md:hidden");
   });
 });

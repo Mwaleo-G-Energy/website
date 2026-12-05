@@ -25,12 +25,13 @@ beforeEach(() => {
 describe("BottomTabBar", () => {
   it("shows the four tabs in order, as links", () => {
     const html = render();
-    const order = ["Home", "Shop", "Contact", "Cart"].map((l) => html.indexOf(`>${l}<`));
+    const order = ["Home", "Search", "Shop", "Contact"].map((l) => html.indexOf(`>${l}<`));
     expect(order.every((i) => i > -1)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(html).toContain('href="/search"');
     expect(html).toContain('href="/shop"');
     expect(html).toContain('href="/contact"');
-    expect(html).toContain('href="/cart"');
+    expect(html).not.toContain('href="/cart"');
   });
 
   it("keeps the first and last tab clear of the notch when the phone is turned sideways", () => {
@@ -58,13 +59,17 @@ describe("BottomTabBar", () => {
     expect(render()).not.toContain("aria-current");
   });
 
-  it("shows the number of items in the cart, and nothing when it is empty", () => {
-    const empty = renderToStaticMarkup(<TabBarView pathname="/" counter={0} />);
-    expect(empty).not.toContain("data-cart-count");
-    expect(empty).not.toContain('aria-label="Cart');
-    const full = renderToStaticMarkup(<TabBarView pathname="/" counter={3} />);
-    expect(full).toContain('data-cart-count="3"');
-    expect(full).toContain('aria-label="Cart, 3 items"');
+  it("has a Search tab that opens the search box, and still links to the results page without scripts", () => {
+    const html = renderToStaticMarkup(<TabBarView pathname="/" />);
+    const search = html.match(/<a [^>]*href="\/search"[^>]*>/)?.[0] ?? "";
+    expect(search).toContain('aria-haspopup="dialog"');
+    expect(html).not.toContain("data-cart-count");
+  });
+
+  it("marks Search on the results page", () => {
+    nav.pathname = "/search";
+    const tag = render().match(/<a [^>]*href="\/search"[^>]*>/)?.[0] ?? "";
+    expect(tag).toContain('aria-current="page"');
   });
 
   it("has no WhatsApp link and splits the bar into four equal columns", () => {
@@ -76,8 +81,7 @@ describe("BottomTabBar", () => {
 });
 
 describe("BottomTabBar look", () => {
-  const tabs = (path = "/", counter = 0) =>
-    renderToStaticMarkup(<TabBarView pathname={path} counter={counter} />);
+  const tabs = (path = "/") => renderToStaticMarkup(<TabBarView pathname={path} />);
 
   it("draws finer icons, thinner than the rest of the site, one of its own for each tab", () => {
     const html = tabs();
@@ -132,7 +136,7 @@ describe("BottomTabBar look", () => {
     expect(current).toContain("bg-brand-leaf/10");
     expect(current).toContain("dark:bg-brand-gold/10");
     expect(current).not.toMatch(/text-gray-600/);
-    const other = tabs("/").match(/<a [^>]*href="\/cart"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
+    const other = tabs("/").match(/<a [^>]*href="\/contact"[^>]*>[\s\S]*?<\/a>/)?.[0] ?? "";
     expect(other).not.toMatch(/bg-brand-gold/);
     expect(other).toContain("text-gray-600");
   });
@@ -155,14 +159,8 @@ describe("BottomTabBar look", () => {
     expect(ratio([212, 174, 83], [27, 31, 51])).toBeGreaterThanOrEqual(4.5);
   });
 
-  it("keeps every tab at least 56 px tall and keeps the cart count readable against the dock", () => {
+  it("keeps every tab at least 56 px tall", () => {
     expect(tabs()).toMatch(/min-h-14/);
-    const full = tabs("/", 3);
-    expect(full).toContain('data-cart-count="3"');
-    const badge = full.match(/<span data-cart-count[^>]*>/)?.[0] ?? "";
-    expect(badge).toContain("bg-brand-gold");
-    expect(badge).toContain("ring-white");
-    expect(badge).toContain("dark:ring-[#1f2428]");
   });
 });
 

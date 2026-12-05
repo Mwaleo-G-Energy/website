@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { orderMessage, orderUrl } from "@/lib/whatsappOrder";
+import { orderMessage, orderUrl, searchEnquiryMessage, searchEnquiryUrl } from "@/lib/whatsappOrder";
 import { WHATSAPP_NUMBER } from "@/lib/contact";
 
 vi.mock("@/lib/contact", () => ({
@@ -61,5 +61,15 @@ describe("orderUrl", () => {
     expect(url).not.toContain('"');
     expect(url.split("?")[1]).not.toContain("#");
     expect(new URL(url).searchParams.get("text")).toContain(`Solar & "Set" #1`);
+  });
+});
+
+describe("searchEnquiryUrl", () => {
+  it("opens a chat that says what the shopper searched for, trimmed", () => {
+    expect(searchEnquiryMessage("  5kw inverter ")).toBe('Hello Mwaleo Green Energy, I searched your website for "5kw inverter". Do you have something that fits?');
+    const url = searchEnquiryUrl("5kw & #2")!;
+    expect(url.startsWith(`https://wa.me/${WHATSAPP_NUMBER}?text=`)).toBe(true);
+    expect(url.split("?")[1]).not.toContain("#");
+    expect(new URL(url).searchParams.get("text")).toContain('"5kw & #2"');
   });
 });
