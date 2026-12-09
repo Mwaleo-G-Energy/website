@@ -11,20 +11,28 @@ type ProductReader = {
 
 // Shared by the sitemap and Merchant Center. The visitor query excludes hidden products.
 // https://dev.wix.com/docs/rest/business-solutions/stores/catalog-v1/catalog/query-products
-export async function catalogProducts(reader: ProductReader): Promise<products.Product[]> {
-  const products: products.Product[] = [];
+export async function* catalogProductPages(reader: ProductReader): AsyncGenerator<products.Product[]> {
   const seen = new Set<string>();
   let page = await reader.queryProducts().limit(100).find();
   while (true) {
+    const products: products.Product[] = [];
     for (const product of page.items) {
       if (product.visible === false || !product.slug || seen.has(product.slug)) continue;
       seen.add(product.slug);
       products.push(product);
     }
-    if (!page.hasNext()) return products;
+    yield products;
+    if (!page.hasNext()) return;
     if (page.items.length === 0) throw new Error("Wix returned an incomplete product page.");
     page = await page.next();
   }
+}
+
+// The feed requires a complete snapshot; callers must not publish a partial catalogue on failure.
+export async function catalogProducts(reader: ProductReader): Promise<products.Product[]> {
+  const products: products.Product[] = [];
+  for await (const page of catalogProductPages(reader)) products.push(...page);
+  return products;
 }
 
 type VariantReader = {
