@@ -118,6 +118,7 @@ const SinglePage = async ({ params }: Props) => {
                             productId={product._id!}
                             basePrice={price}
                             openingPrice={presentation.price ?? presentation.priceRange?.low ?? null}
+                            openingInStock={Boolean(presentation.inStock)}
                             priceVaries={Boolean(presentation.priceRange)}
                             stockNumber={stockNumber}
                             managed={product.manageVariants !== false}

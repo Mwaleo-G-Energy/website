@@ -119,4 +119,20 @@ describe("Google product feed", () => {
     expect(productPresentation(item, item.slug).priceRange?.low).toBe(42000);
     expect(field(xml, "item_group_id")).toBeUndefined();
   });
+
+  it("never combines a sold-out option's price with an in-stock offer", () => {
+    const item = { ...product, productOptions: [{ name: "Power" }], completeVariantPrices: true,
+      variants: [
+        { _id: "cheap", variant: { priceData: { price: 40000 } }, stock: { inStock: true, quantity: 0 } },
+        { _id: "available", variant: { priceData: { price: 60000 } }, stock: { inStock: true } },
+      ],
+    };
+    const xml = googleFeed([item], []);
+    expect(field(xml, "price")).toBe("60000.00 KES");
+    expect(field(xml, "availability")).toBe("in_stock");
+    item.variants[1].stock.inStock = false;
+    const soldOut = googleFeed([item], []);
+    expect(field(soldOut, "price")).toBe("40000.00 KES");
+    expect(field(soldOut, "availability")).toBe("out_of_stock");
+  });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { openingPriceData, productPresentation } from "./productPresentation";
 
-const variant = (_id: string, price?: number, visible = true) => ({ _id, variant: { visible, priceData: { price } } });
+const variant = (_id: string, price?: number, visible = true) => ({ _id, variant: { visible, priceData: { price } }, stock: { inStock: true } });
 const base = { name: "Inverter", priceData: { price: 100 }, stock: { inStock: true }, productOptions: [{ name: "Power" }] };
 
 describe("the product's opening offer", () => {
@@ -20,5 +20,23 @@ describe("the product's opening offer", () => {
   it("advertises no opening price while any option price is unknown", () => {
     expect(openingPriceData({ ...base, variants: [variant("a", 100)] })).toBeUndefined();
     expect(openingPriceData({ ...base, completeVariantPrices: true, variants: [variant("a", 100), variant("b")] })).toBeUndefined();
+  });
+
+  it("opens at an available option instead of a cheaper sold-out choice", () => {
+    const product = { ...base, completeVariantPrices: true, variants: [
+      { ...variant("cheap", 100), stock: { inStock: true, quantity: 0 } }, variant("available", 200), variant("larger", 300),
+    ] };
+    expect(openingPriceData(product)?.price).toBe(200);
+    expect(productPresentation(product, "inverter")).toMatchObject({ priceRange: { low: 200, high: 300, count: 2 }, inStock: true });
+  });
+
+  it("keeps a price but marks the range sold out when every visible choice is unavailable", () => {
+    const product = { ...base, completeVariantPrices: true, variants: [
+      { ...variant("cheap", 100), stock: { inStock: true, quantity: 0 } },
+      { ...variant("large", 200), stock: { inStock: false } },
+      variant("hidden", 50, false),
+    ] };
+    expect(openingPriceData(product)?.price).toBe(100);
+    expect(productPresentation(product, "inverter")).toMatchObject({ priceRange: { low: 100, high: 200 }, inStock: false });
   });
 });

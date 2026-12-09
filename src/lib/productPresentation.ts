@@ -3,14 +3,25 @@ import type { SeoTag } from "./categoryPages";
 import { productPrice } from "./purchasePrice";
 import type { ProductSeo } from "./seo";
 
-// A range opens at its lowest visible option price. Unknown option prices are never advertised.
+type Variant = NonNullable<ProductDetails["variants"]>[number];
+const visibleVariants = (product: ProductDetails) => product.variants?.filter(item => item.variant?.visible !== false) ?? [];
+// Match the choices enabled by the product selector, including tracked quantities.
+const variantInStock = (item: Variant) => (item.stock?.quantity ?? (item.stock?.inStock ? 1 : 0)) > 0;
+const offerVariants = (product: ProductDetails) => {
+  const visible = visibleVariants(product);
+  const available = visible.filter(variantInStock);
+  return available.length ? available : visible;
+};
+
+// A range opens at its lowest available option price, or its lowest price when entirely sold out.
+// Unknown option prices are never advertised.
 export function openingPriceData(product: ProductDetails) {
   const data = product.priceData ?? product.price;
   if (!product.productOptions?.length || product.manageVariants === false) return data;
-  const variants = product.variants?.filter(item => item.variant?.visible !== false) ?? [];
+  const variants = visibleVariants(product);
   if (!product.completeVariantPrices || variants.length === 0 ||
       variants.some(item => !item._id || productPrice(item.variant?.priceData) === null)) return undefined;
-  return variants.reduce((lowest, item) =>
+  return offerVariants(product).reduce((lowest, item) =>
     productPrice(item.variant?.priceData)! < productPrice(lowest.variant?.priceData)! ? item : lowest
   ).variant?.priceData;
 }
@@ -19,7 +30,7 @@ export function productPresentation(product: ProductDetails, slug: string): Prod
   const price = productPrice(openingPriceData(product));
   const managed = Boolean(product.productOptions?.length) && product.manageVariants !== false;
   const prices = managed && price !== null
-    ? (product.variants ?? []).filter(item => item.variant?.visible !== false).map(item => productPrice(item.variant?.priceData)!)
+    ? offerVariants(product).map(item => productPrice(item.variant?.priceData)!)
     : [];
   const high = prices.length ? Math.max(...prices) : price;
   const priceRange = price !== null && high !== null && high > price
@@ -35,6 +46,8 @@ export function productPresentation(product: ProductDetails, slug: string): Prod
     brand: product.brand,
     price: priceRange ? null : price,
     priceRange,
-    inStock: Boolean(product.stock?.inStock),
+    inStock: managed && product.completeVariantPrices
+      ? visibleVariants(product).some(variantInStock)
+      : Boolean(product.stock?.inStock),
   };
 }

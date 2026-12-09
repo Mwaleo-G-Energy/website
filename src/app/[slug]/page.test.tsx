@@ -94,6 +94,17 @@ describe("product page prices", () => {
     expect(html).not.toContain('"offers"');
   });
 
+  it("shows the available starting price when the cheaper option is sold out", async () => {
+    queryProductVariants.mockResolvedValue({ variants: [
+      { ...variant("cheap", 48000), stock: { inStock: true, quantity: 0 } }, variant("available", 62000),
+    ] });
+    const html = await render(optionData);
+    expect(html).toContain("KES 62,000");
+    expect(html).not.toContain("KES 48,000");
+    expect(html).toContain('"price":62000');
+    expect(html).toContain("In stock");
+  });
+
   it("omits the priced offer when Wix stops before its reported variant count", async () => {
     const errorLog = vi.spyOn(console, "error").mockImplementation(() => {});
     try {

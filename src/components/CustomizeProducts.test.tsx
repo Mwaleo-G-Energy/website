@@ -4,7 +4,7 @@ import CustomizeProducts from "./CustomizeProducts";
 
 vi.mock("./Add", () => ({ default: () => null }));
 const props = {
-  productId: "p", managed: true, basePrice: 48000, openingPrice: 48000, priceVaries: false, stockNumber: 10,
+  productId: "p", managed: true, basePrice: 48000, openingPrice: 48000, openingInStock: true, priceVaries: false, stockNumber: 10,
   variants: [{ _id: "v", variant: { priceData: { price: 48000 } }, stock: { inStock: true }, choices: { Power: "6kW" } }],
   productOptions: [{ name: "Power", choices: [{ description: "6kW" }] }],
 };
@@ -23,6 +23,6 @@ describe("opening option prices", () => {
     expect(renderToStaticMarkup(<CustomizeProducts {...props} openingPrice={null} variants={[]} />)).not.toContain("KES 48,000");
   });
   it("shows when the product is out of stock before any selection", () => {
-    expect(renderToStaticMarkup(<CustomizeProducts {...props} stockNumber={0} />)).toContain("Out of stock");
+    expect(renderToStaticMarkup(<CustomizeProducts {...props} openingInStock={false} />)).toContain("Out of stock");
   });
 });

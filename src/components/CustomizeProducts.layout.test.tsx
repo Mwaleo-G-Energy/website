@@ -16,6 +16,7 @@ const render = (optionName: string, choices: string[]) =>
       managed={false}
       basePrice={null}
       openingPrice={null}
+      openingInStock={false}
       priceVaries={false}
       stockNumber={1}
     />
