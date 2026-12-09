@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { decodeHTMLStrict } from "entities";
 import { seoOf, type SeoTag } from "@/lib/categoryPages";
 import { SHOP_OPENING_HOURS } from "@/lib/contact";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -6,18 +7,11 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 // What search engines and link previews are told about a page. The shop's own wording from the store (the SEO title and description
 // it writes for a product or a category) comes first; anything it has not written is made here, once, the same way everywhere.
 
-// The named entities an editor is likely to produce. Numbers (&#8217; and &#x2019;) are read separately.
-const NAMED: Record<string, string> = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ",
-  rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", ndash: "–", mdash: "—", hellip: "…",
-  deg: "°", pound: "£", times: "×", reg: "®", copy: "©", trade: "™",
-};
-
 const decodeEntities = (text: string): string =>
-  text.replace(/&(?:#(\d{1,6})|#x([0-9a-f]{1,6})|([a-z]{2,8}));/gi, (whole, dec, hex, name) => {
-    if (name) return NAMED[String(name).toLowerCase()] ?? whole;
+  text.replace(/&(?:#(\d{1,7})|#x([0-9a-f]{1,6})|([a-z][a-z0-9]{1,31}));/gi, (whole, dec, hex, name) => {
+    if (name) return decodeHTMLStrict(whole);
     const code = dec ? parseInt(dec, 10) : parseInt(hex, 16);
-    return code > 0 && code <= 0xffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCharCode(code) : whole;
+    return code > 0 && code <= 0x10ffff && !(code >= 0xd800 && code <= 0xdfff) ? String.fromCodePoint(code) : whole;
   });
 
 // The words of a piece of HTML as one line of plain text. Paragraphs, list items and line breaks become spaces, so words never run together.

@@ -18,6 +18,7 @@
     "@wix/redirects": "latest",
     "@wix/sdk": "latest",
     "@wix/stores": "latest",
+    "entities": "4.5.0",
     "gsap": "3.15.0",
     "isomorphic-dompurify": "^2.9.0",
     "js-cookie": "^3.0.5",

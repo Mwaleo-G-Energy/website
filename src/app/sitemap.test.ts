@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const state = vi.hoisted(() => ({
   pages: [] as { items: { slug?: string; lastUpdated?: string }[] }[],
   fail: false,
+  pageFail: false,
   categories: [] as { id: string; name: string; slug: string }[],
   categoriesFail: false,
   emptyCategoryIds: [] as string[],
@@ -15,7 +16,10 @@ vi.mock("@/lib/wixClientServer", () => ({
     const result = (index: number): unknown => ({
       items: state.pages[index]?.items ?? [],
       hasNext: () => index + 1 < state.pages.length,
-      next: async () => result(index + 1),
+      next: async () => {
+        if (state.pageFail) throw new Error("Wix later page failed");
+        return result(index + 1);
+      },
     });
     return {
       fetchWithAuth: async (url: string, init?: RequestInit) => {
@@ -53,6 +57,7 @@ import { SITE_URL } from "@/lib/site";
 describe("sitemap", () => {
   beforeEach(() => {
     state.fail = false;
+    state.pageFail = false;
     state.pages = [];
     state.categories = [];
     state.categoriesFail = false;
@@ -65,6 +70,15 @@ describe("sitemap", () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toEqual(expect.arrayContaining([SITE_URL, `${SITE_URL}/shop`, `${SITE_URL}/contact`]));
     expect(urls.every((url) => url.startsWith(SITE_URL))).toBe(true);
+    expect(urls).not.toContain(`${SITE_URL}/google-feed.xml`);
+  });
+
+  it("allows the product feed in robots without listing it as a sitemap", () => {
+    const policy = robots();
+    expect(policy.sitemap).toBe(`${SITE_URL}/sitemap.xml`);
+    const rules = policy.rules as { allow: string; disallow: string[] }[];
+    expect(rules[0].allow).toBe("/");
+    expect(rules[0].disallow.some(path => "/google-feed.xml".startsWith(path))).toBe(false);
   });
 
   it("lists the deals page only while something is on sale, or when the store cannot say", async () => {
@@ -100,6 +114,14 @@ describe("sitemap", () => {
     state.pages = [{ items: [{ slug: "a" }, { slug: "a" }] }];
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls.filter((u) => u === `${SITE_URL}/a`)).toHaveLength(1);
+  });
+
+  it("keeps product URLs already read when a later product page fails", async () => {
+    state.pages = [{ items: [{ slug: "already-read" }] }, { items: [{ slug: "not-read" }] }];
+    state.pageFail = true;
+    const urls = (await sitemap()).map(entry => entry.url);
+    expect(urls).toContain(`${SITE_URL}/already-read`);
+    expect(urls).not.toContain(`${SITE_URL}/not-read`);
   });
 
   it("lists a page for each category the store shows, at its own address", async () => {

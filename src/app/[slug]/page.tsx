@@ -9,7 +9,8 @@ import { priceLabel, productPrice } from "@/lib/purchasePrice";
 import DOMPurify from "isomorphic-dompurify";
 import { Metadata } from "next";
 import { breadcrumbJsonLd, jsonLdScript, productJsonLd, productMetadata } from "@/lib/seo";
-import type { SeoTag } from "@/lib/categoryPages";
+import { productPresentation } from "@/lib/productPresentation";
+import { withProductVariants } from "@/lib/catalogProducts";
 import { SITE_URL } from "@/lib/site";
 import Link from "next/link";
 import BackToShop from "@/components/BackToShop";
@@ -20,69 +21,13 @@ type Props = {
 
 // Everything a search engine or a link preview is told about a product comes from one place, src/lib/seo.ts: the title and description
 // the shop wrote for the product in the store when there are some, a clean one made from its own text when there are not.
-const seoOf = (product: Awaited<ReturnType<typeof findProduct>>, slug: string) => {
-    const photos = (product?.media?.items ?? []).flatMap((item) => (item?.image?.url ? [item.image.url] : []));
-    const price = productPrice(product?.priceData ?? product?.price);
-    const hasManagedOptions = Boolean(product?.productOptions?.length) && product?.manageVariants !== false;
-    const variants = product?.variants?.filter(variant => variant.variant?.visible !== false) ?? [];
-    const singlePrice = !hasManagedOptions || (
-        product?.completeVariantPrices && variants.length > 0 &&
-        variants.every(variant => variant._id && productPrice(variant.variant?.priceData) === price)
-    );
-    // Every visible option's price, known only when all of them were read; a single missing price means no range is claimed.
-    const optionPrices = product?.completeVariantPrices ? variants.map(variant => productPrice(variant.variant?.priceData)) : [];
-    const knownPrices = optionPrices.every((value): value is number => value !== null) ? optionPrices : [];
-    const priceRange = !singlePrice && knownPrices.length > 1
-        ? { low: Math.min(...knownPrices), high: Math.max(...knownPrices), count: knownPrices.length }
-        : null;
-    return {
-        name: product?.name ?? "",
-        slug,
-        description: product?.description,
-        seoTags: product?.seoData?.tags as SeoTag[] | undefined,
-        imageUrl: product?.media?.mainMedia?.image?.url ?? null,
-        imageUrls: photos,
-        sku: product?.sku,
-        brand: product?.brand,
-        price: singlePrice ? price : null,
-        priceRange,
-        inStock: Boolean(product?.stock?.inStock),
-    };
-};
-
 const findProduct = async (slug: string) => {
     const wixClient = await wixClientServer();
     const products = await wixClient.products.queryProducts().eq("slug", slug).find();
     const product = products.items[0];
     if (!product) return undefined;
-    if (!product._id || !product.productOptions?.length || product.manageVariants === false) {
-        return { ...product, completeVariantPrices: false };
-    }
-
     try {
-        const limit = 100;
-        const variants: NonNullable<typeof product.variants> = [];
-        const ids = new Set<string>();
-        while (true) {
-            const result = await wixClient.products.queryProductVariants(product._id, {
-                paging: { limit, offset: variants.length },
-            });
-            const { variants: page } = result;
-            const total = result.totalResults ??
-                ("totalCount" in result && typeof result.totalCount === "number" ? result.totalCount : undefined);
-            if (!Array.isArray(page)) throw new Error("Wix did not return product variants.");
-            for (const variant of page) {
-                if (!variant._id || ids.has(variant._id)) throw new Error("Wix returned an invalid variant page.");
-                ids.add(variant._id);
-                variants.push(variant);
-            }
-            if (total === undefined ? page.length < limit : variants.length === total) {
-                return { ...product, variants, completeVariantPrices: true };
-            }
-            if (page.length === 0 || (total !== undefined && variants.length > total)) {
-                throw new Error("Wix returned an incomplete variant list.");
-            }
-        }
+        return await withProductVariants(wixClient.products, product);
     } catch (err) {
         console.error("Could not load product variant prices:", err);
         return { ...product, completeVariantPrices: false };
@@ -93,7 +38,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     const { slug } = params;
     const product = await findProduct(slug);
     if (!product) return { title: "Product Not Found" };
-    return productMetadata(seoOf(product, slug));
+    return productMetadata(productPresentation(product, slug));
 }
 
 const SinglePage = async ({ params }: Props) => {
@@ -105,6 +50,7 @@ const SinglePage = async ({ params }: Props) => {
         return notFound();
     }
 
+    const presentation = productPresentation(product, slug);
     const data = product.priceData ?? product.price;
     const price = productPrice(data);
     const hasOptions = Boolean(product.productOptions?.length);
@@ -112,7 +58,7 @@ const SinglePage = async ({ params }: Props) => {
     return (
         <main className="mx-auto max-w-[1440px] px-4 pb-10 pt-5 md:px-8 md:pt-8 lg:px-16 lg:pb-20 xl:px-24">
             {/* What search engines are told about the product, and where it sits in the shop */}
-            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(productJsonLd(seoOf(product, slug))) }} />
+            <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(productJsonLd(presentation)) }} />
             <script
                 type="application/ld+json"
                 dangerouslySetInnerHTML={{
@@ -171,6 +117,9 @@ const SinglePage = async ({ params }: Props) => {
                         <CustomizeProducts
                             productId={product._id!}
                             basePrice={price}
+                            openingPrice={presentation.price ?? presentation.priceRange?.low ?? null}
+                            openingInStock={Boolean(presentation.inStock)}
+                            priceVaries={Boolean(presentation.priceRange)}
                             stockNumber={stockNumber}
                             managed={product.manageVariants !== false}
                             variants={product.variants ?? []}

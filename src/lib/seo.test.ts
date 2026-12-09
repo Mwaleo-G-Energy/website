@@ -40,6 +40,10 @@ describe("plainText", () => {
     expect(plainText("  <p> </p> ")).toBe("");
   });
 
+  it("decodes named accents and supplementary numeric characters", () => {
+    expect(plainText("Caf&eacute; &NotEqualTilde; &#119070; &#x1d11e;")).toBe("Café ≂̸ 𝄞 𝄞");
+  });
+
   it("keeps a bare less-than or greater-than sign in the text instead of treating it as a tag", () => {
     expect(plainText("Price < 5000 and > 3000, 5 < 6 > 4")).toBe("Price < 5000 and > 3000, 5 < 6 > 4");
     expect(plainText("<p>Under <b>5</b> mm</p>")).toBe("Under 5 mm");
