@@ -65,6 +65,15 @@ describe("sitemap", () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toEqual(expect.arrayContaining([SITE_URL, `${SITE_URL}/shop`, `${SITE_URL}/contact`]));
     expect(urls.every((url) => url.startsWith(SITE_URL))).toBe(true);
+    expect(urls).not.toContain(`${SITE_URL}/google-feed.xml`);
+  });
+
+  it("allows the product feed in robots without listing it as a sitemap", () => {
+    const policy = robots();
+    expect(policy.sitemap).toBe(`${SITE_URL}/sitemap.xml`);
+    const rules = policy.rules as { allow: string; disallow: string[] }[];
+    expect(rules[0].allow).toBe("/");
+    expect(rules[0].disallow.some(path => "/google-feed.xml".startsWith(path))).toBe(false);
   });
 
   it("lists the deals page only while something is on sale, or when the store cannot say", async () => {

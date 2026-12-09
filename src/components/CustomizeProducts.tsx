@@ -5,12 +5,14 @@ import { useState } from "react";
 import Add from "./Add";
 import { priceLabel, QUOTE_PRICE_LABEL, variantPrice } from "@/lib/purchasePrice";
 
-const CustomizeProducts = ({ productId, variants, productOptions, managed, basePrice, stockNumber }: {
+const CustomizeProducts = ({ productId, variants, productOptions, managed, basePrice, openingPrice, priceVaries, stockNumber }: {
     productId: string;
     variants: products.Variant[];
     productOptions: products.ProductOption[];
     managed: boolean;
     basePrice: number | null;
+    openingPrice: number | null;
+    priceVaries: boolean;
     stockNumber: number;
 }) => {
     const [selectedOptions, setSelectedOptions] = useState<Record<string, string>>({});
@@ -125,7 +127,15 @@ const CustomizeProducts = ({ productId, variants, productOptions, managed, baseP
                     />
                 </>
             ) : (
-                <p>{hasPrice ? "Choose options to see the price." : QUOTE_PRICE_LABEL}</p>
+                <div>
+                    {openingPrice !== null && (
+                        <p className="font-display text-3xl font-bold text-brand-leaf-ink dark:text-brand-gold">
+                            {priceVaries ? "From " : ""}{priceLabel(openingPrice)}
+                        </p>
+                    )}
+                    <p>{stockNumber > 0 ? "In stock" : "Out of stock"}</p>
+                    <p>{hasPrice ? "Choose options to see the price." : QUOTE_PRICE_LABEL}</p>
+                </div>
             )}
         </div>
     );

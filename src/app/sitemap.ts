@@ -4,6 +4,8 @@ import { SITE_URL } from "@/lib/site";
 import { ALL_PRODUCTS_SLUG, categoryHref, loadCategoryPages } from "@/lib/categoryPages";
 import { categoryHasProducts, hasDeals } from "@/lib/storeProducts";
 
+import { catalogProducts } from "@/lib/catalogProducts";
+
 const BASE_URL = SITE_URL;
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
@@ -49,21 +51,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const productPages: MetadataRoute.Sitemap = [];
   try {
     const wixClient = await wixClientServer();
-    const seen = new Set<string>();
-    let page = await wixClient.products.queryProducts().limit(100).find();
-    for (let pages = 0; pages < 20; pages++) {
-      for (const product of page.items) {
-        if (!product.slug || seen.has(product.slug)) continue;
-        seen.add(product.slug);
-        productPages.push({
-          url: `${BASE_URL}/${product.slug}`,
-          lastModified: product.lastUpdated ? new Date(product.lastUpdated) : new Date(),
-          changeFrequency: "weekly" as const,
-          priority: 0.7,
-        });
-      }
-      if (!page.hasNext()) break;
-      page = await page.next();
+    for (const product of await catalogProducts(wixClient.products)) {
+      productPages.push({
+        url: `${BASE_URL}/${product.slug}`,
+        lastModified: product.lastUpdated ? new Date(product.lastUpdated) : new Date(),
+        changeFrequency: "weekly" as const,
+        priority: 0.7,
+      });
     }
   } catch (error) {
     console.error("Error generating product sitemap:", error);
