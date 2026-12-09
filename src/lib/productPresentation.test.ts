@@ -9,6 +9,10 @@ describe("the product's opening offer", () => {
     expect(openingPriceData({ ...base, manageVariants: false })).toEqual(base.priceData);
     expect(openingPriceData({ ...base, productOptions: [] })).toEqual(base.priceData);
   });
+  it("gives tracked quantities priority over the stock flag, as the simple product page does", () => {
+    expect(productPresentation({ ...base, productOptions: [], stock: { quantity: 0, inStock: true } }, "inverter").inStock).toBe(false);
+    expect(productPresentation({ ...base, productOptions: [], stock: { quantity: 2, inStock: false } }, "inverter").inStock).toBe(true);
+  });
   it("takes the lowest visible priced variant and represents varying prices as a range", () => {
     const product = { ...base, completeVariantPrices: true, variants: [variant("a", 250), variant("b", 200), variant("hidden", 1, false)] };
     expect(openingPriceData(product)?.price).toBe(200);

@@ -85,6 +85,11 @@ describe("Google product feed", () => {
     expect(field(feed(), "brand")).toBe("Felicity Solar");
   });
 
+  it("matches the simple page's quantity-based stock note even if Wix's flag is inconsistent", () => {
+    expect(field(feed({ stock: { inStock: true, quantity: 0 } }), "availability")).toBe("out_of_stock");
+    expect(field(feed({ stock: { inStock: false, quantity: 2 } }), "availability")).toBe("in_stock");
+  });
+
   it("uses the JSON-LD image order and fallback, deduplicates and caps additional images at ten", () => {
     const urls = Array.from({ length: 15 }, (_, i) => `https://example.test/${i}.jpg?a=1&b=2`);
     const xml = feed({ media: { items: [photo(urls[0]), ...urls.map(photo)], mainMedia: photo("https://example.test/main.jpg") } });

@@ -6,7 +6,9 @@ import type { ProductSeo } from "./seo";
 type Variant = NonNullable<ProductDetails["variants"]>[number];
 const visibleVariants = (product: ProductDetails) => product.variants?.filter(item => item.variant?.visible !== false) ?? [];
 // Match the choices enabled by the product selector, including tracked quantities.
-const variantInStock = (item: Variant) => (item.stock?.quantity ?? (item.stock?.inStock ? 1 : 0)) > 0;
+const stockAvailable = (stock?: { quantity?: number; inStock?: boolean }) =>
+  (stock?.quantity ?? (stock?.inStock ? 1 : 0)) > 0;
+const variantInStock = (item: Variant) => stockAvailable(item.stock);
 const offerVariants = (product: ProductDetails) => {
   const visible = visibleVariants(product);
   const available = visible.filter(variantInStock);
@@ -48,6 +50,6 @@ export function productPresentation(product: ProductDetails, slug: string): Prod
     priceRange,
     inStock: managed && product.completeVariantPrices
       ? visibleVariants(product).some(variantInStock)
-      : Boolean(product.stock?.inStock),
+      : stockAvailable(product.stock),
   };
 }
