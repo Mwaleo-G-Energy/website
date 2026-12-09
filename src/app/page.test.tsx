@@ -30,15 +30,17 @@ describe("homepage category navigation", () => {
     }
   });
 
-  it("carries a search button and, on phones, the cart, since the site header is hidden on the homepage", () => {
+  it("carries a search button from tablet width up and, on phones, the cart once it has items, since the site header is hidden on the homepage", () => {
     const all = (node: ReactNode): Array<{ type: unknown; props: Record<string, unknown> }> => {
       if (!isValidElement<Record<string, unknown>>(node)) return [];
       return [{ type: node.type, props: node.props }, ...Children.toArray(node.props.children as ReactNode).flatMap(all)];
     };
     const elements = all(HomePage({}));
-    expect(elements.some((e) => e.type === SearchButton)).toBe(true);
+    const search = elements.find((e) => e.type === SearchButton);
+    expect(search?.props.className).toBe("max-md:hidden");
     const cart = elements.find((e) => e.type === MobileCartLink);
     expect(cart?.props.invertInDark).toBe(false);
+    expect(cart?.props.hideWhenEmpty).toBe(true);
     const wrapper = elements.find((e) => e.type === "span" && all(e.props.children as ReactNode).some((c) => c.type === MobileCartLink));
     expect(wrapper?.props.className).toBe("md:hidden");
   });

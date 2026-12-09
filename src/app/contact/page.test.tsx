@@ -32,11 +32,12 @@ describe("Contact page", () => {
     expect(html).toContain(">Call 0755 365 561</a>");
   });
 
-  it("shows the confirmed weekday and Saturday hours and asks visitors to confirm Sunday", () => {
+  it("shows the confirmed weekday and Saturday hours, and that the shop is closed on Sunday", () => {
     expect(html).toContain("Opening hours");
     expect(html).toContain("Monday–Friday: 8:00 AM–6:30 PM");
     expect(html).toContain("Saturday: 10:00 AM–6:00 PM");
-    expect(html).toContain("Sunday: Hours are not confirmed. Contact us before visiting.");
+    expect(html).toContain("Sunday: Closed");
+    expect(html).not.toContain("Hours are not confirmed. Contact us");
   });
 
   it("checks whether the Wix form is available before claiming it can send messages", () => {
