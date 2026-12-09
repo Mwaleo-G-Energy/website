@@ -37,7 +37,7 @@ describe("which requests the visitor check runs on", () => {
   });
 
   it("does not run on the site's files and pictures, which never need a session and are fetched by link previews and crawlers", () => {
-    for (const path of ["/_next/static/chunks/main.js", "/_next/image", "/share-image.png", "/logo.png", "/favicon.ico", "/robots.txt", "/sitemap.xml", "/products/a.jpg", "/fonts/x.woff2"]) {
+    for (const path of ["/_next/static/chunks/main.js", "/_next/image", "/share-image.png", "/logo.png", "/favicon.ico", "/robots.txt", "/sitemap.xml", "/google-feed.xml", "/products/a.jpg", "/fonts/x.woff2"]) {
       expect(runsOn(path), path).toBe(false);
     }
   });

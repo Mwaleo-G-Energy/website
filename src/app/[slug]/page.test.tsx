@@ -69,6 +69,7 @@ describe("product page prices", () => {
     expect(queryProductVariants).toHaveBeenCalledWith("p1", { paging: { limit: 100, offset: 0 } });
     expect(html).toContain("Choose options to see the price.");
     expect(html).toContain('"price":48000');
+    expect(html).toContain("KES 48,000");
   });
 
   it("gives search engines a price range when the options are priced differently", async () => {
@@ -76,6 +77,7 @@ describe("product page prices", () => {
     const html = await render(optionData);
     expect(html).toContain('"@type":"AggregateOffer"');
     expect(html).toContain('"lowPrice":48000');
+    expect(html).toContain("From KES 48,000");
     expect(html).toContain('"highPrice":62000');
     expect(html).toContain('"offerCount":3');
     expect(html).toContain('"priceCurrency":"KES"');
@@ -90,6 +92,17 @@ describe("product page prices", () => {
     expect(queryProductVariants).toHaveBeenNthCalledWith(2, "p1", { paging: { limit: 100, offset: 100 } });
     expect(html).toContain("Choose options to see the price.");
     expect(html).not.toContain('"offers"');
+  });
+
+  it("shows the available starting price when the cheaper option is sold out", async () => {
+    queryProductVariants.mockResolvedValue({ variants: [
+      { ...variant("cheap", 48000), stock: { inStock: true, quantity: 0 } }, variant("available", 62000),
+    ] });
+    const html = await render(optionData);
+    expect(html).toContain("KES 62,000");
+    expect(html).not.toContain("KES 48,000");
+    expect(html).toContain('"price":62000');
+    expect(html).toContain("In stock");
   });
 
   it("omits the priced offer when Wix stops before its reported variant count", async () => {

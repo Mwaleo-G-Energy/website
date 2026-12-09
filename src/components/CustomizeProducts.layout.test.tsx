@@ -15,6 +15,9 @@ const render = (optionName: string, choices: string[]) =>
       productOptions={[{ name: optionName, choices: choices.map((description) => ({ description, value: description })) }] as never}
       managed={false}
       basePrice={null}
+      openingPrice={null}
+      openingInStock={false}
+      priceVaries={false}
       stockNumber={1}
     />
   );
