@@ -6,7 +6,7 @@ import type { ProductSeo } from "./seo";
 type Variant = NonNullable<ProductDetails["variants"]>[number];
 const visibleVariants = (product: ProductDetails) => product.variants?.filter(item => item.variant?.visible !== false) ?? [];
 // Match the choices enabled by the product selector, including tracked quantities.
-const stockAvailable = (stock?: { quantity?: number; inStock?: boolean }) =>
+const stockAvailable = (stock?: { quantity?: number | null; inStock?: boolean }) =>
   (stock?.quantity ?? (stock?.inStock ? 1 : 0)) > 0;
 const variantInStock = (item: Variant) => stockAvailable(item.stock);
 const offerVariants = (product: ProductDetails) => {
