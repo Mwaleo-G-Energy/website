@@ -28,7 +28,7 @@ vi.mock("@wix/sdk", () => ({
 }));
 vi.mock("next/headers", () => ({ cookies: () => { throw new Error("Feed must not read request cookies"); } }));
 
-import { GET, revalidate } from "./route";
+import { GET, revalidate, dynamic } from "./route";
 
 beforeEach(() => { state.fail = ""; state.calls = 0; vi.stubEnv("NEXT_PUBLIC_WIX_CLIENT_ID", "public-id"); });
 afterEach(() => vi.unstubAllEnvs());
@@ -41,6 +41,7 @@ describe("public Google feed route", () => {
     expect(response.headers.get("Cache-Control")).toContain("s-maxage=3600");
     expect(response.headers.get("Set-Cookie")).toBeNull();
     expect(revalidate).toBe(3600);
+    expect(dynamic).toBe("force-dynamic");
     expect((await response.text()).match(/<item>/g)).toHaveLength(2);
   });
 

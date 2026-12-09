@@ -5,10 +5,12 @@ import { loadCategoryPages } from "@/lib/categoryPages";
 import { googleFeed } from "@/lib/googleFeed";
 
 export const revalidate = 3600;
+// Cache successful XML at the CDN, not in Next's ISR cache, which also stores caught 503s.
+export const dynamic = "force-dynamic";
 
 export async function GET(): Promise<Response> {
   try {
-    // A fresh visitor client has no request cookies, so the public feed can be cached by Next.
+    // A fresh visitor client keeps the public feed independent of request cookies.
     const clientId = process.env.NEXT_PUBLIC_WIX_CLIENT_ID;
     if (!clientId) throw new Error("Wix client ID is missing.");
     const client = createClient({ modules: { products }, auth: OAuthStrategy({ clientId }) });
