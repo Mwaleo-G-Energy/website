@@ -15,7 +15,7 @@ const Footer = () => {
           <div className="col-span-2 text-center md:col-span-1 md:text-center">
             <Link href="/" className="mx-auto block w-fit">
               <Image
-                src="/mwaleo-logo-horizontal-reverse.svg"
+                src="/mwaleo-logo-horizontal-reverse.svg" unoptimized
                 alt={SITE_NAME}
                 width={970}
                 height={400}
