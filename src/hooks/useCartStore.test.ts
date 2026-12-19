@@ -98,6 +98,28 @@ describe("cart quantity", () => {
     await read;
     expect(useCartStore.getState().cart.lineItems?.[0].quantity).toBe(2);
   });
+
+  it.each(["add", "remove", "quantity"] as const)("keeps the %s mutation busy and its result authoritative when another screen requests the cart", async operation => {
+    const previous = { lineItems: [{ ...line("p1", "Inverter"), quantity: 2 }] };
+    const next = { lineItems: operation === "remove" ? [] : [{ ...line("p1", "Inverter"), quantity: 3 }] };
+    useCartStore.setState({ cart: previous, counter: 1, hasLoaded: true });
+    let finishWrite: (response: { cart: typeof next }) => void = () => {};
+    const write = () => new Promise(resolve => { finishWrite = resolve; });
+    const getCurrentCart = vi.fn(async () => previous);
+    const client = { currentCart: { getCurrentCart, addToCurrentCart: write, removeLineItemsFromCurrentCart: write, updateCurrentCartLineItemQuantity: write } } as never;
+    const mutation = operation === "add" ? useCartStore.getState().addItem(client, "p1", 1)
+      : operation === "remove" ? useCartStore.getState().removeItem(client, "p1")
+        : useCartStore.getState().updateQuantity(client, "p1", 3);
+    await useCartStore.getState().getCart(client);
+    expect(useCartStore.getState().isLoading).toBe(true);
+    expect(useCartStore.getState().cart).toBe(previous);
+    expect(getCurrentCart).not.toHaveBeenCalled();
+    finishWrite({ cart: next });
+    await mutation;
+    expect(useCartStore.getState().isLoading).toBe(false);
+    expect(useCartStore.getState().cart).toBe(next);
+    expect(useCartStore.getState().counter).toBe(operation === "remove" ? 0 : 1);
+  });
 });
 
 it.each([

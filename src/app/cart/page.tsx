@@ -177,7 +177,7 @@ const CartPage = () => {
     return (
       <WhatsAppCheckout
         lines={products}
-        loading={isLoading || hasLoaded === false}
+        loading={isLoading || (hasLoaded === false && !cartError)}
         error={cartError}
         onRemove={handleRemove}
         onQuantityChange={(id, quantity) => updateQuantity(wixClient, id, quantity)}

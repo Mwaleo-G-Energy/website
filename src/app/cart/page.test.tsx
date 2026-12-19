@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   cart: {} as Record<string, unknown>,
+  hasLoaded: true,
+  error: null as string | null,
   delivery: { enabled: false, areas: [] as unknown[], loaded: true, unavailable: false } as { enabled: boolean; areas: unknown[]; loaded: boolean; unavailable: boolean },
 }));
 
 vi.mock("@/hooks/useCartStore", () => ({
-  useCartStore: () => ({ cart: store.cart, isLoading: false, removeItem: () => {}, getCart: () => {} }),
+  useCartStore: () => ({ cart: store.cart, hasLoaded: store.hasLoaded, error: store.error, isLoading: false, removeItem: () => {}, getCart: () => {} }),
 }));
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
 vi.mock("@/hooks/useDelivery", () => ({
@@ -36,11 +38,25 @@ afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "false");
+  store.hasLoaded = true;
+  store.error = null;
   store.cart = { lineItems: [product], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
   store.delivery = { enabled: false, areas: [], loaded: true, unavailable: false };
 });
 
 describe("Cart page when delivery fees are off", () => {
+  it("offers retry after a failed first mutation instead of waiting forever for the initial cart read", () => {
+    store.cart = {};
+    store.hasLoaded = false;
+    store.error = "We couldn't add this item. Please try again.";
+    const html = render();
+    expect(html).toContain(store.error.replace("'", "&#x27;"));
+    expect(html).toContain("Try again</button>");
+    expect(html).not.toContain("Loading your cart");
+    expect(html).not.toContain("Your cart is empty");
+    expect(html).not.toMatch(/disabled=""[^>]*>Try again/);
+  });
+
   it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
     const html = render();
     expect(html).not.toContain('role="combobox"');

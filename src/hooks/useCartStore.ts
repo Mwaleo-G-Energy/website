@@ -39,6 +39,8 @@ export const useCartStore = create<CartState>((set) => ({
   error: null,
   counter: 0,
   getCart: async (wixClient) => {
+    // A mutation returns the current cart; an overlapping read could return its old contents.
+    if (useCartStore.getState().isLoading) return;
     const version = cartVersion;
     try {
       const cart = await wixClient.currentCart.getCurrentCart();
