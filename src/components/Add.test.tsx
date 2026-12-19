@@ -1,14 +1,24 @@
+// @vitest-environment jsdom
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it, vi } from "vitest";
+import { createRoot } from "react-dom/client";
+import { act } from "react-dom/test-utils";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: () => {} }) }));
+const state = vi.hoisted(() => ({ addItem: vi.fn(async () => true), isLoading: false, error: null as string | null, push: vi.fn() }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: state.push }) }));
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
-vi.mock("@/hooks/useCartStore", () => ({ useCartStore: () => ({ addItem: () => {}, isLoading: false }) }));
+vi.mock("@/hooks/useCartStore", () => ({ useCartStore: () => state }));
 
 import Add from "@/components/Add";
 
 const render = (stockNumber: number) => renderToStaticMarkup(<Add productId="p" variantId="v" stockNumber={stockNumber} price={300} />);
 const text = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+
+beforeEach(() => {
+  state.addItem.mockReset().mockResolvedValue(true);
+  state.push.mockClear();
+  state.error = null;
+});
 
 describe("Add (quantity row)", () => {
   it("puts the quantity stepper and the Add to Cart button on one row, lined up in the middle, with the button taking the rest of the width", () => {
@@ -66,5 +76,34 @@ describe("Add (quantity row)", () => {
       expect(heading).toContain("items-baseline");
       expect(html.match(/<p class="([^"]*)"/)?.[1]).toContain("whitespace-nowrap");
     }
+  });
+});
+
+describe("Add to cart outcome", () => {
+  const tryAdding = async () => {
+    (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    await act(async () => root.render(<Add productId="inverter" variantId="48v" stockNumber={3} price={48000} />));
+    const button = Array.from(container.querySelectorAll("button")).find(element => element.textContent === "Add to Cart")!;
+    await act(async () => button.click());
+    const alert = container.querySelector('[role="alert"]')?.textContent;
+    await act(async () => root.unmount());
+    container.remove();
+    return alert;
+  };
+
+  it("goes to order review only after the item was added", async () => {
+    await tryAdding();
+    expect(state.addItem).toHaveBeenCalledWith({}, "inverter", 1, { variantId: "48v" });
+    expect(state.push).toHaveBeenCalledWith("/cart");
+  });
+
+  it("stays on the product page and explains a failed add", async () => {
+    state.error = "We couldn't add this item. Please try again.";
+    state.addItem.mockResolvedValue(false);
+    expect(await tryAdding()).toContain("couldn't add this item");
+    expect(state.push).not.toHaveBeenCalled();
   });
 });

@@ -37,23 +37,24 @@ export const storefrontProductUrl = (raw: string | null | undefined): string | n
   return url.origin === new URL(SITE_URL).origin ? value : null;
 };
 
-export const cartQuoteHref = (
-  lines: Array<{
-    productName?: { original?: string | null };
-    quantity?: number;
-    url?: string | { url?: string | null };
-    price?: { amount?: string | null; formattedAmount?: string | null };
-    priceUndetermined?: boolean | null;
-    descriptionLines?: Array<{
-      name?: { original?: string | null };
-      plainText?: { original?: string | null };
-      colorInfo?: { original?: string | null };
-    }>;
-  }>,
-  whatsappUrl: string | null | undefined = WHATSAPP_URL
-): string => {
-  if (!whatsappUrl) return "/contact";
-  const items = lines.map((line) => {
+export type CartEnquiryLine = {
+  productName?: { original?: string | null };
+  quantity?: number;
+  url?: string | { url?: string | null };
+  price?: { amount?: string | null; formattedAmount?: string | null };
+  priceUndetermined?: boolean | null;
+  customLineItem?: boolean;
+  catalogReference?: { catalogItemId?: string | null };
+  lineItemPrice?: { amount?: string | null };
+  descriptionLines?: Array<{
+    name?: { original?: string | null };
+    plainText?: { original?: string | null };
+    colorInfo?: { original?: string | null };
+  }>;
+};
+
+const cartItemsMessage = (lines: CartEnquiryLine[]): string =>
+  lines.filter(line => !isDeliveryLine(line)).map((line) => {
     const options = line.descriptionLines?.flatMap(description => {
       const name = description.name?.original?.trim();
       const value = description.plainText?.original?.trim() || description.colorInfo?.original?.trim();
@@ -65,16 +66,50 @@ export const cartQuoteHref = (
     const page = storefrontProductUrl(typeof line.url === "string" ? line.url : line.url?.url);
     return "- " + (line.productName?.original || "Solar product") + details + " (qty " + (line.quantity ?? 1) + "; " + price + ")" + (page ? "\n" + page : "");
   }).join("\n");
-  const quote = `Hello Mwaleo Green Energy, I would like a quote for these items:\n${items}\nDelivery: To be confirmed`;
+
+const messageHref = (
+  message: string,
+  whatsappUrl: string | null | undefined = WHATSAPP_URL
+): string => {
+  if (!whatsappUrl) return "/contact";
   try {
     const url = new URL(whatsappUrl);
+    if (url.protocol !== "https:" || !["wa.me", "api.whatsapp.com", "web.whatsapp.com"].includes(url.hostname)) return "/contact";
     url.searchParams.delete("text");
     const base = `${url.origin}${url.pathname}${url.search}`;
-    return `${base}${url.search ? "&" : "?"}text=${encodeURIComponent(wellFormed(quote))}${url.hash}`;
+    return `${base}${url.search ? "&" : "?"}text=${encodeURIComponent(wellFormed(message))}${url.hash}`;
   } catch {
     return "/contact";
   }
 };
+
+export const cartQuoteHref = (lines: CartEnquiryLine[], whatsappUrl: string | null | undefined = WHATSAPP_URL): string =>
+  messageHref(`Hello Mwaleo Green Energy, I would like a quote for these items:\n${cartItemsMessage(lines)}\nDelivery: To be confirmed`, whatsappUrl);
+
+export type CartOrderDetails = { fulfilment: "discuss" | "delivery" | "collection"; area: string; note: string };
+
+export const cartOrderMessage = (lines: CartEnquiryLine[], details: CartOrderDetails): string => {
+  const products = lines.filter(line => !isDeliveryLine(line));
+  const subtotal = cartHasPrices(products) ? cartMerchandiseSubtotal(products, undefined) : null;
+  const area = details.area.trim().replace(/\s+/g, " ").slice(0, 120);
+  const note = details.note.trim().slice(0, 500);
+  return [
+    "Hello Mwaleo Green Energy, I would like to order:",
+    "",
+    cartItemsMessage(products),
+    "",
+    `Products subtotal: ${subtotal === null ? "To be confirmed" : formatKes(subtotal) + " (VAT-inclusive)"}`,
+    details.fulfilment === "delivery" ? `Delivery requested${area ? ` to: ${area}` : ": location to be confirmed"}`
+      : details.fulfilment === "collection" ? "Collection requested: please confirm the collection point"
+        : "Delivery or collection: to be discussed",
+    ...(note ? ["", `Order note: ${note}`] : []),
+    "",
+    "Please confirm availability, the final total and how to pay.",
+  ].join("\n");
+};
+
+export const cartOrderHref = (lines: CartEnquiryLine[], details: CartOrderDetails, whatsappUrl: string | null | undefined = WHATSAPP_URL): string =>
+  messageHref(cartOrderMessage(lines, details), whatsappUrl);
 
 function moneyAmount(value: string | number | undefined | null): number | null {
   if (value == null) return null;

@@ -42,7 +42,7 @@ const WhatsAppButton = () => {
   const [hidden, setHidden] = useState(false);
   const pathname = usePathname();
   useEffect(() => {
-    if (!WHATSAPP_URL) return;
+    if (!WHATSAPP_URL || pathname === "/cart") return;
     const settle = (scrolling: boolean) => setHidden(coversQuoteButton(scrolling));
     const stopListening = hideWhileScrolling(window, settle);
     // The product cards arrive after the page, and a phone can be turned, so look again then too.
@@ -55,7 +55,7 @@ const WhatsAppButton = () => {
       stopListening();
     };
   }, [pathname]);
-  return <WhatsAppButtonView hidden={hidden} />;
+  return pathname === "/cart" ? null : <WhatsAppButtonView hidden={hidden} />;
 };
 
 export default WhatsAppButton;
