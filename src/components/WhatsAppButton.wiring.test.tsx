@@ -36,4 +36,10 @@ describe("WhatsAppButton", () => {
       expect(hideWhileScrolling).toHaveBeenCalledTimes(1);
     }
   });
+
+  it("leaves the cart's order-specific WhatsApp action unobstructed", () => {
+    usePathname.mockReturnValue("/cart");
+    expect(renderToStaticMarkup(<WhatsAppButton />)).toBe("");
+    expect(hideWhileScrolling).not.toHaveBeenCalled();
+  });
 });

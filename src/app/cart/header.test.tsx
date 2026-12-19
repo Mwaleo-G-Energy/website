@@ -17,22 +17,19 @@ vi.mock("@/hooks/useCartStore", () => ({
 import CartPage from "@/app/cart/page";
 
 const html = renderToStaticMarkup(<CartPage />);
-const start = html.lastIndexOf("<div", html.indexOf("<h1"));
-const header = html.slice(start, html.indexOf("Continue Shopping", start) + 40);
 
 describe("Cart page header on a phone", () => {
-  it("uses a title size that leaves room for the link beside it", () => {
-    expect(html.match(/<h1[^>]*>/)?.[0]).toMatch(/\btext-3xl\b/);
+  it("names the order review as the main task", () => {
+    expect(html).toContain("<h1>Review your order</h1>");
   });
 
-  it("shows a short Back link on phones and the full wording from sm up", () => {
-    expect(header).toMatch(/sm:hidden[^>]*>← Back</);
-    expect(header).toMatch(/hidden sm:inline[^>]*>← Continue Shopping</);
+  it("keeps a route back to shopping before the main heading", () => {
+    expect(html).toMatch(/href="\/shop">[\s\S]*?Continue shopping<\/a>/);
+    expect(html.indexOf("Continue shopping")).toBeLessThan(html.indexOf("<h1"));
   });
 
-  it("keeps the link on one line and the pair apart", () => {
-    const link = header.match(/<a [^>]*href="\/shop"[^>]*>/)?.[0] ?? "";
-    expect(link).toContain("whitespace-nowrap");
-    expect(header).toContain("gap-3");
+  it("explains that stock, delivery and payment are confirmed on WhatsApp", () => {
+    expect(html).toContain("continue on WhatsApp to confirm stock, delivery and payment.");
+    expect(html).not.toContain("Proceed to Checkout");
   });
 });

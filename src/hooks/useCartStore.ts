@@ -10,41 +10,60 @@ type ProductOptions = { variantId: string } | { options: Record<string, string> 
 const productCount = (cart?: Pick<currentCart.Cart, "lineItems"> | null) =>
   (cart?.lineItems ?? []).filter((item) => !isDeliveryLine(item)).length;
 
+let cartVersion = 0;
+
 type CartState = {
   cart: currentCart.Cart & { 
     subtotal?: { amount: string; formattedAmount: string };
     priceSummary?: { subtotal?: { amount: string; formattedAmount: string } };
   };
   isLoading: boolean;
+  hasLoaded: boolean;
+  error: string | null;
   counter: number;
-  getCart: (wixClient: WixClient) => void;
+  getCart: (wixClient: WixClient) => Promise<void>;
   addItem: (
     wixClient: WixClient,
     productId: string,
     quantity: number,
     options?: ProductOptions
-  ) => void;
-  removeItem: (wixClient: WixClient, itemId: string) => void;
+  ) => Promise<boolean>;
+  removeItem: (wixClient: WixClient, itemId: string) => Promise<void>;
+  updateQuantity: (wixClient: WixClient, itemId: string, quantity: number) => Promise<void>;
 };
 
 export const useCartStore = create<CartState>((set) => ({
-  cart: {} as any,
+  cart: {},
   isLoading: false,
+  hasLoaded: false,
+  error: null,
   counter: 0,
   getCart: async (wixClient) => {
+    const version = cartVersion;
     try {
       const cart = await wixClient.currentCart.getCurrentCart();
+      if (version !== cartVersion) return;
       set({
-        cart: cart || {} as any,
+        cart: cart ?? {},
         isLoading: false,
         counter: productCount(cart),
+        hasLoaded: true,
+        error: null,
       });
     } catch (err) {
-      set((prev) => ({ ...prev, isLoading: false }));
+      if (version !== cartVersion) return;
+      const failure = err as { response?: { status?: number }; details?: { applicationError?: { code?: string | number } } } | null;
+      if (failure?.response?.status === 404 || failure?.details?.applicationError?.code === 404 || failure?.details?.applicationError?.code === "404") {
+        set({ cart: {} as CartState["cart"], counter: 0, isLoading: false, hasLoaded: true, error: null });
+        return;
+      }
+      set({ isLoading: false, hasLoaded: true, error: "We couldn't load your cart. Please try again." });
     }
   },
   addItem: async (wixClient, productId, quantity, options) => {
-    set((state) => ({ ...state, isLoading: true }));
+    if (useCartStore.getState().isLoading) return false;
+    cartVersion += 1;
+    set({ isLoading: true, error: null });
     try {
       const response = await wixClient.currentCart.addToCurrentCart({
         lineItems: [
@@ -59,26 +78,49 @@ export const useCartStore = create<CartState>((set) => ({
         ],
       });
 
+      if (!response.cart) throw new Error("Cart was not returned after adding the item.");
       set({
         cart: response.cart,
         counter: productCount(response.cart),
         isLoading: false,
+        hasLoaded: true,
+        error: null,
       });
+      return true;
     } catch (err) {
-      console.error(err);
-      set((state) => ({ ...state, isLoading: false }));
+      set({ isLoading: false, error: "We couldn't add this item. Please try again." });
+      return false;
     }
   },
   removeItem: async (wixClient, itemId) => {
-    set((state) => ({ ...state, isLoading: true }));
-    const response = await wixClient.currentCart.removeLineItemsFromCurrentCart(
-      [itemId]
-    );
-
-    set({
-      cart: response.cart,
-      counter: productCount(response.cart),
-      isLoading: false,
-    });
+    if (useCartStore.getState().isLoading) return;
+    cartVersion += 1;
+    set({ isLoading: true, error: null });
+    try {
+      const response = await wixClient.currentCart.removeLineItemsFromCurrentCart([itemId]);
+      if (!response.cart) throw new Error("Cart was not returned after removing the item.");
+      set({ cart: response.cart, counter: productCount(response.cart), isLoading: false, hasLoaded: true });
+    } catch {
+      set({ isLoading: false, error: "We couldn't remove this item. Please try again." });
+    }
+  },
+  updateQuantity: async (wixClient, itemId, quantity) => {
+    if (useCartStore.getState().isLoading || !Number.isSafeInteger(quantity) || quantity < 1) return;
+    cartVersion += 1;
+    set({ isLoading: true, error: null });
+    try {
+      const response = await wixClient.currentCart.updateCurrentCartLineItemQuantity([{ _id: itemId, quantity }]);
+      if (!response.cart) throw new Error("Cart was not returned after updating the quantity.");
+      const actual = response.cart.lineItems?.find(line => line._id === itemId)?.quantity;
+      set({
+        cart: response.cart,
+        counter: productCount(response.cart),
+        isLoading: false,
+        hasLoaded: true,
+        error: actual !== quantity ? "The available quantity has changed. Please review your order." : null,
+      });
+    } catch {
+      set({ isLoading: false, error: "We couldn't update the quantity. Please try again." });
+    }
   },
 }));
