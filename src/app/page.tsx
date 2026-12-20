@@ -36,12 +36,12 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd()) }} />
       <section className={styles.hero} data-home-hero aria-labelledby="hero-title">
-        <Image src="/solar/solar-technician-hero.jpg" alt="Solar technician working on rooftop panels" fill sizes="100vw" priority className={styles.heroImage} />
+        <Image src="/solar/solar-technician-hero.jpg" unoptimized alt="Solar technician working on rooftop panels" fill sizes="100vw" priority className={styles.heroImage} />
         <div className={styles.heroShade} />
         <header className={styles.heroHeader}>
           <nav className={styles.heroNav} aria-label="Homepage navigation">
             <Link href="/" aria-label="Mwaleo Green Energy, home" className={styles.logo}>
-              <Image src="/mwaleo-logo-horizontal.svg" alt="Mwaleo Green Energy" width={194} height={80} priority />
+              <Image src="/mwaleo-logo-horizontal.svg" unoptimized alt="Mwaleo Green Energy" width={194} height={80} priority />
             </Link>
             <div className={styles.desktopLinks}>
               <Link href="/" aria-current="page">Home</Link>
@@ -52,10 +52,12 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
               <Link href="/shop/solar-kits">Solar kits</Link>
             </div>
             <div className={styles.navActions}>
-              <SearchButton />
+              {/* Phones reach search from the Search tab, so the icon only shows from tablet width up. */}
+              <SearchButton className="max-md:hidden" />
               <ThemeToggle />
-              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the cart. */}
-              <span className="md:hidden"><MobileCartLink invertInDark={false} /></span>
+              {/* Phones have no Cart tab, and the site header is hidden here, so the homepage's own header carries the
+                  cart, but only once something is in it. */}
+              <span className="md:hidden"><MobileCartLink invertInDark={false} hideWhenEmpty /></span>
               <Link href="/contact" className={styles.contact}>Contact us</Link>
             </div>
             <details className={styles.mobileMenu}>
@@ -92,7 +94,7 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
           </defs>
         </svg>
         <Image
-          src="/solar/solar-panels-footer.jpg"
+          src="/solar/solar-panels-footer.jpg" unoptimized
           alt=""
           fill
           sizes="100vw"
