@@ -19,6 +19,7 @@ const Add = ({
   price: number | null;
 }) => {
   const [quantity, setQuantity] = useState(1);
+  const [hasAttempted, setHasAttempted] = useState(false);
 
   const router = useRouter();
 
@@ -33,12 +34,13 @@ const Add = ({
 
   const wixClient = useWixClient();
 
-  const { addItem, isLoading } = useCartStore();
+  const { addItem, isLoading, error } = useCartStore();
 
   const handleAddToCart = async () => {
+    setHasAttempted(true);
     const options = choices ? { options: choices } : variantId ? { variantId } : undefined;
-    await addItem(wixClient, productId, quantity, options);
-    router.push("/cart");
+    const added = await addItem(wixClient, productId, quantity, options);
+    if (added) router.push("/cart");
   };
 
   // A quantity of 9999 only means "in stock, quantity not tracked", so it is never shown as a count.
@@ -89,6 +91,7 @@ const Add = ({
           Add to Cart
         </button>
       </div>
+      {hasAttempted && error && <p role="alert" className="text-sm text-red-600">{error}</p>}
     </div>
   );
 };

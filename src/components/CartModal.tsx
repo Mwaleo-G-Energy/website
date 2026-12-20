@@ -13,6 +13,7 @@ import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSu
 import { deliveryLineName, formatKes, isDeliveryLine } from "@/lib/delivery";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
 import { SITE_URL } from "@/lib/site";
+import Link from "next/link";
 
 interface CartModalProps {
   onClose: () => void;
@@ -21,7 +22,7 @@ interface CartModalProps {
 
 const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModalProps) => {
   const wixClient = useWixClient();
-  const { cart, isLoading, removeItem, getCart } = useCartStore();
+  const { cart, isLoading, error: cartError, removeItem, getCart } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const router = useRouter();
@@ -278,12 +279,13 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                   Saved delivery lines will be removed before checkout.
                 </p>
               )}
+              {cartError && <p role="alert" className="text-sm text-red-600">{cartError}</p>}
               <div className="flex gap-3">
                 <button
-                  onClick={handleViewCart}
+                  onClick={checkoutEnabled ? handleViewCart : onClose}
                   className="flex-1 rounded-lg py-2.5 px-4 text-sm font-medium ring-1 ring-gray-200 text-gray-700 hover:bg-gray-50 transition-colors"
                 >
-                  View Cart
+                  {checkoutEnabled ? "View Cart" : "Keep shopping"}
                 </button>
                 {checkoutEnabled ? (
                   <button
@@ -294,14 +296,13 @@ const CartModal = ({ onClose, checkoutEnabled = isCheckoutEnabled() }: CartModal
                     {isLoading ? "Loading..." : "Checkout"}
                   </button>
                 ) : (
-                  <a
-                    href={quoteHref}
-                    target={quoteTarget}
-                    rel={quoteRel}
-                    className="flex-1 rounded-lg bg-brand-navy px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-gold hover:text-brand-navy"
+                  <Link
+                    href="/cart"
+                    onClick={onClose}
+                    className="flex-1 rounded bg-brand-leaf-ink px-4 py-2.5 text-center text-sm font-medium text-white transition-colors hover:bg-brand-black focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-leaf"
                   >
-                    {quoteLabel}
-                  </a>
+                    Review order
+                  </Link>
                 )}
               </div>
             </div>

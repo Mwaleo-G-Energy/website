@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DeliveryAreaRequiredError, DeliveryUnavailableError } from "./deliveryClient";
 import { syncFee } from "./feeSync";
-import { storefrontProductUrl, cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, priceLabel, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
+import { storefrontProductUrl, cartDeliveryFeeSummary, cartHasPrices, cartMerchandiseSubtotal, cartQuoteHref, cartOrderMessage, cartOrderHref, claimCheckoutAttempt, checkoutEnabledFromSetting, createPricedCheckout, deliveryFeeAmount, positivePrice, priceLabel, productPrice, releaseCheckoutAttempt, shouldClearDeliveryFee, variantPrice } from "./purchasePrice";
 
 describe("checkout launch setting", () => {
   it.each([undefined, "", "false", "yes", "1"])('keeps checkout off for %s', (value) => {
@@ -111,6 +111,67 @@ describe("cartQuoteHref", () => {
     const url = new URL(cartQuoteHref([], "https://wa.me/254717338060?app_absent=0"));
     expect(url.searchParams.get("app_absent")).toBe("0");
     expect(url.searchParams.get("text")).toContain("Delivery: To be confirmed");
+  });
+});
+
+describe("WhatsApp order handoff", () => {
+  const details = { fulfilment: "discuss" as const, area: "", note: "" };
+  const item = {
+    productName: { original: "Felicity inverter" }, quantity: 2,
+    price: { amount: "48000", formattedAmount: "KES 48,000" },
+    lineItemPrice: { amount: "96000" },
+    url: "https://store.mwaleogreenenergy.co.ke/product-page/felicity-inverter",
+    descriptionLines: [{ name: { original: "Voltage" }, plainText: { original: "48V" } }],
+  };
+
+  it("includes the quantity, choices, storefront link and products subtotal", () => {
+    const message = cartOrderMessage([item], details);
+    expect(message).toContain("I would like to order");
+    expect(message).toContain("Felicity inverter (Voltage: 48V) (qty 2; KES 48,000)");
+    expect(message).toContain("https://www.mwaleogreenenergy.co.ke/felicity-inverter");
+    expect(message).toContain("Products subtotal: KES 96,000 (VAT-inclusive)");
+    expect(message).toContain("Please confirm availability, the final total and how to pay.");
+  });
+
+  it("uses line totals supplied by Wix, including its discounts", () => {
+    expect(cartOrderMessage([{ ...item, lineItemPrice: { amount: "90000" } }], details)).toContain("Products subtotal: KES 90,000");
+  });
+
+  it("leaves the subtotal open when any product has no confirmed price", () => {
+    const message = cartOrderMessage([item, { ...item, priceUndetermined: true }], details);
+    expect(message).toContain("Price on request");
+    expect(message).toContain("Products subtotal: To be confirmed");
+    expect(message).not.toContain("Products subtotal: KES");
+  });
+
+  it("excludes saved delivery fees without dropping catalogue products named Delivery", () => {
+    const message = cartOrderMessage([item, {
+      customLineItem: true, productName: { original: "Delivery: Old area" }, price: { amount: "450" }, quantity: 1,
+    }, { ...item, productName: { original: "Delivery: Portable inverter" }, catalogReference: { catalogItemId: "p2" } }], details);
+    expect(message).not.toContain("Delivery: Old area");
+    expect(message).toContain("Delivery: Portable inverter");
+    expect(message).toContain("Products subtotal: KES 192,000");
+  });
+
+  it("includes delivery and note details, without claiming payment or a placed order", () => {
+    const message = cartOrderMessage([item], { fulfilment: "delivery", area: "  Kilifi  Town ", note: " Please confirm delivery on Friday. " });
+    expect(message).toContain("Delivery requested to: Kilifi Town");
+    expect(message).toContain("Order note: Please confirm delivery on Friday.");
+    expect(message).not.toMatch(/order placed|payment received|paid successfully/i);
+    expect(cartOrderMessage([item], { ...details, fulfilment: "collection", area: "ignored" })).toContain("Collection requested: please confirm the collection point");
+  });
+
+  it("encodes notes safely, including symbols and malformed Unicode", () => {
+    const note = `Solar & storage #1 ${String.fromCharCode(0xd800)}`;
+    const url = new URL(cartOrderHref([item], { ...details, note }, "https://wa.me/254717338060?app_absent=0"));
+    expect(url.searchParams.get("text")).toContain("Solar & storage #1");
+    expect(url.searchParams.get("text")).toContain("\uFFFD");
+    expect(url.searchParams.get("app_absent")).toBe("0");
+    expect(url.hash).toBe("");
+  });
+
+  it.each([null, "not a URL", "javascript:alert(1)", "https://unrelated.example/"])("falls back to contact for invalid WhatsApp configuration %s", url => {
+    expect(cartOrderHref([item], details, url)).toBe("/contact");
   });
 });
 
