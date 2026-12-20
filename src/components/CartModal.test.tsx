@@ -4,10 +4,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
   cart: {} as Record<string, unknown>,
+  error: null as string | null,
   delivery: { enabled: false, loaded: true, unavailable: false, areas: [] as unknown[] } as { enabled: boolean; loaded: boolean; unavailable: boolean; areas?: unknown[] },
 }));
 vi.mock("@/hooks/useCartStore", () => ({
-  useCartStore: () => ({ cart: state.cart, isLoading: false, removeItem: () => {} }),
+  useCartStore: () => ({ cart: state.cart, isLoading: false, error: state.error, removeItem: () => {} }),
 }));
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
 vi.mock("@/hooks/useDelivery", () => ({ default: () => ({ ...state.delivery, choose: async () => {}, clear: async () => {} }) }));
@@ -21,6 +22,7 @@ const area = { id: "r1", place: "Gigiri", road: "Limuru Road", price: 450 };
 const render = (checkoutEnabled?: boolean) => renderToStaticMarkup(<CartModal onClose={() => {}} checkoutEnabled={checkoutEnabled} />);
 
 beforeEach(() => {
+  state.error = null;
   state.delivery = { enabled: true, loaded: true, unavailable: false, areas: [area] };
   state.cart = { lineItems: [product, fee], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
 });
@@ -137,12 +139,16 @@ describe("CartModal", () => {
 
   it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
     const html = render();
-    expect(html).toContain("WhatsApp quote");
-    expect(html).toContain("wa.me/254717338060");
+    expect(html).toMatch(/href="\/cart"[^>]*>Review order<\/a>/);
     expect(html).not.toContain(">Checkout</button>");
     expect(html).toContain("Confirm delivery details with your quote.");
     expect(html).not.toContain("Delivery fee is added on the cart page.");
     expect(html).not.toContain("KES 3,950");
+  });
+
+  it("shows cart failures instead of silently leaving the mini-cart unchanged", () => {
+    state.error = "We couldn't remove this item. Please try again.";
+    expect(render()).toMatch(/role="alert"[^>]*>We couldn&#x27;t remove this item/);
   });
 
   it("uses a merchandise-only subtotal immediately in quote-only mode", () => {
@@ -245,7 +251,7 @@ it("keeps a saved quote-only item removable and blocks checkout", () => {
   const html = render();
   expect(html).toContain("Price on request");
   expect(html).not.toContain(">Checkout</button>");
-  expect(html).toContain("WhatsApp quote");
+  expect(html).toMatch(/href="\/cart"[^>]*>Review order<\/a>/);
   expect(html).toContain("Remove");
   expect(html).not.toContain("before checking out");
 });

@@ -14,11 +14,12 @@ import { DELIVERY_PREFIX, deliveryLineName, formatKes, goodsTotal, isDeliveryLin
 import { SITE_URL } from "@/lib/site";
 import { cartDeliveryFeeSummary, cartHasPrices, cartLinePrice, cartMerchandiseSubtotal, cartQuoteHref, claimCheckoutAttempt, createPricedCheckout, deliveryFeeAmount, isCheckoutEnabled, QUOTE_CART_NOTICE, releaseCheckoutAttempt, shouldClearDeliveryFee } from "@/lib/purchasePrice";
 import { DeliveryAreaRequiredError, DeliverySelectionError, loadDeliveryOptions } from "@/lib/deliveryClient";
+import WhatsAppCheckout from "@/components/WhatsAppCheckout";
 
 const CartPage = () => {
   const checkoutEnabled = isCheckoutEnabled();
   const wixClient = useWixClient();
-  const { cart, isLoading, removeItem, getCart } = useCartStore();
+  const { cart, isLoading, hasLoaded, error: cartError, removeItem, getCart, updateQuantity } = useCartStore();
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [isCheckingOut, setIsCheckingOut] = useState(false);
@@ -171,6 +172,19 @@ const CartPage = () => {
       releaseCheckoutAttempt();
     }
   };
+
+  if (!checkoutEnabled) {
+    return (
+      <WhatsAppCheckout
+        lines={products}
+        loading={isLoading || (hasLoaded === false && !cartError)}
+        error={cartError}
+        onRemove={handleRemove}
+        onQuantityChange={(id, quantity) => updateQuantity(wixClient, id, quantity)}
+        onRetry={() => getCart(wixClient)}
+      />
+    );
+  }
 
   // Loading skeleton
   if (isLoading) {

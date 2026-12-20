@@ -36,12 +36,12 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(organizationJsonLd()) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(websiteJsonLd()) }} />
       <section className={styles.hero} data-home-hero aria-labelledby="hero-title">
-        <Image src="/solar/solar-technician-hero.jpg" alt="Solar technician working on rooftop panels" fill sizes="100vw" priority className={styles.heroImage} />
+        <Image src="/solar/solar-technician-hero.jpg" unoptimized alt="Solar technician working on rooftop panels" fill sizes="100vw" priority className={styles.heroImage} />
         <div className={styles.heroShade} />
         <header className={styles.heroHeader}>
           <nav className={styles.heroNav} aria-label="Homepage navigation">
             <Link href="/" aria-label="Mwaleo Green Energy, home" className={styles.logo}>
-              <Image src="/mwaleo-logo-horizontal.svg" alt="Mwaleo Green Energy" width={194} height={80} priority />
+              <Image src="/mwaleo-logo-horizontal.svg" unoptimized alt="Mwaleo Green Energy" width={194} height={80} priority />
             </Link>
             <div className={styles.desktopLinks}>
               <Link href="/" aria-current="page">Home</Link>
@@ -94,7 +94,7 @@ export default function HomePage({ searchParams = {} }: { searchParams?: SearchP
           </defs>
         </svg>
         <Image
-          src="/solar/solar-panels-footer.jpg"
+          src="/solar/solar-panels-footer.jpg" unoptimized
           alt=""
           fill
           sizes="100vw"

@@ -4,11 +4,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const store = vi.hoisted(() => ({
   cart: {} as Record<string, unknown>,
+  hasLoaded: true,
+  error: null as string | null,
   delivery: { enabled: false, areas: [] as unknown[], loaded: true, unavailable: false } as { enabled: boolean; areas: unknown[]; loaded: boolean; unavailable: boolean },
 }));
 
 vi.mock("@/hooks/useCartStore", () => ({
-  useCartStore: () => ({ cart: store.cart, isLoading: false, removeItem: () => {}, getCart: () => {} }),
+  useCartStore: () => ({ cart: store.cart, hasLoaded: store.hasLoaded, error: store.error, isLoading: false, removeItem: () => {}, getCart: () => {} }),
 }));
 vi.mock("@/hooks/useWixClient", () => ({ useWixClient: () => ({}) }));
 vi.mock("@/hooks/useDelivery", () => ({
@@ -36,19 +38,33 @@ afterEach(() => vi.unstubAllEnvs());
 
 beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_MWALEO_CHECKOUT_ENABLED", "false");
+  store.hasLoaded = true;
+  store.error = null;
   store.cart = { lineItems: [product], subtotal: { amount: "3500", formattedAmount: "KES 3,500" } };
   store.delivery = { enabled: false, areas: [], loaded: true, unavailable: false };
 });
 
 describe("Cart page when delivery fees are off", () => {
+  it("offers retry after a failed first mutation instead of waiting forever for the initial cart read", () => {
+    store.cart = {};
+    store.hasLoaded = false;
+    store.error = "We couldn't add this item. Please try again.";
+    const html = render();
+    expect(html).toContain(store.error.replace("'", "&#x27;"));
+    expect(html).toContain("Try again</button>");
+    expect(html).not.toContain("Loading your cart");
+    expect(html).not.toContain("Your cart is empty");
+    expect(html).not.toMatch(/disabled=""[^>]*>Try again/);
+  });
+
   it("offers a WhatsApp quote and keeps Wix checkout off by default", () => {
     const html = render();
     expect(html).not.toContain('role="combobox"');
     expect(html).not.toContain("Proceed to Checkout");
-    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Continue on WhatsApp");
     expect(html).toContain("wa.me/254717338060");
-    expect(html).toContain("Confirm with your quote");
-    expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
+    expect(html).toContain("Delivery costs are confirmed on WhatsApp.");
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
   });
 
   it("keeps checkout available when the operator explicitly enables it", () => {
@@ -127,8 +143,8 @@ describe("Cart page when delivery fees are on", () => {
   it("offers a quote without requiring a delivery area", () => {
     const html = render();
     expect(html).not.toContain('role="combobox"');
-    expect(html).toContain("Request a quote on WhatsApp");
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toContain("Continue on WhatsApp");
+    expect(html).toContain("Delivery costs are confirmed on WhatsApp.");
   });
 
   it("holds checkout until enabled delivery settings have loaded", () => {
@@ -170,13 +186,13 @@ describe("Cart page when delivery fees are on", () => {
 
   it("keeps quote requests available while delivery settings are loading", () => {
     store.delivery = { enabled: false, areas: [], loaded: false, unavailable: false };
-    expect(render()).toContain("Request a quote on WhatsApp");
+    expect(render()).toContain("Continue on WhatsApp");
   });
 
   it("keeps quote-only mode free of a checkout fee error", () => {
     store.delivery = { enabled: true, areas, loaded: true, unavailable: true };
     const html = render();
-    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Continue on WhatsApp");
     expect(html).not.toMatch(/could not add the delivery fee/i);
     expect(html).toContain("WhatsApp");
   });
@@ -187,11 +203,11 @@ describe("Cart page when delivery fees are on", () => {
       subtotal: { amount: "3950", formattedAmount: "KES 3,950" },
     };
     const html = render();
-    expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm with your quote/);
-    expect(html).toMatch(/Subtotal \(1 item\)/);
+    expect(html).toContain("Delivery costs are confirmed on WhatsApp.");
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
     expect(html).toContain("KES 3,500");
     expect(html).not.toContain("KES 3,950");
-    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Continue on WhatsApp");
   });
 
   it("subtracts every saved delivery line from the quote merchandise subtotal", () => {
@@ -201,8 +217,8 @@ describe("Cart page when delivery fees are on", () => {
       subtotal: { amount: "4250", formattedAmount: "KES 4,250" },
     };
     const html = render();
-    expect(html).toMatch(/Subtotal \(1 item\)<\/span><span[^>]*>KES 3,500/);
-    expect(html).toMatch(/Delivery<\/span><span[^>]*>Confirm with your quote/);
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
+    expect(html).toContain("Delivery costs are confirmed on WhatsApp.");
     expect(html).not.toContain("KES 4,250");
   });
 
@@ -223,7 +239,7 @@ describe("Cart page when delivery fees are on", () => {
     const malformedDelivery = { ...delivery, price: { amount: "unknown", formattedAmount: "" } };
     store.cart = { lineItems: [product, malformedDelivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
     expect(html).not.toContain("KES 3,950");
   });
 
@@ -233,9 +249,9 @@ describe("Cart page when delivery fees are on", () => {
       subtotal: { amount: "3500", formattedAmount: "KES 3,500" },
     };
     const html = render();
-    expect(html).toContain("Awaiting quote");
-    expect(html).toMatch(/Total<\/span><span>Confirm with your quote/);
-    expect(html).not.toMatch(/Total<\/span><span>KES 3,500/);
+    expect(html).toContain("Price on request");
+    expect(html).toMatch(/Products subtotal<\/span><strong>To be confirmed/);
+    expect(html).not.toMatch(/Products subtotal<\/span><strong>KES 3,500/);
   });
 
   it("treats a delivery-only quote cart as empty", () => {
@@ -249,14 +265,14 @@ describe("Cart page when delivery fees are on", () => {
     const malformedDelivery = { ...delivery, price: { amount: amount as string | null, formattedAmount: "" } };
     store.cart = { lineItems: [product, malformedDelivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
     expect(html).not.toContain("KES 3,950");
   });
 
   it("does not show a negative subtotal when the saved delivery fee exceeds the cart total", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "300", formattedAmount: "KES 300" } };
     const html = render();
-    expect(html).toContain("Confirm with your quote");
+    expect(html).toMatch(/Products subtotal<\/span><strong>KES 3,500/);
     expect(html).not.toContain("KES -150");
   });
 
@@ -315,14 +331,14 @@ describe("Cart page when delivery fees are on", () => {
 
     const html = render();
     expect(html).not.toContain('role="combobox"');
-    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Continue on WhatsApp");
   });
 
   it("lists only products as cart items, with no Remove button on the delivery fee", () => {
     store.cart = { lineItems: [product, delivery], subtotal: { amount: "3950", formattedAmount: "KES 3,950" } };
     const html = render();
     expect((html.match(/>Remove</g) ?? []).length).toBe(1);
-    expect((html.match(/Qty:/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-label="Quantity for /g) ?? []).length).toBe(1);
   });
 
   it("lists a catalogue product whose name starts with the delivery prefix", () => {
@@ -331,7 +347,7 @@ describe("Cart page when delivery fees are on", () => {
     const html = render();
     expect(html).toContain("Delivery: Portable inverter");
     expect(html).toContain("Remove");
-    expect(html).toContain("Request a quote on WhatsApp");
+    expect(html).toContain("Continue on WhatsApp");
   });
 
   it("no longer says shipping is calculated at checkout, since the fee is already in the total", () => {
@@ -348,9 +364,8 @@ describe("Cart page when delivery fees are on", () => {
     store.cart = { lineItems: [], subtotal: { amount: "0", formattedAmount: "KES 0" } };
     const html = render();
     expect(html).toMatch(/<h1[^>]*>Your cart is empty<\/h1>/);
-    const hint = html.match(/<p class="([^"]*)">Add some products and come back!<\/p>/)?.[1] ?? "";
-    expect(hint).not.toContain("text-gray-400");
-    expect(hint).toContain("text-gray-600");
+    expect(html).toContain("Add the equipment you need, then return here to arrange your order with Mwaleo.");
+    expect(html).toMatch(/href="\/shop">Browse products<\/a>/);
   });
 
   it("uses the shared price and delivery verification on the cart page and in the pop-up", () => {
@@ -374,7 +389,7 @@ it("keeps an unpriced item removable and offers a quote", () => {
   const html = render();
   expect(html).not.toContain("Remove items marked");
   expect(html).not.toContain("Proceed to Checkout");
-  expect(html).toContain("Request a quote on WhatsApp");
+  expect(html).toContain("Continue on WhatsApp");
   expect(html).toContain("Remove");
 });
 

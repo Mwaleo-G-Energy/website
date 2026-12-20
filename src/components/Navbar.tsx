@@ -62,7 +62,7 @@ const Navbar = () => {
           <Link href="/" aria-label={`${SITE_NAME}, home`} className='flex items-center h-11'>
             <span className='relative block h-[50px] aspect-[970/400]'>
               <Image
-                src="/mwaleo-logo-horizontal.svg"
+                src="/mwaleo-logo-horizontal.svg" unoptimized
                 alt={SITE_NAME}
                 fill
                 sizes="122px"
@@ -70,7 +70,7 @@ const Navbar = () => {
                 className='object-contain dark:hidden'
               />
               <Image
-                src="/mwaleo-logo-horizontal-reverse.svg"
+                src="/mwaleo-logo-horizontal-reverse.svg" unoptimized
                 alt=""
                 fill
                 loading="eager"
@@ -109,7 +109,7 @@ const Navbar = () => {
           <Link href="/" aria-label={`${SITE_NAME}, home`} className="flex items-center flex-shrink-0">
             <span className='relative block h-14 aspect-[970/400]'>
               <Image
-                src="/mwaleo-logo-horizontal.svg"
+                src="/mwaleo-logo-horizontal.svg" unoptimized
                 alt={SITE_NAME}
                 fill
                 sizes="160px"
@@ -117,7 +117,7 @@ const Navbar = () => {
                 className='object-contain dark:hidden'
               />
               <Image
-                src="/mwaleo-logo-horizontal-reverse.svg"
+                src="/mwaleo-logo-horizontal-reverse.svg" unoptimized
                 alt=""
                 fill
                 loading="eager"

@@ -24,10 +24,9 @@ const html = renderToStaticMarkup(<CartPage />);
 const card = html.slice(html.indexOf("<h3") - 300, html.indexOf("Remove") + 20);
 
 describe("Cart item with a long product name", () => {
-  it("keeps the name to at most three lines and lets long words break, so it never looks broken", () => {
-    const h3 = html.match(/<h3[^>]*>/)?.[0] ?? "";
-    expect(h3).toMatch(/\bline-clamp-3\b/);
-    expect(h3).toMatch(/\bbreak-words\b/);
+  it("preserves the full product name for the order review", () => {
+    expect(html).toContain(`<h3>${LONG}</h3>`);
+    expect(new URL(html.match(/href="(https:\/\/wa.me[^\"]+)/)?.[1].replace(/&amp;/g, "&") ?? "").searchParams.get("text")).toContain(LONG);
   });
 
   it("puts the price on its own line under the name, so the name gets the full width", () => {
@@ -38,16 +37,18 @@ describe("Cart item with a long product name", () => {
     expect(row).not.toMatch(/justify-between/);
   });
 
-  it("keeps the price on one line and the stock note small and under it", () => {
-    expect(card).toMatch(/<p[^>]*whitespace-nowrap[^>]*>Ksh300\.00/);
-    expect(card.indexOf("AVAILABLE")).toBeGreaterThan(card.indexOf("Ksh300.00"));
+  it("identifies the displayed amount as the unit price", () => {
+    expect(card).toMatch(/Ksh300\.00 <span>each<\/span>/);
+    expect(html).not.toContain(">AVAILABLE<");
   });
 
-  it("uses a smaller photo on phones so the text has room, and the old size from sm up", () => {
-    expect(html).toMatch(/<div class="[^"]*\bw-20\b[^"]*\bsm:w-24\b/);
+  it("provides a bounded product image without repeating the product name for screen readers", () => {
+    expect(html).toMatch(/<img[^>]*alt=""[^>]*width="80"[^>]*height="80"/);
   });
 
-  it("keeps the quantity and the Remove button on one row at the bottom", () => {
-    expect(card).toMatch(/justify-between[^>]*><span[^>]*>Qty:/);
+  it("names quantity and removal actions for the specific product", () => {
+    expect(html).toContain(`aria-label="Quantity for ${LONG}"`);
+    expect(html).toContain(`aria-label="Remove ${LONG}"`);
+    expect(html).toContain(`aria-label="Decrease quantity for ${LONG}" disabled=""`);
   });
 });

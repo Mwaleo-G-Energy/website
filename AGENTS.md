@@ -117,6 +117,7 @@ The owner then adds new models without code changes.
 - Server-only code stays server-only.
 - Every lib and component has a co-located `*.test.ts(x)`, updated with each behaviour change.
 - Remote images only from hosts listed in `next.config.mjs`.
+- Images never go through Vercel's optimiser: its free allowance ran out and photos broke. `src/lib/imageLoader.ts` asks Wix to resize product photos, and the site's own files in `public/` are marked `unoptimized`.
 - Prices and delivery in KES. Delivery rates and fees live in `src/lib/delivery*.ts` and `feeSync.ts`. **Mwaleo's delivery rates and installation pricing are TBC, so do not reuse Watch Fusion's rates.**
 
 ## Separation from Watch Fusion
